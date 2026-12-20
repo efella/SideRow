@@ -342,7 +342,7 @@
                         <Button x:Name="SubtitlePlus" Content="+" Grid.Column="2"/>
                         <Button x:Name="SubtitleReset" Content="Reset" Grid.Column="3"/>
                     </Grid>
-                    <TextBlock Classes="caption" Text="Mark a sound with Shift+H and its subtitle with Shift+J. Press Shift+K to align them."/>
+                    <TextBlock x:Name="AlignmentHint" Classes="caption" Text="Mark a sound with Shift+H and its subtitle with Shift+J. Press Shift+K to align them."/>
                     <Button x:Name="StyleButton" Content="Subtitle appearance…"/>
 
                     <Separator/>

@@ -33,6 +33,7 @@ public class App : Application
 
     public override void Initialize()
     {
+        if (OperatingSystem.IsMacOS()) Name = "Watch Together";
         RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
         // Code-created confirmation and setup dialogs use the same icon.

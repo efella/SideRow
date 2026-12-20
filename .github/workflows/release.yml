@@ -1,4 +1,4 @@
-name: Playback preview
+name: Desktop release
 on:
   workflow_dispatch:
   push:
@@ -20,31 +20,59 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Check release version
+        shell: bash
+        run: |
+          version=$(dotnet msbuild src/WatchTogether.Desktop/WatchTogether.Desktop.csproj -getProperty:Version | tr -d '\r')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected release tag v$version"
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install stable Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin
+          fi
+      - name: Rust tests
+        run: cargo test --locked --manifest-path subbs-core/Cargo.toml
+      - name: Peer, storage, transfer, season and group tests
+        shell: bash
+        run: |
+          npm ci --prefix native/peer --ignore-scripts
+          node --test tests/storage.test.cjs tests/ranges.test.cjs
+          node tests/peer.cjs
+          node tests/transfer.cjs
+          node tests/season.cjs
+          node tests/group.cjs
+      - name: Stage Windows Subbs for MuxChecks
+        if: runner.os == 'Windows'
+        run: ./packaging/Build-SubbsCore.ps1
+      - name: Stage Apple Silicon Subbs for MuxChecks
+        if: runner.os == 'macOS'
+        run: ./packaging/build-subbs-core.sh
+      - name: MuxChecks
+        run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live
       - name: Portable Windows x64
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           dotnet restore WatchTogether.slnx -r win-x64 -p:SelfContained=true --locked-mode
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm ci --prefix native/peer --ignore-scripts
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --test tests/storage.test.cjs tests/ranges.test.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/peer.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/transfer.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/season.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./packaging/Build-Windows.ps1 -SkipRestore
-          Get-FileHash artifacts/*.zip
-      - name: Apple Silicon evaluation bundle
+          ./packaging/Build-Windows.ps1 -Version $env:RELEASE_VERSION -SkipRestore -SkipSubbsBuild
+      - name: Apple Silicon bundle
         if: runner.os == 'macOS'
-        run: bash packaging/mac-preview.sh
+        run: ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: preview-${{ runner.os }}
-          path: artifacts/*.zip
+          name: release-${{ runner.os }}
+          path: |
+            artifacts/WatchTogether-*.zip
+            artifacts/WatchTogether-*.dmg
+            artifacts/WatchTogether-*.sha256
           if-no-files-found: error
   draft:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -60,5 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum *.zip > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --title "$GITHUB_REF_NAME" --notes "Local playback preview. Check native licenses and device tests before publication." *.zip SHA256SUMS
+          cat *.sha256 > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --title "$GITHUB_REF_NAME" --notes "Windows x64 and Apple Silicon. The macOS build is ad hoc signed and unnotarized." *.zip *.dmg *.sha256 SHA256SUMS

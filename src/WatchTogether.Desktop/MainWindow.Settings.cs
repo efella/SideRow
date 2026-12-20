@@ -54,7 +54,7 @@ public partial class MainWindow
         StyleMenu.Click+=async (_,_)=>await Settings();
         void Wheel(object? sender,PointerWheelEventArgs e)
         {
-            if(!loaded || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y==0 || e.Handled) return;
+            if(!loaded || !e.KeyModifiers.HasFlag(DesktopKeys.Primary) || e.Delta.Y==0 || e.Handled) return;
             AdjustScale(Math.Sign(e.Delta.Y)*5);
             e.Handled=true;
         }

@@ -15,6 +15,7 @@ public partial class CommandPalette : Window
     public CommandPalette()
     {
         InitializeComponent();
+        DesktopKeys.ConfigureDialog(this);
         Opened += (_, _) => SearchBox.Focus();
         SearchBox.TextChanged += (_, _) => RefreshCommands();
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
@@ -29,7 +30,7 @@ public partial class CommandPalette : Window
 
     public CommandPalette((string Name, string Key)[] commands) : this()
     {
-        this.commands = commands.Select(command => new Command(command.Name, command.Key)).ToArray();
+        this.commands = commands.Select(command => new Command(command.Name, DesktopKeys.Label(command.Key))).ToArray();
         RefreshCommands();
     }
 

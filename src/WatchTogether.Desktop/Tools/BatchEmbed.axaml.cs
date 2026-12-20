@@ -13,6 +13,7 @@ public partial class BatchEmbed : Window
     public BatchEmbed()
     {
         InitializeComponent();
+        DesktopKeys.ConfigureDialog(this);
         work = new(this, Workspace, StopJob, Bar, Status, Activity, Actions);
         Workspace.IsEnabled = false;
     }

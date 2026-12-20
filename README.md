@@ -1,12 +1,12 @@
 # Watch Together
 
-4.7.1 Windows x64. Transfer MKV, MP4, MOV, M4V, WebM, AVI or MPEG-TS video in an encrypted room and play local copies in sync. Each viewer chooses subtitles independently. Use this build on all computers for buffering and on-screen playback notices.
+4.8.0 for Windows x64 and Apple Silicon. Transfer MKV, MP4, MOV, M4V, WebM, AVI or MPEG-TS video in an encrypted room and play local copies in sync. Each viewer chooses subtitles independently. Use this build on all computers for buffering and on-screen playback notices.
 
 ## Local muxing tools
 
-Open **Tools → Track & Mux Editor** (Ctrl+M) to choose streams, add audio or subtitles, adjust metadata and chapters, then save a copy or replace the original. Drop subtitle or audio files anywhere in the editor. Select a row to edit it and use **?** for the compatibility preview. Keep original preserves MKV, MP4, M4V or MOV. Other inputs default to MKV. Use MKV to preserve ASS styling and bitmap subtitles. **Batch Embed Season Subtitles** matches sidecars by episode or name and writes separate MKV copies. Review the matches before saving. Completed files remain if you cancel a batch.
+Open **Tools → Track & Mux Editor** (Ctrl+M on Windows, ⇧⌘M on macOS) to choose streams, add audio or subtitles, adjust metadata and chapters, then save a copy or replace the original. Drop subtitle or audio files anywhere in the editor. Select a row to edit it and use **?** for the compatibility preview. Keep original preserves MKV, MP4, M4V or MOV. Other inputs default to MKV. Use MKV to preserve ASS styling and bitmap subtitles. **Batch Embed Season Subtitles** matches sidecars by episode or name and writes separate MKV copies. Review the matches before saving. Completed files remain if you cancel a batch.
 
-**Preferences → Tools** can locate an existing matching FFmpeg and ffprobe folder or explicitly download a verified Windows x64 LGPL build. The player searches that preference, the managed local installation, application bin and PATH in order. Startup never downloads FFmpeg. Soft subtitles and stream copy are the defaults. Burn-in requires a build with libx264 and the subtitles filter.
+**Preferences → Tools** can locate an existing matching FFmpeg and ffprobe folder or explicitly download a verified build for your platform. The player searches that preference, the managed local installation, application bin and PATH in order. Startup never downloads FFmpeg. Soft subtitles and stream copy are the defaults. Burn-in requires a build with libx264 and the subtitles filter.
 
 ### Replacing a video or sending one file
 
@@ -16,7 +16,7 @@ Open **Tools → Track & Mux Editor** (Ctrl+M) to choose streams, add audio or s
 
 - Choose **Keep original**, **Always MKV** or **Always MP4 faststart**. Keep original uses MKV when embedding into AVI, TS or WebM. MP4 can lose ASS formatting. Use MKV for image-based subtitles.
 - **Keep** leaves sidecars in place and suppresses matching embedded duplicates. Other cleanup choices send newly embedded files to the Recycle Bin or move them to `_original_subs/` after a successful local replacement. Shared files are preserved.
-- Use 4.7.1 on every device for season transfers. The sender prepares one video at a time, beginning with the selected episode. Total bytes are an estimate until each merged video is ready. Cancelling leaves completed replacements and verified downloads in place.
+- Use 4.8.0 on every device for season transfers. The sender prepares one video at a time, beginning with the selected episode. Total bytes are an estimate until each merged video is ready. Cancelling leaves completed replacements and verified downloads in place.
 
 ## Watching together
 
@@ -83,6 +83,10 @@ Play, pause and seek briefly display an icon over the movie. Each player shows w
 To package a Windows release, run `./packaging/Build-Windows.ps1` from PowerShell with the .NET 10 SDK and Node.js 24 x64, Rust x64 MSVC and the MSVC build tools available. Run `./packaging/Build-SubbsCore.ps1` once for local desktop development. Use `-SkipSubbsBuild` on subsequent packaging runs to reuse the existing helper. It produces a portable directory, a checked ZIP and a SHA-256 file in `artifacts`. Choose a fresh `-Version` for another build. Use `-SkipRestore` only with previously restored Windows x64 dependencies.
 
 Extract the entire portable ZIP and open WatchTogether.Desktop.exe. Keep the executable beside the DLLs, peer and libvlc directories. Select or drop one video together with optional SRT and ASS files. The compact player has menus for playback speed, audio and subtitle tracks. Use **Watch together** to open the room controls.
+
+## Shortcuts
+
+On macOS use ⌘ for Ctrl and ⌥ for Alt. Use ⇧⌘H for minimal interface and ⇧⌘M for the editor. F and ⌃⌘F toggle fullscreen. ⌘W closes the editor, batch, preferences and command palette windows.
 
 | Shortcut | Action |
 |---|---|
@@ -158,9 +162,9 @@ For partial playback tests use the longer fixtures and a separate test build.
 
 The room test uses two muted local Windows processes with public discovery and relays disabled. Logs are written to a unique folder under artifacts. The optional command `node tests/peer.cjs --managed` also checks managed relay availability and pairing with disposable keys.
 
-## Apple Silicon preview
+## Apple Silicon
 
-On an M4 Mac with .NET 10 SDK, Node.js 24 and Xcode command line tools, run `bash packaging/mac-preview.sh`. Alternatively run the Playback preview workflow manually on GitHub and download preview-macOS. The script verifies VideoLAN's ARM64 disk image, bundles libraries and plugins and creates an ad hoc signed ZIP. It has not been validated on macOS. Gatekeeper can block downloaded previews. Use a trusted local build for testing. Public distribution requires additional review and signing.
+With .NET 10 ARM64, Node.js 24 ARM64, Xcode command line tools and Rust with the aarch64-apple-darwin target, run `./packaging/Build-Mac.sh --version 4.8.0`. Open `artifacts/Watch Together.app`. The script checks VideoLAN’s ARM64 disk image, bundles the native components and creates a DMG and ZIP with SHA-256 files. Local builds use ad hoc signing by default. Public distribution requires Developer ID signing and notarization.
 
 ## Manual acceptance on Windows and M4
 

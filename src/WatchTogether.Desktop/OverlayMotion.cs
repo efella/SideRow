@@ -36,7 +36,7 @@ internal sealed class OverlayMotion
             double t=Math.Min(1,watch.Elapsed.TotalMilliseconds/ms);
             double a=from+((enter?1:0)-from)*(1-Math.Pow(1-t,3));
             view.Opacity=a;
-            if(drawer) slide.Y=18*(1-a);
+            if(drawer) slide.Y=(OperatingSystem.IsMacOS() ? 10 : 18)*(1-a);
             else scale.ScaleX=scale.ScaleY=.96+.04*a;
             if(t>=1) break;
             await Task.Delay(15);

@@ -125,20 +125,20 @@ public partial class MainWindow
     private bool StudioShortcut(KeyEventArgs e)
     {
         bool Handle(Action action) {e.Handled=true;action();return true;}
-        if(e.KeyModifiers==KeyModifiers.Control && e.Key==Key.OemComma) return Handle(()=>_ = Settings());
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.OemComma) return Handle(()=>_ = Settings());
         if(e.Key==Key.Escape && EpisodeDrawer.IsVisible) return Handle(HideDrawer);
-        if(e.KeyModifiers==KeyModifiers.Control && e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus)
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus)
             return Handle(()=>AdjustScale(e.Key is Key.Add or Key.OemPlus ? 5:-5));
-        if(e.KeyModifiers==KeyModifiers.Control && e.Key==Key.K) return Handle(()=>_ = Palette());
-        if(e.KeyModifiers==KeyModifiers.Control && e.Key==Key.F && browser.IsVisible) return Handle(browser.FocusSearch);
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.K) return Handle(()=>_ = Palette());
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.F && browser.IsVisible) return Handle(browser.FocusSearch);
         if(browser.IsVisible) return false;
-        if(e.KeyModifiers==(KeyModifiers.Control|KeyModifiers.Shift) && e.Key==Key.O) return Handle(()=>_ = PickFolder());
+        if(e.KeyModifiers==(DesktopKeys.Primary|KeyModifiers.Shift) && e.Key==Key.O) return Handle(()=>_ = PickFolder());
         if(e.Key==Key.Escape && Inspector.IsVisible) return Handle(ToggleInspector);
         if(e.Source is TextBox || InviteBox.IsKeyboardFocusWithin || 
            UploadLimit.IsKeyboardFocusWithin || EarlyPercent.IsKeyboardFocusWithin) return true;
         if(e.KeyModifiers==KeyModifiers.None && e.Key==Key.T) return Handle(Pin);
         if(!loaded) return false;
-        if(e.Key is Key.Left or Key.Right && e.KeyModifiers is KeyModifiers.Shift or KeyModifiers.Control)
+        if(e.Key is Key.Left or Key.Right && (e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == DesktopKeys.Primary))
             return Handle(()=>Seek(player.Time+(e.Key==Key.Left?-1:1)*(e.KeyModifiers==KeyModifiers.Shift?3000:60000)));
         if(e.KeyModifiers==KeyModifiers.Shift)
         {
@@ -161,9 +161,9 @@ public partial class MainWindow
 
     private void Align(Key key)
     {
-        if(key==Key.H) {heard=player.Time;Notice("Sound marked · Shift+J marks the subtitle");return;}
-        if(key==Key.J) {seen=player.Time;Notice("Subtitle marked · Shift+K applies the offset");return;}
-        if(heard==null || seen==null) { Notice("Mark sound with Shift+H and subtitle with Shift+J first.");return; }
+        if(key==Key.H) {heard=player.Time;Notice(DesktopKeys.Label("Sound marked · Shift+J marks the subtitle"));return;}
+        if(key==Key.J) {seen=player.Time;Notice(DesktopKeys.Label("Subtitle marked · Shift+K applies the offset"));return;}
+        if(heard==null || seen==null) { Notice(DesktopKeys.Label("Mark sound with Shift+H and subtitle with Shift+J first."));return; }
         var ms=Math.Clamp(player.SpuDelay/1000+heard.Value-seen.Value,-600000,600000);
         Notice(player.SetSpuDelay(ms*1000)?$"Subtitle delay {ms:+0;-0;0} ms":"Subtitle timing unavailable");
         heard=seen=null;

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9][0-9A-Za-z.-]*[0-9A-Za-z]$|^[0-9]$')]
-    [string]$Version = '4.7.1',
+    [string]$Version = '4.8.0',
     [switch]$SkipRestore,
     [switch]$SkipSubbsBuild
 )
@@ -57,7 +57,7 @@ try {
     if (-not (Test-Path -LiteralPath 'bin/subbs-core.exe' -PathType Leaf)) {
         throw 'Run packaging/Build-SubbsCore.ps1 once before using -SkipSubbsBuild.'
     }
-    Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '--no-restore', '-o', $publishDirectory)
+    Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
     Invoke-BuildStep $node @('packaging/stage-peer.cjs', $publishDirectory)
     Copy-Item -LiteralPath 'README.md', 'THIRD_PARTY_NOTICES.md', 'packaging/licenses' -Destination $publishDirectory -Recurse
 

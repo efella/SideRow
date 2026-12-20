@@ -49,6 +49,11 @@ public partial class MainWindow
     {
         var instance = player;
         await Task.Run(() => instance.Stop());
+        if (OperatingSystem.IsMacOS())
+        {
+            ReleaseMacMedia(instance);
+            return;
+        }
         using var handle = instance.Media;
         instance.Media = null;
     }

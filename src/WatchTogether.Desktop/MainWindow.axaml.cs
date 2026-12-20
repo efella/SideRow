@@ -61,6 +61,7 @@ public partial class MainWindow : Window
             item.Click += (_, _) => SelectRate(rate);
             Speed.Items.Add(item);
         }
+        if (OperatingSystem.IsMacOS()) SetupMacWindow();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
             e.DragEffects = e.DataTransfer.TryGetFiles() is null ? DragDropEffects.None : DragDropEffects.Copy);
@@ -94,6 +95,7 @@ public partial class MainWindow : Window
             // Let the dispatcher keep pumping until all native playback threads stop.
             await Task.Yield();
             await Task.Run(player.Stop);
+            ReleaseMacMedia(player);
             await browser.StopParser();
             Video.MediaPlayer = null;
             stopped = true;
@@ -186,6 +188,13 @@ public partial class MainWindow : Window
             if (movies.Length==0) { Notice("No supported videos in this folder."); return; }
             var selected = movies.Length==1 ? movies[0] : await BrowseMovies(directory,movies);
             if (closed || scan!=folderScan || selected==null) return;
+            if (OperatingSystem.IsMacOS())
+            {
+                // Coalesce clicks and let the last scan win. No await between
+                // the final generation check and the UI-thread Stop/Play pair.
+                await Task.WhenAll(Task.Delay(100), browser.DrainMetadata());
+                if (closed || scan != folderScan || replacing) return;
+            }
             var file=await StorageProvider.TryGetFileFromPathAsync(selected);
             if (closed || scan!=folderScan) return;
             if (file==null || !File.Exists(selected)) { Notice("This movie is no longer available."); return; }
@@ -252,6 +261,17 @@ public partial class MainWindow : Window
         catch (Exception ex) { Banner(ex.Message); }
     }
 
+    private Media? macPlaybackMedia;
+
+    private void ReleaseMacMedia(MediaPlayer instance)
+    {
+        if (macPlaybackMedia == null) return;
+        // Stop has returned. Drop VLC's reference before our owning wrapper.
+        instance.Media = null;
+        macPlaybackMedia.Dispose();
+        macPlaybackMedia = null;
+    }
+
     private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null,bool reloading=false)
     {
         if(replacing && !reloading) throw new IOException("Replacement in progress.");
@@ -267,6 +287,7 @@ public partial class MainWindow : Window
         feedbackMotion.Reset(); wasPlaying=false;
         if (peer != null && !reloading) PauseRoom();
         player.Stop();
+        ReleaseMacMedia(player);
         externalTracks.Clear();
         chooseAudio=chooseSubs=pending==null;
         if (engineStyle!=style || filtersDirty) CreateEngine();
@@ -288,17 +309,29 @@ public partial class MainWindow : Window
             EmptyState.IsVisible = true;
             throw new IOException("Unable to attach video to this window. Please reopen the file.");
         }
-        using var media = new Media(engine, source, early==null ? FromType.FromPath : FromType.FromLocation);
-        // This stream is loopback only. Verified disk ranges provide the network buffer.
-        if (early!=null) media.AddOption(":network-caching=300");
-        // VLC 3's native TS reader can report EOF on resume from start-paused.
-        if((early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
-        media.AddOption(":start-paused");
-        foreach (var path in subs)
-            media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(PlaybackPath(path)));
-        Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
-        SetLoaded(player.Play(media));
-        if (!loaded) throw new IOException("VLC could not start playback.");
+        var media = new Media(engine, source, early==null ? FromType.FromPath : FromType.FromLocation);
+        try
+        {
+            // This stream is loopback only. Verified disk ranges provide the network buffer.
+            if (early!=null) media.AddOption(":network-caching=300");
+            // VLC 3's native TS reader can report EOF on resume from start-paused.
+            if((early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
+            media.AddOption(":start-paused");
+            foreach (var path in subs)
+                media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(PlaybackPath(path)));
+            Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
+            SetLoaded(player.Play(media));
+            if (!loaded) throw new IOException("VLC could not start playback.");
+            if (OperatingSystem.IsMacOS()) macPlaybackMedia = media;
+        }
+        finally
+        {
+            if (media != macPlaybackMedia)
+            {
+                if (OperatingSystem.IsMacOS()) player.Media = null;
+                media.Dispose();
+            }
+        }
         movie = early==null ? source : "";
         OfferButton.IsEnabled = early==null;
         sidecars.Clear();
@@ -319,6 +352,18 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (closed || e.Handled || MainMenu.IsOpen || trackPopup) return;
+        if (OperatingSystem.IsMacOS())
+        {
+            if (!PlayerActive) return;
+            if (e.Key == Key.F && e.KeyModifiers == DesktopKeys.MacFullscreen)
+            {
+                e.Handled = true;
+                Fullscreen();
+                return;
+            }
+            if (e.Key != Key.Escape && (WindowsFocus.Editing(e.Source) || WindowsFocus.Editing(FocusManager?.GetFocusedElement())))
+                return;
+        }
         if(e.Key==Key.Space && e.KeyModifiers==KeyModifiers.None && loaded && !browser.IsVisible)
         {
             if(WindowsFocus.Editing(e.Source) || WindowsFocus.Editing(FocusManager?.GetFocusedElement()) ||
@@ -328,7 +373,7 @@ public partial class MainWindow : Window
             spaceDown=true;
             return;
         }
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.M)
+        if (e.KeyModifiers == DesktopKeys.Interface && e.Key == Key.M)
         {
             e.Handled = true;
             _ = OpenTools(false);
@@ -347,12 +392,17 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.KeyModifiers == KeyModifiers.Control)
+        if (loaded && e.KeyModifiers == DesktopKeys.Interface && e.Key == Key.H)
+        {
+            e.Handled = true;
+            Minimal();
+            return;
+        }
+        if (e.KeyModifiers == DesktopKeys.Primary)
         {
             if (e.Key == Key.O) _ = Pick(false);
             else if (e.Key == Key.F) _ = PickFolder();
             else if (loaded && e.Key == Key.L) _ = Pick(true);
-            else if (loaded && e.Key == Key.H) Minimal();
             else return;
             e.Handled = true;
             return;
@@ -382,14 +432,24 @@ public partial class MainWindow : Window
     private void Fullscreen()
     {
         var enter = WindowState != WindowState.FullScreen;
+        if (OperatingSystem.IsMacOS())
+        {
+            WindowState = enter ? WindowState.FullScreen : previous;
+            return;
+        }
         if (enter) previous = WindowState;
+        ApplyFullscreen(enter);
+        WindowState = enter ? WindowState.FullScreen : previous;
+    }
+
+    private void ApplyFullscreen(bool enter)
+    {
         minimal = false;
         if (enter) Inspector.IsVisible=false;
         Header.IsVisible = !enter;
         Controls.IsVisible = !enter;
         FloatingBar.IsVisible = enter;
         controlsUntil = TimelineSync.Now + 3000;
-        WindowState = enter ? WindowState.FullScreen : previous;
         RestoreFocus();
     }
 
@@ -399,7 +459,12 @@ public partial class MainWindow : Window
 
     private void RefreshFullscreen()
     {
-        if(loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup,true);
+        if (OperatingSystem.IsMacOS())
+        {
+            SyncMacOverlay();
+            UpdateMacCursor();
+        }
+        else if(loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup,true);
         if (WindowState != WindowState.FullScreen || browser.IsVisible || Inspector.IsVisible) return;
         if (!OperatingSystem.IsWindows() || !WindowsFocus.GetCursorPos(out var cursor))
         {
@@ -500,6 +565,11 @@ public partial class MainWindow : Window
                     else player.SetSpu(choice.Id);
                 };
                 menu.Items.Add(item);
+            }
+            if (trackMenus.TryGetValue(menu, out var native))
+            {
+                native.Items.Clear();
+                CopyMenu(menu, native);
             }
         }
         foreach (MenuItem item in menu.Items.OfType<MenuItem>())

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 die() { echo "$*" >&2; exit 1; }
 
-version=4.8.0-mac.1
+version=4.8.0
 skip=false
 while (( $# )); do
   case "$1" in

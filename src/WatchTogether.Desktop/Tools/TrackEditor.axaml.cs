@@ -22,6 +22,7 @@ public partial class TrackEditor : Window
     public TrackEditor()
     {
         InitializeComponent();
+        DesktopKeys.ConfigureDialog(this);
         work = new(this, Workspace, StopJob, Bar, Status, Activity, Actions, ReviewActions);
         Workspace.IsEnabled = false;
     }

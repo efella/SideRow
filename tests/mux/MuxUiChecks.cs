@@ -32,10 +32,14 @@ internal static class MuxUiChecks
         }
         check.GetAwaiter().GetResult();
         if(OperatingSystem.IsWindows()) WindowsIconCheck.Shell(args.Length>1 ? args[1] : Environment.ProcessPath!);
+        if(OperatingSystem.IsMacOS() && args.Length>1) MacIconCheck.Bundle(args[1]);
         foreach(var window in new Window[]{editor,batch,prefs,new CommandPalette(),new Window()})
         {
             if(!window.IsVisible) {window.ShowActivated=false; window.Show();}
             if(OperatingSystem.IsWindows()) WindowsIconCheck.Check(window);
+            if(OperatingSystem.IsMacOS() && (window.SystemDecorations!=SystemDecorations.Full ||
+                window.TryGetPlatformHandle()?.Handle is null or 0))
+                throw new Exception($"Missing native window chrome on {window.GetType().Name}");
             if(window.Icon==null) throw new Exception("Missing window icon");
             window.Measure(new Size(960,680));
             window.Arrange(new Rect(0,0,960,680));

@@ -112,6 +112,7 @@ public partial class MovieChooser : UserControl
     public MovieChooser()
     {
         InitializeComponent();
+        SearchBox.Watermark = DesktopKeys.Label(SearchBox.Watermark ?? "");
         IsVisible=false;
         CloseButton.Click+=(_,_)=>Cancel();
         RefreshButton.Click+=(_,_)=>RefreshRequested?.Invoke();
@@ -220,6 +221,14 @@ public partial class MovieChooser : UserControl
     internal static string CodecName(uint codec) => Encoding.ASCII.GetString(BitConverter.GetBytes(codec)).TrimEnd((char)0).Trim().ToUpperInvariant();
     private readonly SemaphoreSlim parseLock=new(1,1);
     private readonly Lazy<LibVLC> parser=new(()=>new LibVLC("--no-metadata-network-access"));
+    internal async Task DrainMetadata()
+    {
+        // Finish() cancels the queue. Let the in-flight native parse return
+        // before switching playback or releasing the parser engine.
+        await parseLock.WaitAsync();
+        parseLock.Release();
+    }
+
     internal async Task StopParser()
     {
         Cancel();
@@ -244,6 +253,26 @@ public partial class MovieChooser : UserControl
 
     private static async Task<bool> ParseLocal(Media media)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            // ParsedStatus is published BEFORE LibVLC dispatches ParsedChanged.
+            // Polling it can free the event manager underneath the native sender.
+            // Resume off the callback thread and detach (under VLC's event lock)
+            // before the caller releases its Media. Don't cancel an active parse
+            // just because the chooser was closed.
+            var result = new TaskCompletionSource<MediaParsedStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Parsed(object? sender, MediaParsedChangedEventArgs e) => result.TrySetResult(e.ParsedStatus);
+            media.ParsedChanged += Parsed;
+            try
+            {
+                if (parseLocal.Value(media.NativeReference, (int)MediaParseOptions.ParseLocal, 2000) != 0)
+                    return false;
+                if (await Task.WhenAny(result.Task, Task.Delay(3000)).ConfigureAwait(false) != result.Task)
+                    media.ParseStop();
+                return result.Task.IsCompletedSuccessfully && result.Task.Result == MediaParsedStatus.Done;
+            }
+            finally { media.ParsedChanged -= Parsed; }
+        }
         if(parseLocal.Value(media.NativeReference,(int)MediaParseOptions.ParseLocal,2000)!=0) return false;
         var deadline=TimelineSync.Now+3000;
         while((int)media.ParsedStatus==0 && TimelineSync.Now<deadline)

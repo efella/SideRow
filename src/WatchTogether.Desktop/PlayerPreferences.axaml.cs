@@ -50,6 +50,7 @@ public partial class PlayerPreferences : Window
         Func<Window, bool, Task<string>> cleanup, bool series)
     {
         InitializeComponent();
+        DesktopKeys.ConfigureDialog(this);
         if (OperatingSystem.IsMacOS() && CleanupChoice.Items[1] is ComboBoxItem trash) trash.Content = "Move to Trash";
         _current = current;
         _summary = summary;

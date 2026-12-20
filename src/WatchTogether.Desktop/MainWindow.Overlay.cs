@@ -18,7 +18,17 @@ public partial class MainWindow
     bool spaceDown,trackPopup;
     void RestoreFocus()=>Avalonia.Threading.Dispatcher.UIThread.Post(()=>
     {
-        if(!closed && loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup);
+        if (closed || !loaded || browser.IsVisible) return;
+        if (OperatingSystem.IsMacOS())
+        {
+            if (!PlayerActive || trackPopup || WindowsFocus.Editing(FocusManager?.GetFocusedElement())) return;
+            // An owned transparent window can become Cocoa's key window even
+            // when it has no focusable child. Only reclaim it from that window.
+            if (!IsActive && OverlayWindow?.IsActive == true) Activate();
+            if (IsActive) PlayerFocus.Focus();
+            return;
+        }
+        WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup);
     });
     void ReleaseKey(object? sender,Avalonia.Input.KeyEventArgs e)
     {

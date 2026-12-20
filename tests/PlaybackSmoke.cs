@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using LibVLCSharp.Shared;
 using System.Runtime.InteropServices;
@@ -15,6 +18,10 @@ public partial class MainWindow
 
     private void VerifyEmbedded()
     {
+        if (OperatingSystem.IsMacOS() && (player.NsObject == 0 ||
+            TopLevel.GetTopLevel(Overlay) is not Window { IsVisible: true } surface ||
+            surface == this || surface.TryGetPlatformHandle()?.Handle is null or 0))
+            throw new Exception("Missing Cocoa video view or floating overlay window");
         if (!OperatingSystem.IsWindows()) return;
         var host = player.Hwnd;
         var root = TryGetPlatformHandle()!.Handle;
@@ -22,6 +29,121 @@ public partial class MainWindow
         if (host == IntPtr.Zero || !IsChild(root, host) || !IsWindowVisible(host) ||
             GetWindow(host, firstChild) == IntPtr.Zero)
             throw new Exception($"Missing embedded VLC output (window {root}, host {host})");
+    }
+
+    private void CheckMacChrome()
+    {
+        if (SystemDecorations != SystemDecorations.Full || !ExtendClientAreaToDecorationsHint ||
+            Header.Padding.Left < 72 || MainMenu.IsVisible || MinWindow.IsVisible ||
+            MaxWindow.IsVisible || CloseWindow.IsVisible)
+            throw new Exception("Incorrect native title bar or traffic light inset");
+
+        var menus = NativeMenu.GetMenu(this)!.Items.OfType<NativeMenuItem>().ToArray();
+        foreach (var name in new[] {"Media", "Playback", "Audio", "Subtitles", "Tools", "View"})
+            if (!menus.Any(m => m.Header == name && m.Menu?.Items.Count > 0))
+                throw new Exception("Missing native menu " + name);
+        var app = NativeMenu.GetMenu(Application.Current!)!.Items.OfType<NativeMenuItem>();
+        var media = menus.Single(m => m.Header == "Media").Menu!.Items.OfType<NativeMenuItem>();
+        if (!app.Any(m => m.Gesture is { Key: Key.OemComma, KeyModifiers: KeyModifiers.Meta }) ||
+            !app.Any(m => m.Header == "Quit Watch Together" && m.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta }) ||
+            !media.Any(m => m.Gesture is { Key: Key.O, KeyModifiers: KeyModifiers.Meta }) ||
+            ToolTip.GetTip(Gear)?.ToString()?.Contains("⌘") != true)
+            throw new Exception("Missing native Settings or Open gesture");
+    }
+
+    private bool MacTransportVisible()
+    {
+        var bounds = FloatingBar.Bounds;
+        return OverlayWindow is { IsVisible: true, Opacity: > 0 } surface &&
+            TopLevel.GetTopLevel(FloatingBar) == surface && TopLevel.GetTopLevel(DrawerPanel) == surface &&
+            TopLevel.GetTopLevel(Feedback) == surface && FloatingBar.IsEffectivelyVisible &&
+            FloatingBar.Opacity > 0 && Overlay.Opacity > 0 && bounds.Width > 400 && bounds.Height > 0 &&
+            bounds.Top >= 0 && bounds.Left >= 0 && bounds.Right <= Overlay.Bounds.Width + 1 &&
+            bounds.Bottom <= Overlay.Bounds.Height + 1 && bounds.Bottom >= Overlay.Bounds.Height - 50 &&
+            CocoaOverlay.VisibleAbove(this, surface, player.NsObject);
+    }
+
+    private async Task CheckMacSwitches()
+    {
+        var root = Directory.CreateTempSubdirectory("wt-switch-");
+        try
+        {
+            string[] paths = ["sample.mkv", "sample.mp4"];
+            foreach (var path in paths) File.Copy(Path.Combine("tests/fixtures", path), Path.Combine(root.FullName, path));
+            for (int i = 0; i < 16; i++)
+            {
+                var pick = OpenFolder(root.FullName);
+                await Until(() => browser.IsVisible && browser.Rows.Count == 2, "stress library rows");
+                var target = paths[i % 2];
+                browser.Activate(Array.FindIndex(browser.Rows.ToArray(), row => row.Name == target));
+                if (i % 4 == 0)
+                {
+                    var next = OpenFolder(root.FullName);
+                    await Until(() => browser.IsVisible && browser.Rows.Count == 2, "superseding selection");
+                    target = paths[1];
+                    browser.Activate(Array.FindIndex(browser.Rows.ToArray(), row => row.Name == target));
+                    await next.WaitAsync(TimeSpan.FromSeconds(6));
+                }
+                await pick.WaitAsync(TimeSpan.FromSeconds(6));
+                if (!loaded || movie != Path.Combine(root.FullName, target) || macPlaybackMedia == null)
+                    throw new Exception($"Stale library selection at {i}");
+            }
+            await Until(() => player.State == VLCState.Paused, "last rapid switch");
+            Toggle();
+            await Until(() => player.IsPlaying && player.Time > 300 && player.VoutCount > 0, "rapid switch video output");
+            Toggle();
+            await Until(() => player.State == VLCState.Paused, "rapid switch pause");
+            File.AppendAllText("artifacts/smoke.log", "20 library selections, 16 decoder switches OK\n");
+        }
+        finally { root.Delete(true); }
+    }
+
+    private async Task CheckMacDrawer()
+    {
+        var surface = OverlayWindow ?? throw new Exception("Missing overlay");
+        WindowState = WindowState.Minimized;
+        await Until(() => !surface.IsVisible, "hide overlay while minimized");
+        await Task.Delay(800);
+        WindowState = WindowState.Normal;
+        await Until(() => surface.IsVisible && IsActive, "restore playback owner and overlay");
+        ToggleDrawer();
+        await Until(() => DrawerPanel.IsEffectivelyVisible && DrawerPanel.Opacity >= .99, "drawer open");
+        if (Math.Abs(Overlay.Bounds.Height - DrawerPanel.Bounds.Bottom - DrawerPanel.Margin.Bottom) > 2)
+            throw new Exception("Windowed drawer anchor");
+        await Until(() => PlayerActive, "active playback window before fullscreen");
+        var windowedSize = Bounds.Size;
+        var toggle = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.F,
+            KeyModifiers = KeyModifiers.Control | KeyModifiers.Meta };
+        RaiseEvent(toggle);
+        if (!toggle.Handled) throw new Exception("Control-Command-F ignored");
+        await Until(() => WindowState == WindowState.FullScreen && !Header.IsVisible &&
+            !Controls.IsVisible && Bounds.Size != windowedSize && FloatingBar.IsEffectivelyVisible &&
+            DrawerPanel.Bounds.Top >= 0 && DrawerPanel.Bounds.Bottom <= FloatingBar.Bounds.Top,
+            "Control-Command-F and drawer clearance");
+        // AppKit resizes before the Space transition accepts another fullscreen toggle.
+        await Task.Delay(800);
+        await Until(MacTransportVisible, $"native fullscreen surface {surface.TryGetPlatformHandle()?.HandleDescriptor} bar={FloatingBar.Bounds} overlay={Overlay.Bounds}");
+        File.AppendAllText("artifacts/smoke.log", $"Cocoa fullscreen bar {FloatingBar.Bounds} inside {Overlay.Bounds}\n");
+        void Escape()
+        {
+            var e = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Escape };
+            Overlay.RaiseEvent(e);
+            if (!e.Handled) throw new Exception($"Escape ignored (active={PlayerActive}, state={WindowState})");
+        }
+        var fullSize = Bounds.Size;
+        Escape();
+        await Until(() => !EpisodeDrawer.IsVisible && WindowState == WindowState.FullScreen, "drawer Escape");
+        Escape();
+        try
+        {
+            await Until(() => WindowState != WindowState.FullScreen && Header.IsVisible &&
+                Controls.IsVisible && !FloatingBar.IsVisible && Bounds.Size != fullSize,
+                "fullscreen Escape");
+        }
+        catch (TimeoutException ex)
+        {
+            throw new Exception($"Escape state={WindowState} header={Header.IsVisible} controls={Controls.IsVisible} floating={FloatingBar.IsVisible} size={Bounds.Size} initial={windowedSize}", ex);
+        }
     }
 
     partial void ConfigureSmoke()
@@ -34,6 +156,7 @@ public partial class MainWindow
             try
             {
                 if (OperatingSystem.IsWindows()) WindowsIconCheck.Check(this);
+                if (OperatingSystem.IsMacOS()) CheckMacChrome();
                 Volume.Value = 0;
                 var guard=new MediaOperationCoordinator();
                 var stale=guard.BeginReload();
@@ -84,7 +207,9 @@ public partial class MainWindow
                 Capture("preferences",dialog.Content as Avalonia.Controls.Control);
                 dialog.Close();
                 await CheckFormats();
+                if (OperatingSystem.IsMacOS()) await CheckMacDrawer();
                 File.AppendAllText(log,"MOV, M4V, WebM, AVI and TS playback and subtitles OK\n");
+                if (OperatingSystem.IsMacOS()) await CheckMacSwitches();
                 for (int repeat=0;repeat<3;repeat++) await CheckFolders();
                 File.AppendAllText(log, "Folder selection OK\n");
                 testStorage=Directory.CreateDirectory(Path.GetFullPath($"artifacts/studio-{Guid.NewGuid():N}")).FullName;
@@ -225,7 +350,15 @@ public partial class MainWindow
                     var center = new Avalonia.Point(Bounds.Width/2, Bounds.Height/2);
                     UpdateFullscreenBar(center, false, controlsUntil+1);
                     if (FloatingBar.IsVisible && !FloatingBar.IsPointerOver) throw new Exception("fullscreen controls did not hide");
-                    UpdateFullscreenBar(center, true, TimelineSync.Now);
+                    if (OperatingSystem.IsMacOS())
+                    {
+                        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+                        Overlay.RaiseEvent(new PointerEventArgs(PointerMovedEvent, Overlay, pointer, OverlayWindow!,
+                            center, 0, new PointerPointProperties(), KeyModifiers.None));
+                        if (!FloatingBar.IsVisible) throw new Exception("Pointer move did not wake transport");
+                        await Until(MacTransportVisible, "native pointer wake and bounds");
+                    }
+                    else UpdateFullscreenBar(center, true, TimelineSync.Now);
                     if (!FloatingBar.IsVisible) throw new Exception("pointer movement did not restore controls");
                     Space(Overlay);
                     await Until(()=>player.State==VLCState.Paused && Feedback.IsEffectivelyVisible &&
