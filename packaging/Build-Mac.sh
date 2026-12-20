@@ -108,7 +108,11 @@ PLIST
 plutil -lint "$app/Contents/Info.plist"
 
 sign=(codesign --force --sign "$identity")
-if [[ $identity != - ]]; then sign+=(--timestamp --options runtime); fi
+if [[ $identity == - ]]; then
+  sign+=(--timestamp=none)
+else
+  sign+=(--timestamp --options runtime)
+fi
 for file in "$bin/WatchTogether.Desktop" "$bin/bin/subbs-core" "$bin/peer/node" \
     "$bin/peer/node_modules/@number0/iroh-darwin-arm64/iroh.darwin-arm64.node" \
     "$bin/vlc/lib/libvlc.dylib" "$bin/vlc/lib/libvlccore.dylib" "$bin/vlc/plugins/"*.dylib; do
