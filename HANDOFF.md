@@ -27,4 +27,6 @@ See ARCHITECTURE.md for the room, storage and replacement invariants.
 - Apple Silicon playback, fullscreen overlay, 20 selections, 16 decoder switches, editor preview and ten icon sizes passed. PlaybackSmoke needs generated fixtures and staged VLC.
 - Mac room, four-player group, season, early season and embed smoke passed. RoomSmoke captures a live frame and resets to zero on macOS because VLC failed to capture a paused frame at zero.
 - Verified 5.0.0 DMG and ZIP checksums, volume name, Applications link, layout metadata and Launch Services startup from a temporary /Applications subfolder.
-- Still qualify the hosted release, Windows installer and playback on Windows, cross-OS rooms, actual restrictive-NAT relay fallback, and Finder layout visually.
+- Hosted Windows passed installation, upgrade, removal, playback and room tests. Recheck repeated folder scans on hardware after intermittent VLC heap errors. With no audio device the runner checks volume controls only.
+- Hosted Mac tests use in-memory VLC frames because the VM lacks a CGL context. Native playback still needs a physical Mac. Keep room tests synchronized via participant signals.
+- Still qualify cross-OS rooms, actual restrictive-NAT fallback and Finder layout visually. Review VLC plugin obligations and historical Git author metadata before making the repository public.

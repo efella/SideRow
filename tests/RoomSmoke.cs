@@ -187,7 +187,15 @@ public partial class MainWindow
                 if (revision!=rev) throw new Exception("echo");
                 if (!owner && (!ready || !running || !player.IsPlaying || identity != movieIdentity))
                     throw new Exception("room playback changed after adding a guest subtitle");
-                if (!owner) { await Task.Delay(250); Toggle(); }
+                // Do not let the guest's deliberate pause land inside the host's
+                // no-echo sample window when one dispatcher is running slower.
+                if (owner) File.WriteAllText(FileName("host-sampled"), "");
+                else
+                {
+                    await Wait(()=>File.Exists(FileName("host-sampled")), "host finished sampling");
+                    if (revision!=rev) throw new Exception("echo before guest pause");
+                    Toggle();
+                }
                 await Wait(()=>!running && !player.IsPlaying,"guest pause");
                 if (ActionText.Text!=(owner?members.Single(m=>m.PeerId!=selfId).Name+" paused":"You paused") || !Feedback.IsVisible)
                     throw new Exception("guest pause feedback");
