@@ -117,6 +117,7 @@ jobs:
             $player = Start-Process ./artifacts/SmokeTest/WatchTogether.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
             if (Test-Path artifacts/smoke.log) { Get-Content artifacts/smoke.log }
             if ($player.ExitCode) {
+              if (Test-Path artifacts/probe.log) { Get-Content artifacts/probe.log -Tail 12 }
               Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime','Application Error';StartTime=$player.StartTime} -ErrorAction SilentlyContinue |
                 Where-Object Message -Match 'WatchTogether.Desktop' | Select-Object -ExpandProperty Message
               throw "Windows playback exited with $($player.ExitCode)"

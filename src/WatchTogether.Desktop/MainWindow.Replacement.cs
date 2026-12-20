@@ -49,13 +49,7 @@ public partial class MainWindow
     {
         var instance = player;
         await Task.Run(() => instance.Stop());
-        if (OperatingSystem.IsMacOS())
-        {
-            ReleaseMacMedia(instance);
-            return;
-        }
-        using var handle = instance.Media;
-        instance.Media = null;
+        ReleasePlaybackMedia(instance);
     }
 
     static async Task<string?> LockedChoice(Window owner, string target)

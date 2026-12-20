@@ -72,7 +72,7 @@ public partial class MainWindow
         Send(new("media"));
         SetLoaded(false);
         player.Stop();
-        ReleaseMacMedia(player);
+        ReleasePlaybackMedia(player);
         Video.IsVisible=false;
         EmptyState.IsVisible=true;
         Title="Watch Together";

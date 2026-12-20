@@ -298,6 +298,8 @@ public partial class MovieChooser : UserControl
         }
     }
 
+    partial void TraceProbe(string stage);
+
     private async Task LoadMetadata(List<Row> files, CancellationTokenSource request, string[] preferred)
     {
         var token=request.Token;
@@ -325,11 +327,14 @@ public partial class MovieChooser : UserControl
                         languages.AddRange(Sidecar.Find(path).Select(subtitle=>subtitle.Language));
                         if(AdditionalSubtitleExtensions.Any(extension=>File.Exists(Path.ChangeExtension(path,extension))))
                             languages.Add("und");
+                        TraceProbe("Creating media");
                         using var media=new Media(engine,path,FromType.FromPath);
                         if(path.EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
 
+                        TraceProbe("Parsing");
                         if(parsed=await ParseLocal(media).ConfigureAwait(false))
                         {
+                            TraceProbe("Reading tracks");
                             duration=media.Duration;
                             foreach(var track in media.Tracks ?? [])
                             {
@@ -340,11 +345,13 @@ public partial class MovieChooser : UserControl
                                 video=$"{track.Data.Video.Width}×{track.Data.Video.Height} {format}".TrimEnd();
                             }
                         }
+                        TraceProbe("Releasing media");
                     }
                     catch(Exception error) when(error is IOException or UnauthorizedAccessException or VLCException)
                     {
                         // Keep the metadata already available for an unreadable file.
                     }
+                    TraceProbe("Updating metadata");
                     await Dispatcher.UIThread.InvokeAsync(()=>{
                         if(!token.IsCancellationRequested)
                             row.SetMetadata(bytes,duration,video,languages,preferred,parsed);

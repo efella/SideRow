@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             // Let the dispatcher keep pumping until all native playback threads stop.
             await Task.Yield();
             await Task.Run(player.Stop);
-            ReleaseMacMedia(player);
+            ReleasePlaybackMedia(player);
             await browser.StopParser();
             Video.MediaPlayer = null;
             stopped = true;
@@ -110,6 +110,7 @@ public partial class MainWindow : Window
     }
 
     partial void ConfigureSmoke();
+    partial void ConfigureTestVideoOutput();
 
     private static readonly string[] MovieExtensions=[".mkv",".mp4",".mov",".m4v",".webm",".avi",".ts"];
     private static readonly string[] SubtitleExtensions=[".ass",".srt",".ssa",".vtt"];
@@ -257,15 +258,15 @@ public partial class MainWindow : Window
         catch (Exception ex) { Banner(ex.Message); }
     }
 
-    private Media? macPlaybackMedia;
+    private Media? playbackMedia;
 
-    private void ReleaseMacMedia(MediaPlayer instance)
+    private void ReleasePlaybackMedia(MediaPlayer instance)
     {
-        if (macPlaybackMedia == null) return;
+        if (playbackMedia == null) return;
         // Stop has returned. Drop VLC's reference before our owning wrapper.
         instance.Media = null;
-        macPlaybackMedia.Dispose();
-        macPlaybackMedia = null;
+        playbackMedia.Dispose();
+        playbackMedia = null;
     }
 
     private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null,bool reloading=false)
@@ -283,7 +284,7 @@ public partial class MainWindow : Window
         feedbackMotion.Reset(); wasPlaying=false;
         if (peer != null && !reloading) PauseRoom();
         player.Stop();
-        ReleaseMacMedia(player);
+        ReleasePlaybackMedia(player);
         externalTracks.Clear();
         chooseAudio=chooseSubs=pending==null;
         if (engineStyle!=style || filtersDirty) CreateEngine();
@@ -305,6 +306,7 @@ public partial class MainWindow : Window
             EmptyState.IsVisible = true;
             throw new IOException("Unable to attach video to this window. Please reopen the file.");
         }
+        ConfigureTestVideoOutput();
         var media = new Media(engine, source, early==null ? FromType.FromPath : FromType.FromLocation);
         try
         {
@@ -318,13 +320,13 @@ public partial class MainWindow : Window
             Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
             SetLoaded(player.Play(media));
             if (!loaded) throw new IOException("VLC could not start playback.");
-            if (OperatingSystem.IsMacOS()) macPlaybackMedia = media;
+            playbackMedia = media;
         }
         finally
         {
-            if (media != macPlaybackMedia)
+            if (media != playbackMedia)
             {
-                if (OperatingSystem.IsMacOS()) player.Media = null;
+                player.Media = null;
                 media.Dispose();
             }
         }

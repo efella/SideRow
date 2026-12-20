@@ -87,7 +87,7 @@ public partial class MainWindow
                     await next.WaitAsync(TimeSpan.FromSeconds(6));
                 }
                 await pick.WaitAsync(TimeSpan.FromSeconds(6));
-                if (!loaded || movie != Path.Combine(root.FullName, target) || macPlaybackMedia == null)
+                if (!loaded || movie != Path.Combine(root.FullName, target) || playbackMedia == null)
                     throw new Exception($"Stale library selection at {i}");
             }
             await Until(() => player.State == VLCState.Paused, "last rapid switch");
@@ -553,5 +553,13 @@ public partial class MainWindow
             await Task.Delay(100);
         }
         throw new TimeoutException(stage);
+    }
+}
+
+public partial class MovieChooser
+{
+    partial void TraceProbe(string stage)
+    {
+        if (OperatingSystem.IsWindows()) File.AppendAllText("artifacts/probe.log", stage + "\n");
     }
 }
