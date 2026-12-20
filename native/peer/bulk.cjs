@@ -34,6 +34,7 @@ async function receiveBlock(recv,max) {
 function stop(a) {
   if(!a) return;
   a.cancelled=true;
+  a.resolve?.();
   a.conn?.close(0n,[]);
   a.endpoint?.close().catch(()=>{});
 }
@@ -98,6 +99,10 @@ function createBulk(emit,control,settings) {
   function report(j,state,detail='',extra={}) {
     if(j!==job) return;
     j.state=state;
+    if(j.attempt?.started && !j.attempt.cancelled) {
+      const selected=j.attempt.conn.paths().find(p=>p.isSelected);
+      if(selected) j.route=selected.isRelay?'Relay':selected.isIp?'Direct':'';
+    }
     const now=performance.now();
     const done=j.done||0, measured=Math.max(done,j.inFlight||0);
     if(!j.sample || state!=='moving' || measured<j.sample.done) {
@@ -108,7 +113,7 @@ function createBulk(emit,control,settings) {
       j.sample={time:now,done:measured};
     }
     emit('transfer',{state,detail,id:j.id,sender:j.sender,title:j.name,subs:j.subs||0,
-      total:j.total||0,done,speed:Math.round(j.speed),canRelay:!!j.blocked && !j.allowed && !settings().local,
+      total:j.total||0,done,speed:Math.round(j.speed),canRelay:!!j.blocked && !j.allowed && !j.paused && state!=='idle' && !settings().local,
       route:j.route||'',threshold:j.threshold||0,count:j.count||0,current:j.current??-1,episodePercent:j.episodePercent||0,...extra});
   }
   function clear(j,message) {
@@ -122,6 +127,7 @@ function createBulk(emit,control,settings) {
     }
     stop(j.attempt);
     clearTimeout(j.retry);
+    clearTimeout(j.grace);
     report(j,'idle',message);
     job=null;
   }
@@ -171,7 +177,8 @@ function createBulk(emit,control,settings) {
   function reset(j) {
     stop(j.attempt); j.attempt=null;
     clearTimeout(j.retry);
-    j.route=''; j.blocked=false; j.allowed=false; j.otherAllowed=false; j.accepted=false;
+    clearTimeout(j.grace); j.grace=null;
+    j.refreshed=false; j.route=''; j.blocked=false; j.allowed=false; j.otherAllowed=false; j.accepted=false;
   }
   function disconnected() {
     online=false;
@@ -185,16 +192,47 @@ function createBulk(emit,control,settings) {
     online=true;
     if(job?.sender) announce(job);
   }
+  // Keep the direct-only dial alive behind the prompt. Only bilateral
+  // consent can replace it with a relay-capable endpoint.
+  function probe(j,a) {
+    if(a.started || a.relay || settings().local || j.grace || j.blocked || a.cancelled) return;
+    j.grace=setTimeout(()=>{
+      j.grace=null;
+      if(job!==j || !online || j.attempt?.connected) return;
+      j.blocked=true;
+      gate(j);
+    },2750);
+  }
+  function gate(j) {
+    if(j.paused) return;
+    if(settings().autoAllowRelayTransfers && !j.allowed) approve(j);
+    else report(j,'waiting',j.allowed?'Waiting for partner approval…':'Trying a direct connection…');
+  }
+  function approve(j) {
+    if(!online || !j.blocked || j.allowed || settings().local) return;
+    j.allowed=true;
+    signal(j,'consent');
+    if(j.sender && allowed(j)) startSender(j);
+    else report(j,'waiting',allowed(j)?'Connecting…':'Waiting for partner approval…');
+  }
+  function pathReady(j,a) {
+    alive(a);
+    a.connected=true;
+    clearTimeout(j.grace); j.grace=null;
+    if(j.blocked) {
+      j.blocked=false;
+      report(j,j.paused?'paused':'connecting','Connected. Checking transfer…');
+    }
+  }
   function retry(j,a) {
     if(job!==j || j.attempt!==a || !online) return;
+    probe(j,a);
     stop(a);
     releaseSlot();
     j.attempt=null;
-    if(!a.started) j.blocked=true;
-    if(j.blocked) signal(j,'blocked');
-    report(j,j.paused?'paused':'waiting',j.blocked
-      ? 'Direct route unavailable. Retrying. Relays need both approvals.'
-      : 'Connection interrupted. Resuming verified chunks…');
+    j.route='';
+    report(j,j.paused?'paused':'waiting',j.allowed && !allowed(j)
+      ? 'Waiting for partner approval…' : 'Connection interrupted. Resuming verified chunks…');
     if(j.sender && !j.paused) {
       clearTimeout(j.retry);
       j.retry=setTimeout(()=>startSender(j),j.blocked?10000:1500);
@@ -208,6 +246,7 @@ function createBulk(emit,control,settings) {
     if(j!==job || !online || j.paused || !j.sender || !j.accepted) return;
     const a=attempt(j,randomBytes(12).toString('hex'));
     a.relay=allowed(j);
+    if(a.relay) j.blocked=false;
     a.remote=new Promise(resolve=>a.resolve=resolve);
     run(j,a,async()=>{
       const addr=await bind(a,a.relay,j.observed);
@@ -215,9 +254,11 @@ function createBulk(emit,control,settings) {
       const remote=await timed(a.remote,16000);
       alive(a);
       const target=pin(remote,a.relay);
+      probe(j,a);
       // Dial simultaneously to open both UDP mappings. Only the receiver's connection carries data.
       if(!a.relay) a.endpoint.connect(target,protocol).then(c=>c.close(0n,[])).catch(()=>{});
       a.conn=await timed(accept(a,remote.id),12000);
+      pathReady(j,a);
       const stream=await timed(a.conn.acceptBi());
       const send=stream.send,recv=stream.recv;
       const auth=JSON.parse(await timed(receiveBlock(recv,1024)));
@@ -239,15 +280,13 @@ function createBulk(emit,control,settings) {
     a.started=true;
     j.blocked=false;
     j.inFlight=0;
-    j.route=a.relay?'Relay permitted':'Direct';
+    j.route=a.relay?'':'Direct';
     report(j,j.paused?'paused':'moving');
   }
   function progress(j,a,n) {
     if(a.cancelled || j.paused || performance.now()-(j.lastUpdate||0)<600) return;
     j.lastUpdate=performance.now();
     j.inFlight=j.done+n;
-    const chosen=a.conn.paths().find(p=>p.isSelected);
-    if(chosen) j.route=chosen.isRelay?'Relayed':'Direct';
     report(j,'moving');
   }
   function run(j,a,fn) {
@@ -345,8 +384,9 @@ function createBulk(emit,control,settings) {
     const addr=await bind(a,a.relay,j.observed);
     signal(j,'dial',{addr,token:a.token});
     const target=pin(msg.addr,a.relay);
+    probe(j,a);
     a.conn=await timed(a.endpoint.connect(target,protocol),12000);
-    alive(a);
+    pathReady(j,a);
     const stream=await a.conn.openBi();
     const send=stream.send, recv=stream.recv;
     await sendBlock(send,bytes({id:j.id,token:a.token}));
@@ -497,6 +537,7 @@ function createBulk(emit,control,settings) {
         if(j.sender || !j.directory || typeof msg.token!=='string' || msg.token.length!==24 || typeof msg.relay!=='boolean') break;
         if(msg.relay && !allowed(j)) break;
         {
+          j.observed=observed || j.observed;
           const a=attempt(j,msg.token);
           a.relay=msg.relay && allowed(j);
           run(j,a,()=>download(j,a,msg));
@@ -512,17 +553,25 @@ function createBulk(emit,control,settings) {
           if(j.state==='moving' || j.state==='paused') report(j,j.state);
         }
         break;
-      case 'blocked':
-        j.blocked=true;
-        report(j,'waiting','Direct route unavailable. Retrying. Relays need both approvals.');break;
-      case 'consent': j.otherAllowed=true; if(j.sender && allowed(j)) startSender(j); break;
+      case 'candidate':
+        if(!j.sender || !j.accepted || j.refreshed || j.attempt?.connected || allowed(j)) break;
+        j.refreshed=true;
+        j.observed=observed || j.observed;
+        startSender(j);
+        break;
+      case 'consent':
+        if(j.otherAllowed) break;
+        j.otherAllowed=true;
+        if(j.sender && j.blocked && allowed(j)) startSender(j);
+        break;
     }
   }
   function pause(j,value) {
     j.paused=value;
     if(value && j.sender) releaseSlot();
     report(j,value?'paused':'moving',value?'Transfer paused. Verified chunks are saved.':'');
-    if(!value && j.sender && !j.attempt) startSender(j);
+    if(!value && j.blocked) gate(j);
+    if(!value && j.sender && (!j.attempt || (j.blocked && allowed(j)))) startSender(j);
   }
   async function command(cmd) {
     const j=job;
@@ -565,15 +614,20 @@ function createBulk(emit,control,settings) {
       case 'cancel':signal(j,'cancel');clear(j,'Stopped. Choose the same folder next time to resume.');break;
       case 'pause': signal(j,'pause',{paused:cmd.paused});pause(j,cmd.paused);break;
       case 'limit': j.cap=uploadCap(cmd.cap);if(scheduler) scheduler.cap=j.cap;break;
+      case 'policy':
+        if(settings().autoAllowRelayTransfers && !j.paused) approve(j);
+        break;
       case 'relay':
-        if(!j.blocked || settings().local || !online || cmd.id!==j.id) break;
-        j.allowed=true; signal(j,'consent');
-        report(j,'waiting','Relay approved locally. Waiting for partner approval…');
-        if(j.sender && allowed(j)) startSender(j);
+        if(cmd.id===j.id) approve(j);
         break;
     }
   }
   return {connected,disconnected, get busy(){return !!job;},
+    upgraded(){
+      const j=job;
+      if(!j || j.sender || !j.directory || j.attempt?.connected || allowed(j) || settings().local) return;
+      signal(j,'candidate');
+    },
     async drain(){
       const j=job;
       if(!j?.sender) return;

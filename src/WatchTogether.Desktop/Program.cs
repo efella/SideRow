@@ -26,6 +26,8 @@ public class App : Application
             Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", plugins);
             Core.Initialize(Path.Combine(native, "lib"));
         }
+        else if (OperatingSystem.IsWindows())
+            Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
         else Core.Initialize();
         return AppBuilder.Configure<App>().UsePlatformDetect()
             .StartWithClassicDesktopLifetime(args);

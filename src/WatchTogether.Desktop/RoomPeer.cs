@@ -30,7 +30,7 @@ internal sealed class RoomPeer : IDisposable
         process = Process.Start(start) ?? throw new IOException("Cannot start the room service.");
         _ = Pump();
         _ = WriteLoop();
-        Send(new { op = "start", host, code, relay, local, name=prefs.DisplayName, prefs.Capacity, streams=prefs.UploadStreams, prefs.HostOnly });
+        Send(new { op = "start", host, code, relay, local, prefs.AutoAllowRelayTransfers, name=prefs.DisplayName, prefs.Capacity, streams=prefs.UploadStreams, prefs.HostOnly });
     }
 
     public void Send(object message)

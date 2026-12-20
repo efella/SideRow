@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9][0-9A-Za-z.-]*[0-9A-Za-z]$|^[0-9]$')]
-    [string]$Version = '4.8.0',
+    [string]$Version = '5.0.0',
+    [switch]$RequireInstaller,
     [switch]$SkipRestore,
     [switch]$SkipSubbsBuild
 )
@@ -17,16 +18,36 @@ function Invoke-BuildStep {
     }
 }
 
+function Find-InnoCompiler {
+    $command = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+    foreach ($candidate in @(
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    )) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+}
+
+$iscc = Find-InnoCompiler
+if (-not $iscc) {
+    if ($RequireInstaller) { throw 'ISCC.exe not found. Install Inno Setup 6 or add its directory to PATH.' }
+    Write-Warning 'ISCC.exe not found. Building only the portable ZIP.'
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $repoRoot 'artifacts'
 $bundleName = "WatchTogether-$Version-win-x64"
 $zipName = "$bundleName.zip"
-$zipPath = Join-Path $artifacts $zipName
-$checksumPath = "$zipPath.sha256"
+$setupName = "$bundleName-Setup.exe"
+$outputs = @($zipName)
+if ($iscc) { $outputs += $setupName }
 $portablePath = Join-Path $artifacts $bundleName
-foreach ($path in @($zipPath, $checksumPath, $portablePath)) {
-    if (Test-Path -LiteralPath $path) {
-        throw "Release output already exists: $path"
+if (Test-Path -LiteralPath $portablePath) { throw "Release output already exists: $portablePath" }
+foreach ($name in $outputs) {
+    $path = Join-Path $artifacts $name
+    if ((Test-Path -LiteralPath $path) -or (Test-Path -LiteralPath "$path.sha256")) {
+        throw "Release output or checksum already exists: $path"
     }
 }
 
@@ -42,7 +63,6 @@ if ((& $node -p 'process.platform + process.arch') -ne 'win32x64' -or $LASTEXITC
 $workDirectory = Join-Path $artifacts ('.windows-release-' + [Guid]::NewGuid().ToString('N'))
 $publishDirectory = Join-Path $workDirectory 'player'
 $pendingZip = Join-Path $workDirectory $zipName
-$pendingChecksum = "$pendingZip.sha256"
 New-Item -ItemType Directory -Path $publishDirectory | Out-Null
 
 Push-Location -LiteralPath $repoRoot
@@ -59,7 +79,7 @@ try {
     }
     Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
     Invoke-BuildStep $node @('packaging/stage-peer.cjs', $publishDirectory)
-    Copy-Item -LiteralPath 'README.md', 'THIRD_PARTY_NOTICES.md', 'packaging/licenses' -Destination $publishDirectory -Recurse
+    Copy-Item -LiteralPath 'README.md', 'LICENSE', 'THIRD_PARTY_LICENSES.md', 'packaging/licenses' -Destination $publishDirectory -Recurse
 
     Copy-Item 'subbs-core/LICENSE' (Join-Path $publishDirectory 'licenses/Subbs-LICENSE.txt')
     Copy-Item 'subbs-core/UPSTREAM.md' (Join-Path $publishDirectory 'licenses/Subbs-UPSTREAM.md')
@@ -91,7 +111,8 @@ try {
             'peer/node_modules/@number0/iroh-win32-x64-msvc/iroh.win32-x64-msvc.node'
             'peer/node_modules/@number0/iroh-win32-x64-msvc/package.json'
             'README.md'
-            'THIRD_PARTY_NOTICES.md'
+            'LICENSE'
+            'THIRD_PARTY_LICENSES.md'
             'licenses/Dotnet-LICENSE.txt'
             'licenses/Dotnet-NOTICES.txt'
             'licenses/Node-LICENSE.txt'
@@ -105,12 +126,23 @@ try {
         $archive.Dispose()
     }
 
-    $hash = (Get-FileHash -LiteralPath $pendingZip -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath $pendingChecksum -Value "$hash  $zipName" -Encoding ASCII
+    if ($iscc) {
+        Invoke-BuildStep $iscc @('/Qp', "/DAppVersion=$Version", "/DPublishDir=$publishDirectory", "/O$workDirectory", (Join-Path $PSScriptRoot 'WatchTogether.iss'))
+    }
+    foreach ($name in $outputs) {
+        $pending = Join-Path $workDirectory $name
+        if ((Get-Item -LiteralPath $pending).Length -le 0) { throw "Empty release file: $name" }
+        $hash = (Get-FileHash -LiteralPath $pending -Algorithm SHA256).Hash.ToLowerInvariant()
+        Set-Content -LiteralPath "$pending.sha256" -Value "$hash  $name" -Encoding ASCII
+    }
     [IO.Directory]::Move($publishDirectory, $portablePath)
-    [IO.File]::Move($pendingZip, $zipPath)
-    [IO.File]::Move($pendingChecksum, $checksumPath)
-    Write-Output $zipPath, $checksumPath
+    foreach ($name in $outputs) {
+        $pending = Join-Path $workDirectory $name
+        $path = Join-Path $artifacts $name
+        [IO.File]::Move($pending, $path)
+        [IO.File]::Move("$pending.sha256", "$path.sha256")
+        Write-Output $path, "$path.sha256"
+    }
 } finally {
     Pop-Location
     $resolvedWorkDirectory = (Resolve-Path -LiteralPath $workDirectory).ProviderPath

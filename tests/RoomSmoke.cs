@@ -88,7 +88,20 @@ public partial class MainWindow
                 await Wait(()=>File.Exists(FileName((owner?"guest":"host")+"offset")),"offset confirmed");
                 if(owner) SetOffset(0);
                 await Wait(()=>offsetMs==0 && player.Time<140,"reset offset");
+                if (OperatingSystem.IsMacOS())
+                {
+                    // Cocoa's video output needs a live frame for VLC snapshots.
+                    player.SetPause(false);
+                    await Wait(()=>player.IsPlaying && player.Time>150,"snapshot playback");
+                }
                 await ShareFrame();
+                if (OperatingSystem.IsMacOS())
+                {
+                    player.SetPause(true);
+                    await Wait(()=>player.State==VLCState.Paused,"pause after snapshot");
+                    SeekLocal(0);
+                    await Wait(()=>player.Time<100,"reset snapshot position");
+                }
                 await Wait(()=>LocalStill.Source!=null && RemoteStill.Source!=null,"JPEG frame exchange");
                 if(!owner)
                 {

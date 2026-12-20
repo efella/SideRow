@@ -32,7 +32,7 @@ internal sealed record AppPreferences
     public int Capacity { get; init; } = 8;
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
-    public bool AskRelay { get; init; } = true;
+    public bool AutoAllowRelayTransfers { get; init; }
     public bool UpNext { get; init; } = true;
     public bool AutoFollow { get; init; }
     public decimal Limit { get; init; }

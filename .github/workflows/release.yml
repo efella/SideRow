@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15]
+        os: [windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -42,8 +42,9 @@ jobs:
       - name: Peer, storage, transfer, season and group tests
         shell: bash
         run: |
+          mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs
@@ -56,38 +57,164 @@ jobs:
         run: ./packaging/build-subbs-core.sh
       - name: MuxChecks
         run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live
-      - name: Portable Windows x64
+      - name: Windows x64 installer and portable ZIP
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           dotnet restore WatchTogether.slnx -r win-x64 -p:SelfContained=true --locked-mode
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./packaging/Build-Windows.ps1 -Version $env:RELEASE_VERSION -SkipRestore -SkipSubbsBuild
+          ./packaging/Build-Windows.ps1 -Version $env:RELEASE_VERSION -SkipRestore -SkipSubbsBuild -RequireInstaller
+      - name: Check per-user installation, in-place reinstall and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $setup = "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64-Setup.exe"
+          $install = Join-Path $env:RUNNER_TEMP 'Watch Together'
+          $data = Join-Path $env:LOCALAPPDATA 'WatchTogether'
+          $marker = Join-Path $data 'installer-test.txt'
+          New-Item -ItemType Directory -Path $data -Force | Out-Null
+          Set-Content $marker 'preserve'
+          $silent = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          foreach ($pass in 1,2) {
+            $arguments = if ($pass -eq 1) { "$silent /DIR=`"$install`"" } else { $silent }
+            $process = Start-Process $setup -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode) { exit $process.ExitCode }
+            foreach ($asset in 'WatchTogether.Desktop.exe','bin/subbs-core.exe','peer/node.exe','peer/peer.cjs','libvlc/win-x64/libvlc.dll','unins000.exe','LICENSE','THIRD_PARTY_LICENSES.md') {
+              if ((Get-Item (Join-Path $install $asset)).Length -le 0) { throw "Missing or empty $asset" }
+            }
+            if ((Get-Content $marker) -ne 'preserve') { throw 'User data changed during setup' }
+          }
+          $process = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList $silent -Wait -PassThru
+          if ($process.ExitCode) { exit $process.ExitCode }
+          if (Test-Path (Join-Path $install 'WatchTogether.Desktop.exe')) { throw 'Uninstall left the executable behind' }
+          if ((Get-Content $marker) -ne 'preserve') { throw 'Uninstall changed user data' }
       - name: Apple Silicon bundle
         if: runner.os == 'macOS'
         run: ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
+      - name: Install FFmpeg for playback fixtures
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            brew install ffmpeg-full
+            echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
+          else
+            choco install ffmpeg -y --no-progress
+          fi
+      - name: Playback, editor and icon checks
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          ./tests/New-PlaybackFixtures.ps1
+          ./tests/Make-FormatFixtures.ps1
+          $rid = if ($IsWindows) { 'win-x64' } else { 'osx-arm64' }
+          $bundle = if ($IsWindows) { "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64/WatchTogether.Desktop.exe" } else { 'artifacts/Watch Together.app' }
+          foreach ($test in 'SmokeTest','MuxUiTest') {
+            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" --no-restore -o "artifacts/$test"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          if ($IsWindows) {
+            $player = Start-Process ./artifacts/SmokeTest/WatchTogether.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
+            if ($player.ExitCode) { exit $player.ExitCode }
+            ./artifacts/MuxUiTest/WatchTogether.Desktop.exe tests/fixtures/sample.mkv $bundle
+          } else {
+            ditto "$bundle/Contents/MacOS/vlc" artifacts/SmokeTest/vlc
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ./artifacts/SmokeTest/WatchTogether.Desktop
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ./artifacts/MuxUiTest/WatchTogether.Desktop tests/fixtures/sample.mkv $bundle
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $log = Get-Content artifacts/smoke.log
+          $log
+          if ($log[-1] -ne 'PASS') { throw 'Playback smoke failed' }
+      - name: Room, group, season, early playback and subtitle transfer checks
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          ./tests/New-EarlyFixtures.ps1
+          $rid = if ($IsWindows) { 'win-x64' } else { 'osx-arm64' }
+          $bundle = if ($IsWindows) { "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64" } else { 'artifacts/Watch Together.app/Contents/MacOS' }
+          foreach ($test in 'RoomTest','GroupTest','SeasonTest','EarlyTest','EmbedTest') {
+            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" --no-restore -o "artifacts/$test"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ($IsWindows) {
+              Copy-Item "$bundle/peer" "artifacts/$test/peer" -Recurse
+            } else {
+              foreach ($asset in 'peer','vlc') {
+                New-Item -ItemType SymbolicLink -Path "artifacts/$test/$asset" -Target (Resolve-Path "$bundle/$asset").Path | Out-Null
+              }
+            }
+          }
+          ./tests/Run-RoomSmoke.ps1
+          ./tests/Run-GroupSmoke.ps1
+          ./tests/Run-RoomSmoke.ps1 -Season
+          ./tests/Run-RoomSmoke.ps1 -Embed
+          foreach ($fixture in 'early.mp4','early.mov','early-tail.mp4','early.mkv') {
+            ./tests/Run-RoomSmoke.ps1 -Fixture $fixture
+          }
+          ./tests/Run-RoomSmoke.ps1 -Fixture early.mp4 -EarlySeason
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-${{ runner.os }}
           path: |
+            artifacts/WatchTogether-*-Setup.exe
             artifacts/WatchTogether-*.zip
             artifacts/WatchTogether-*.dmg
             artifacts/WatchTogether-*.sha256
           if-no-files-found: error
-  draft:
-    if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    concurrency: desktop-release
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           merge-multiple: true
-      - name: Create private draft for review
+          path: release
+      - name: Verify and publish Windows and macOS packages
+        working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          cat *.sha256 > SHA256SUMS
-          sha256sum --check SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --title "$GITHUB_REF_NAME" --notes "Windows x64 and Apple Silicon. The macOS build is ad hoc signed and unnotarized." *.zip *.dmg *.sha256 SHA256SUMS
+          set -euo pipefail
+          setup=(WatchTogether-*-win-x64-Setup.exe)
+          version=${setup[0]#WatchTogether-}
+          version=${version%-win-x64-Setup.exe}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=v$version
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null &&
+             [[ $(git rev-parse "refs/tags/$tag^{commit}") != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag $tag already points to a different commit"
+            exit 1
+          fi
+          files=()
+          for suffix in win-x64-Setup.exe win-x64.zip macos-arm64.dmg macos-arm64.zip; do
+            file="WatchTogether-$version-$suffix"
+            test -s "$file"
+            sha256sum "$file" >> SHA256SUMS
+            diff -u <(tail -1 SHA256SUMS) <(tr -d '\r' < "$file.sha256")
+            files+=("$file" "$file.sha256")
+          done
+          cat > notes.md <<'EOF'
+          File transfers now wait briefly for a direct connection. If one becomes available while the relay prompt is open, the transfer starts automatically. You can allow encrypted relay fallback once or save your preference. A badge shows the active path.
+
+          * **Windows x64** — Run the per-user Setup.exe or extract the portable ZIP. SmartScreen may warn about the unsigned installer. After verifying the download, choose **More info → Run anyway** if available.
+          * **Apple Silicon** — Open the DMG and drag Watch Together to Applications, or extract the ZIP. The app is ad hoc signed and unnotarized. If Gatekeeper blocks the first launch, verify the download and use **System Settings → Privacy & Security → Open Anyway**.
+
+          Check downloads against SHA256SUMS or the matching .sha256 file.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}" SHA256SUMS
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft=false --prerelease=false --title "Watch Together $version" --notes-file notes.md
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" --title "Watch Together $version" --notes-file notes.md "${files[@]}" SHA256SUMS
+          fi

@@ -21,7 +21,11 @@ public partial class MainWindow
         {
             if(File.Exists(SettingsFile))
             {
-                var value=JsonSerializer.Deserialize<AppPreferences>(File.ReadAllText(SettingsFile));
+                using var document=JsonDocument.Parse(File.ReadAllText(SettingsFile));
+                var value=document.Deserialize<AppPreferences>();
+                if(value!=null && !document.RootElement.TryGetProperty(nameof(AppPreferences.AutoAllowRelayTransfers),out _) &&
+                    document.RootElement.TryGetProperty("AskRelay",out var legacy) && legacy.ValueKind==JsonValueKind.False)
+                    value=value with { AutoAllowRelayTransfers=true };
                 if(value is { Version:1, Style:not null, Audio:not null, Subtitles:not null, Folder:not null, Relay:not null })
                     prefs=value with { Style=value.Style with {Percent=Math.Clamp(value.Style.Percent,50,200)},
                         Capacity=Math.Clamp(value.Capacity,2,16),UploadStreams=Math.Clamp(value.UploadStreams,1,15),
@@ -92,6 +96,8 @@ public partial class MainWindow
 
     private void SaveSettings(AppPreferences value)
     {
+        if(prefs.AutoAllowRelayTransfers!=value.AutoAllowRelayTransfers)
+            peer?.Send(new {op="transfer",action="policy",value.AutoAllowRelayTransfers});
         prefs=value;
         if(!settingsEnabled || unsupportedVersion) return;
         try

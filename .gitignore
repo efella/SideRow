@@ -31,3 +31,23 @@ vlc
 VLC.app/
 *.app/
 /subbs-core/target/
+
+# Local workspace settings and OS metadata
+.idea/
+.vscode/
+*.suo
+*.swp
+*.sln.DotSettings.user
+Thumbs.db
+Desktop.ini
+._*
+__pycache__/
+*.pyc
+
+# Diagnostics and temporary test output
+*.log
+*.crash
+*.ips
+*.dmp
+*.tmp
+TestResults/

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 die() { echo "$*" >&2; exit 1; }
 
-version=4.8.0
+version=5.0.0
 skip=false
 while (( $# )); do
   case "$1" in
@@ -66,7 +66,12 @@ vlc="$tmp/mount/VLC.app/Contents"
 for dir in lib plugins; do ditto "$vlc/MacOS/$dir" "$bin/vlc/$dir"; done
 ditto "$vlc/Resources" "$res"
 hdiutil detach "$tmp/mount"
-cp -R THIRD_PARTY_NOTICES.md packaging/licenses "$res/"
+cp -R LICENSE THIRD_PARTY_LICENSES.md packaging/licenses "$res/"
+cp subbs-core/LICENSE "$res/licenses/Subbs-LICENSE.txt"
+cp subbs-core/UPSTREAM.md "$res/licenses/Subbs-UPSTREAM.md"
+for notice in LICENSE THIRD_PARTY_LICENSES.md; do
+  [[ -s "$res/$notice" ]] || die "Missing or empty $notice"
+done
 icons="$tmp/WatchTogether.iconset"
 mkdir "$icons"
 for size in 16 32 128 256 512; do
@@ -79,6 +84,13 @@ for size in 16 32 128 256 512; do
   done
 done
 iconutil -c icns "$icons" -o "$res/WatchTogether.icns"
+iconutil -c iconset "$res/WatchTogether.icns" -o "$tmp/verified.iconset"
+for icon in "$icons"/*.png; do
+  decoded="$tmp/verified.iconset/${icon##*/}"
+  [[ -s $decoded ]] || die "Missing ICNS representation: ${icon##*/}"
+  [[ $(sips -g pixelWidth -g pixelHeight "$decoded" | tail -2) == "$(sips -g pixelWidth -g pixelHeight "$icon" | tail -2)" ]] \
+    || die "Incorrect ICNS dimensions: ${icon##*/}"
+done
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -129,7 +141,10 @@ ditto -c -k --keepParent "$app" "$tmp/$name.zip"
 mkdir "$tmp/image"
 mv "$app" "$tmp/image/"
 ln -s /Applications "$tmp/image/Applications"
-hdiutil create -volname "Watch Together" -srcfolder "$tmp/image" -format UDZO "$tmp/$name.dmg"
+# Use the same icon positions in headless CI as in local builds.
+cp packaging/FinderLayout.dsstore "$tmp/image/.DS_Store"
+hdiutil create -volname "Watch Together $version" -srcfolder "$tmp/image" -format UDZO "$tmp/$name.dmg"
+hdiutil verify "$tmp/$name.dmg"
 if [[ $identity != - ]]; then codesign --force --sign "$identity" --timestamp "$tmp/$name.dmg"; fi
 if [[ -n $profile ]]; then notarize "$tmp/$name.dmg" "$tmp/$name.dmg"; fi
 for ext in zip dmg; do

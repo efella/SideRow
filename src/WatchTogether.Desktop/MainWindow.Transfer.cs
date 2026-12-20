@@ -7,10 +7,10 @@ public partial class MainWindow
 {
     private sealed record TransferStatus(string State = "idle", string Detail = "", string Id = "",
         string Title = "", bool Sender = false, int Subs = 0, long Total = 0, long Done = 0,
-        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0);
+        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null);
 
     private TransferStatus transfer = new();
-    private bool confirmingRelay, enablingEarly;
+    private bool enablingEarly;
 
     private void SetupTransfers()
     {
@@ -46,17 +46,11 @@ public partial class MainWindow
         };
         RelayButton.Click += (_, _) =>
         {
-            if (confirmingRelay)
-            {
-                peer?.Send(new {op="transfer",action="relay",id=transfer.Id});
-                confirmingRelay = false;
-                RelayButton.IsVisible = false;
-            }
-            else
-            {
-                confirmingRelay = true;
-                ShowTransfer(transfer);
-            }
+            if (transfer.CanRelay) peer?.Send(new {op="transfer",action="relay",id=transfer.Id});
+        };
+        AlwaysRelayButton.Click += (_, _) =>
+        {
+            if (transfer.CanRelay) SaveSettings(prefs with {AutoAllowRelayTransfers=true});
         };
         OpenTransferButton.Click += async (_, _) => await OpenDownload();
         EnableEarlyButton.Click += (_, _) =>
@@ -98,7 +92,6 @@ public partial class MainWindow
     {
         EndUpload();
         TransferButton.IsVisible = TransferPanel.IsVisible = false;
-        confirmingRelay = false;
         transfer = new();
         RefreshTransferContext();
     }
@@ -168,7 +161,6 @@ public partial class MainWindow
             TransferPanel.IsVisible = true;
             requestedThreshold = 0;
         }
-        if (!next.CanRelay || next.Id!=transfer.Id) confirmingRelay = false;
         if (next.Id != transfer.Id || next.State=="incoming") enablingEarly=false;
         if(next.State=="idle" && transfer.Count>0 && transfer.Id==queueId)
         {
@@ -200,14 +192,14 @@ public partial class MainWindow
         DownloadButton.Content=Directory.Exists(prefs.Folder)?"Save here":"Save to…";
         ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?prefs.Folder:"Choose download folder");
         PreferredSubs.IsVisible=idle;
-        Options.IsVisible=idle || incoming || next.Sender;
+        Options.IsVisible=idle || incoming || (next.Sender && !next.CanRelay);
         PauseTransferButton.IsVisible=state is "moving" or "paused";
         PauseTransferButton.Content=state=="paused"?"Resume":"Pause";
         CancelTransferButton.IsVisible=!idle;
         CancelTransferButton.Content=state switch {"received"=>"Done","incoming"=>"Decline",_=>"Cancel"};
-        RelayButton.IsVisible=next.CanRelay && prefs.AskRelay;
-        if(next.CanRelay && !prefs.AskRelay) peer?.Send(new {op="transfer",action="relay",id=next.Id});
-        RelayButton.Content=confirmingRelay?"Confirm relay":"Allow relay…";
+        RelayButton.IsVisible=AlwaysRelayButton.IsVisible=next.CanRelay && !prefs.AutoAllowRelayTransfers;
+        RouteBadge.IsVisible=!idle && state!="received" && next.Route is "Direct" or "Relay" or "Direct + Relay";
+        RouteLabel.Text=next.Route;
         OpenTransferButton.IsVisible=state=="received" && next.Count==0 && preview?.Id!=next.Id;
         IncludeSubs.IsVisible=idle || (incoming && next.Subs>0);
         IncludeSubs.Content=incoming ? $"Receive subtitles ({next.Subs})" : "Include subtitles";
@@ -223,9 +215,9 @@ public partial class MainWindow
         if(idle) ScopeLabel();
         var eta=next.Speed>0 ? TimeSpan.FromSeconds(Math.Min(31536000,(next.Total-next.Done)/(double)next.Speed)) : TimeSpan.Zero;
         var estimate=next.Speed>0 ? $"{Bytes(next.Speed)}/s · {(int)eta.TotalHours:D2}:{eta.Minutes:D2}:{eta.Seconds:D2} left" : "Estimating speed…";
-        TransferInfo.Text=confirmingRelay ?
-            $"Allow up to {Bytes(next.Total-next.Done)} via {(string.IsNullOrWhiteSpace(prefs.Relay)?"public Iroh relays":prefs.Relay)}? Bandwidth charges may apply." :
-            state=="moving" ? $"{next.Route} · {Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
+        TransferInfo.Text=next.CanRelay ?
+            $"Direct connection unavailable — send {Math.Max(0,next.RelayBytes ?? (next.Total-next.Done))/1048576d:0.##} MiB via encrypted relay? (Slower than direct)" :
+            state=="moving" ? $"{Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
             incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Saved by partner"):next.Detail??"";
         TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
         UpdateEarlyNotice();

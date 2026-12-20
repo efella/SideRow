@@ -99,7 +99,7 @@ public partial class PlayerPreferences : Window
         IncludeChoice.IsChecked = current.IncludeSubs;
         PreferredChoice.IsChecked = current.PreferredOnly;
         EarlyChoice.IsChecked = current.Early;
-        AskChoice.IsChecked = current.AskRelay;
+        AutoRelayChoice.IsChecked = current.AutoAllowRelayTransfers;
         LimitChoice.Value = Math.Clamp(current.Limit, LimitChoice.Minimum, LimitChoice.Maximum);
         ThresholdChoice.Value = Math.Clamp(current.Threshold, 1, 100);
         FolderChoice.Text = current.Folder;
@@ -275,7 +275,7 @@ public partial class PlayerPreferences : Window
             IncludeSubs = IncludeChoice.IsChecked == true,
             PreferredOnly = PreferredChoice.IsChecked == true,
             Early = EarlyChoice.IsChecked == true,
-            AskRelay = AskChoice.IsChecked == true,
+            AutoAllowRelayTransfers = AutoRelayChoice.IsChecked == true,
             Limit = LimitChoice.Value ?? 0,
             Threshold = (int)Math.Round(ThresholdChoice.Value ?? 25),
             Folder = folder,

@@ -104,8 +104,8 @@
                             <TextBox x:Name="FolderChoice" Watermark="Default folder" AutomationProperties.Name="Download folder" />
                             <Button Grid.Column="1" Content="Browse…" Click="Browse" />
                         </Grid>
-                        <CheckBox x:Name="AskChoice" Content="Ask before using a transfer relay" />
-                        <TextBlock Classes="hint" Text="Turning this off allows large transfers over a relay without another prompt." />
+                        <CheckBox x:Name="AutoRelayChoice" Content="Automatically allow relay fallback for file transfers" />
+                        <TextBlock Classes="hint" Text="Used only when direct peer-to-peer fails (strict NAT, VPN, or mobile hotspot). Transfers stay end-to-end encrypted, just slower than direct." />
                         <TextBlock Classes="section" Text="One-file transfers"/>
                         <CheckBox x:Name="EmbedChoice" Content="Embed subtitles into 1 file before sending" />
                         <CheckBox x:Name="ReplaceChoice" Content="Replace my local file with the merged copy" IsEnabled="{Binding #EmbedChoice.IsChecked}" />

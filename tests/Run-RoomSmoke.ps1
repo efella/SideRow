@@ -13,9 +13,12 @@ if ($Fixture -eq 'early.mov' -and !(Test-Path -LiteralPath 'artifacts/early.mov'
 $env:WT_EARLY_FIXTURE = $Fixture
 $env:WT_EARLY_SEASON = if ($EarlySeason) { "yes" } else { "no" }
 $build = if ($Embed) { 'EmbedTest' } elseif ($Season) { 'SeasonTest' } elseif ($Fixture -eq 'sample') { 'RoomTest' } else { 'EarlyTest' }
-$app = (Resolve-Path "artifacts/$build/WatchTogether.Desktop.exe").Path
-$a = Start-Process $app -ArgumentList '--owner' -WindowStyle Hidden -PassThru
-$b = Start-Process $app -ArgumentList '--guest' -WindowStyle Hidden -PassThru
+$extension = if ($IsMacOS) { '' } else { '.exe' }
+$launch = @{ PassThru = $true; WorkingDirectory = $PWD.Path }
+if (!$IsMacOS) { $launch.WindowStyle = 'Hidden' }
+$app = (Resolve-Path "artifacts/$build/WatchTogether.Desktop$extension").Path
+$a = Start-Process $app -ArgumentList '--owner' @launch
+$b = Start-Process $app -ArgumentList '--guest' @launch
 foreach ($p in @($a,$b)) {
     if (-not $p.WaitForExit(90000)) { Stop-Process -InputObject $p; throw 'Timed out' }
 }
@@ -24,4 +27,4 @@ foreach ($name in 'host','guest') {
     $log | Where-Object { $_ -notmatch 'sample ' }
     if ($log[-1] -notmatch 'PASS') { $failed = $true }
 }
-if ($failed) { exit 1 }
+if ($failed) { throw 'Room playback failed' }

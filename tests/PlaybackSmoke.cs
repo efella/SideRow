@@ -219,8 +219,21 @@ public partial class MainWindow
                 EarlyPercent.Value=35;
                 IncludeSubs.IsChecked=false;
                 UploadLimit.Value=1.5m;
+                var gate=new TransferStatus("waiting",Id:"test",Total:1048576,CanRelay:true);
+                ShowTransfer(gate);
+                if(!RelayButton.IsVisible || !AlwaysRelayButton.IsVisible || !CancelTransferButton.IsVisible ||
+                   !TransferInfo.Text!.Contains("1 MiB") || RouteBadge.IsVisible)
+                    throw new Exception("Missing relay choices or wrong transfer size.");
+                ShowTransfer(gate with {State="moving",CanRelay=false,Route="Direct"});
+                if(RelayButton.IsVisible || AlwaysRelayButton.IsVisible || !RouteBadge.IsVisible || RouteLabel.Text!="Direct")
+                    throw new Exception("Direct upgrade did not replace the relay prompt.");
+                ShowTransfer(gate);
+                AlwaysRelayButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                ShowTransfer(gate with {State="moving",CanRelay=false,Route="Relay"});
+                if(!RouteBadge.IsVisible || RouteLabel.Text!="Relay") throw new Exception("Missing relay badge.");
+                ShowTransfer(new());
                 var stored=System.Text.Json.JsonSerializer.Deserialize<AppPreferences>(File.ReadAllText(SettingsFile));
-                if(stored is not {Version:1, Early:true, Threshold:35, IncludeSubs:false, Limit:1.5m})
+                if(stored is not {Version:1, Early:true, Threshold:35, IncludeSubs:false, Limit:1.5m, AutoAllowRelayTransfers:true})
                     throw new Exception("Transfer defaults did not persist.");
                 settingsEnabled=false;
                 File.AppendAllText(log,"Inspector defaults saved to isolated JSON settings\n");

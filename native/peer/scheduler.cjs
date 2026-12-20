@@ -39,7 +39,7 @@ class Scheduler {
     if(!this.cap) return;
     const turn=this.turn.then(async()=>{
       while(this.active.has(id) && this.cap && performance.now()<this.next)
-        await sleep(Math.min(50,this.next-performance.now()));
+        await sleep(Math.max(1,Math.min(50,this.next-performance.now())));
       if(this.active.has(id) && this.cap)
         this.next=Math.max(this.next,performance.now())+1000*bytes/(this.cap*1024**2);
     });
@@ -57,6 +57,18 @@ class SharedOffer {
     this.waiting=new Map();
     this.step=null;
     this.status=new Map();
+  }
+  aggregate() {
+    const jobs=[...this.status.values()];
+    const active=jobs.filter(t=>!['idle','sent'].includes(t.state));
+    const gates=active.filter(t=>t.canRelay);
+    const first=gates[0]??active.find(t=>t.state==='moving')??active[0];
+    if(!first) return;
+    const routes=new Set(active.map(t=>t.route).filter(Boolean));
+    return {...first,total:jobs.reduce((a,t)=>a+t.total,0),done:jobs.reduce((a,t)=>a+t.done,0),
+      relayBytes:gates.reduce((a,t)=>a+Math.max(0,t.total-t.done),0),
+      route:routes.size>1?'Direct + Relay':routes.values().next().value??'',
+      speed:active.reduce((a,t)=>a+t.speed,0),downloads:active.filter(t=>['moving','queued','connecting'].includes(t.state)).length};
   }
   once(prepare) {return this.plan??=prepare();}
   next(id,index,prepare) {

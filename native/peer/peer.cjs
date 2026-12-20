@@ -46,13 +46,9 @@ function report(id,event,value) {
           if(batch===offer) batch=null;
         }
       }
-      const jobs=[...offer.status.values()];
       if(offer.ids.size) {
-        const active=jobs.filter(t=>!['idle','sent'].includes(t.state));
-        const first=active.find(t=>t.canRelay)??active.find(t=>t.state==='moving')??active[0];
-        if(!first) return;
-        value={...first,total:jobs.reduce((a,t)=>a+t.total,0),done:jobs.reduce((a,t)=>a+t.done,0),
-          speed:active.reduce((a,t)=>a+t.speed,0),downloads:active.filter(t=>['moving','queued','connecting'].includes(t.state)).length};
+        value=offer.aggregate();
+        if(!value) return;
       }
     }
   }
@@ -63,13 +59,17 @@ function getLink(id) {
     const link={};
     link.bulk=createBulk((event,value)=>report(id,event,value),packet=>{
       const s=sessions.get(id);
-      if(s) queue(s,{epoch:s.epoch,bulk:packet,observed:s.conn.paths().find(p=>p.isIp)?.remoteAddr});
-    },()=>({local,relay,scheduler,peerId:id}));
+      if(!s) return;
+      const paths=s.conn.paths().filter(p=>p.isIp);
+      const observed=(paths.find(p=>p.isSelected)??paths[0])?.remoteAddr;
+      queue(s,{epoch:s.epoch,bulk:packet,observed});
+    },()=>({local,relay,autoAllowRelayTransfers,scheduler,peerId:id}));
     links.set(id,link);
   }
   return links.get(id);
 }
 function transfer(cmd) {
+  if(cmd.action==='policy') autoAllowRelayTransfers=cmd.autoAllowRelayTransfers===true;
   if(cmd.action==='prepared' && batch?.pending && batch.pending.index===cmd.index) {
     batch.pending.resolve(cmd.path);batch.pending=null;return;
   }
@@ -89,7 +89,7 @@ function transfer(cmd) {
   }
   for(const [id,link] of links) if(!cmd.peerId || cmd.peerId===id) link.bulk.command(cmd);
 }
-let local, relay, address;
+let local, relay, address, autoAllowRelayTransfers;
 function queue(s,msg) {
   s.queue=s.queue.then(()=>write(s.send,msg)).catch(()=>close(s.conn));
 }
@@ -253,6 +253,7 @@ async function start(opts) {
   scheduler=new Scheduler(opts.streams);
   ownName=cleanName(opts.name)||(host?'Host':'Guest');
   hostOnly=opts.hostOnly===true;
+  autoAllowRelayTransfers=opts.autoAllowRelayTransfers===true;
   local = opts.local === true;
   relay = opts.relay || '';
   const builder = Endpoint.builder();
@@ -294,6 +295,17 @@ async function start(opts) {
   address = new EndpointAddr(EndpointId.fromString(room), hint, code.addrs);
   return dial();
 }
+// A control upgrade can reveal a new public candidate for the separate
+// direct-only bulk socket. Never treat the room path as the file path.
+setInterval(()=>{
+  for(const s of sessions.values()) {
+    const link=links.get(s.remote);
+    if(!link?.bulk.busy) continue;
+    const direct=s.conn.paths().some(p=>p.isSelected && p.isIp);
+    if(direct && link.direct===false) link.bulk.upgraded();
+    link.direct=direct;
+  }
+},200);
 setInterval(() => {
   const active=sessions.values().next().value;
   if (!active) return;
