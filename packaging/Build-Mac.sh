@@ -125,7 +125,14 @@ while IFS= read -r -d '' file; do
     Mach-O*)
       lipo "$file" -verify_arch arm64 || die "Missing ARM64: $file"
       # Signing the app also signs its main executable.
-      [[ $file == "$bin/WatchTogether.Desktop" ]] || "${sign[@]}" "$file"
+      if [[ $file != "$bin/WatchTogether.Desktop" ]]; then
+        # Older codesign can reject the embedded timestamp on a .NET runtime
+        # library even when replacing it with an untimestamped signature.
+        if ! "${sign[@]}" "$file"; then
+          codesign --remove-signature "$file"
+          "${sign[@]}" "$file"
+        fi
+      fi
       ;;
   esac
 done < "$tmp/files"

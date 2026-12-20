@@ -9,6 +9,8 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutGetNumDevs();
     [DllImport("user32.dll")]
     private static extern bool IsChild(IntPtr parent, IntPtr child);
     [DllImport("user32.dll")]
@@ -381,9 +383,14 @@ public partial class MainWindow
                         throw new Exception($"overlay misaligned {Overlay.Bounds} vs {Video.Bounds}");
                     try
                     {
+                        // Hosted Windows VMs can have no audio endpoint. Keep testing both
+                        // controls, their readouts and the icon even without a native mixer.
+                        var noOutput = OperatingSystem.IsWindows() && waveOutGetNumDevs() == 0;
+                        if (noOutput) File.AppendAllText(log, $"No audio output device (VLC volume {player.Volume}), checking volume controls only\n");
                         Task CheckVolume(int expected) => Until(() => Volume.Value == expected &&
-                            Hud.Volume.Value == expected && player.Volume == expected &&
-                            Hud.VolumeGlyph.Data == PlayerIcon(expected==0 ? "MutedIcon" : "VolumeIcon"), $"volume {expected}%");
+                            Hud.Volume.Value == expected && (noOutput || player.Volume == expected) &&
+                            Bar.VolumePercent.Text == $"{expected}%" && Hud.VolumePercent.Text == $"{expected}%" &&
+                            Hud.VolumeGlyph.Data == PlayerIcon(expected==0 ? "MutedIcon" : "VolumeIcon"), $"volume {expected}% (bar {Volume.Value}, HUD {Hud.Volume.Value}, VLC {player.Volume})");
                         void Press(Avalonia.Input.Key key) => RaiseEvent(new Avalonia.Input.KeyEventArgs
                             { RoutedEvent = KeyDownEvent, Key = key });
 
