@@ -87,7 +87,7 @@ internal sealed class MuxCoordinator(ToolPair tools)
     internal async Task<MuxJob> Open(string path, CancellationToken token)
     {
         string id;
-        try { id = WindowsFileOperations.Identity(path); }
+        try { id = PlatformFiles.Identity(path); }
         catch (IOException) { id = ""; } // Linked inputs remain usable for Save As only.
         var (data, tracks) = await Read(path, true, token);
         if (!tracks.Any(t => t.Enabled && t.TrackType == "video")) throw new InvalidDataException("No video stream found.");

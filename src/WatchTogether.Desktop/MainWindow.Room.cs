@@ -213,7 +213,7 @@ public partial class MainWindow
                 if(approvalId=="") {RoomPanel.IsVisible=false;RoomHelp.Text="";}
                 break;
             case "saved":
-                if(settingsEnabled && OperatingSystem.IsWindows())
+                if(settingsEnabled && PlatformFiles.Supported)
                 {
                     try {storage.Register(value.GetProperty("files")[0].GetString()!,value.GetProperty("created").Deserialize<ReceivedStorage.Created[]>(JsonSerializerOptions.Web)!);}
                     catch(Exception) {Notice("Saved files could not be registered for cleanup.");}

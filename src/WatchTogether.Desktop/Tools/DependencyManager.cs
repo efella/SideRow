@@ -14,8 +14,15 @@ internal static class DependencyManager
         try { active = File.ReadAllText(Path.Combine(local, "active")).Trim(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         if (Guid.TryParseExact(active, "N", out var id)) yield return Path.Combine(local, id.ToString("N"));
-        yield return local;
+        if (!OperatingSystem.IsMacOS()) yield return local;
         yield return bundled;
+        if (OperatingSystem.IsMacOS())
+        {
+            yield return "/opt/homebrew/bin";
+            yield return "/usr/local/bin";
+            yield return "/opt/local/bin";
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin");
+        }
         foreach (var dir in path) yield return dir;
     }
 
@@ -24,7 +31,7 @@ internal static class DependencyManager
 
     internal static async Task<ToolPair?> Find(IEnumerable<string> candidates)
     {
-        foreach (var dir in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in candidates.Distinct(OperatingSystem.IsMacOS() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase))
         {
             if (!Path.IsPathFullyQualified(dir) || !File.Exists(ToolPlatform.Encoder(dir)) || !File.Exists(ToolPlatform.Probe(dir))) continue;
             try { return await Verify(dir, false, default); }
@@ -58,7 +65,8 @@ internal static class DependencyManager
         string? version = null;
         foreach (var file in new[] { ff, probe })
         {
-            if (lgpl) ToolPlatform.RequireX64(file);
+            if (OperatingSystem.IsMacOS()) ToolPlatform.RequireArm64(file);
+            else if (lgpl) ToolPlatform.RequireX64(file);
             var report = await Run(file, "-version");
             var match = Regex.Match(report, "^" + Path.GetFileNameWithoutExtension(file) + @" version (\S+)");
             if (!match.Success || (version != null && version != match.Groups[1].Value))

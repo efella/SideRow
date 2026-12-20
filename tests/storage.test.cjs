@@ -62,7 +62,7 @@ test('damaged checkpoints are excluded and unsafe links are refused',async t=>{
   await fs.mkdir(target);
   const link=path.join(directory,'other');
   await fs.mkdir(link);
-  await fs.symlink(target,path.join(link,folder),'junction');
+  await fs.symlink(target,path.join(link,folder),process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(openStore(link,manifest),/Unsafe/);
   assert.deepEqual(await fs.readdir(target),[]);
 });

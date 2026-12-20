@@ -877,12 +877,20 @@ mod tests {
     }
 
     #[test]
+    fn subtitle_filter_escapes_windows_drive_and_separators() {
+        assert_eq!(
+            escape_ffmpeg_filter_path(r"C:\Subs\movie.tur.srt"),
+            r"C\:/Subs/movie.tur.srt"
+        );
+    }
+
+    #[test]
     fn burn_in_subtitle_reencodes_h264_without_soft_stream() {
         let vid = mk_track("v1", "movie.mkv", 0, TrackType::Video, "hevc", Some("und"));
         let aud = mk_track("a1", "movie.mkv", 1, TrackType::Audio, "aac", Some("eng"));
         let mut sub = mk_track(
             "s1",
-            "C:\\Subs\\movie.tur.srt",
+            "Subs/movie.tur.srt",
             0,
             TrackType::Subtitle,
             "subrip",
@@ -913,7 +921,7 @@ mod tests {
             .iter()
             .any(|a| a == "mov_text" || a.starts_with("-c:s:")));
         assert!(args.windows(2).any(|w| w[0] == "-vf"
-            && w[1].contains("subtitles=filename='C\\:/Subs/movie.tur.srt':charenc=UTF-8")));
+            && w[1].contains("subtitles=filename='Subs/movie.tur.srt':charenc=UTF-8")));
     }
 
     #[test]

@@ -164,7 +164,7 @@ public partial class MainWindow
         {
             if (!active) return;
             if (closed || generation != operations.Generation) throw new IOException("Decoder changed during replacement.");
-            var changed = WindowsFileOperations.Identity(path) != job.SourceId;
+            var changed = PlatformFiles.Identity(path) != job.SourceId;
             var keep = changed ? subs.Where(s => !added.Any(a => SameFile(a.Path, s))).ToArray() : subs;
             LoadVideo(path, keep, null, true);
             pending = null;
@@ -186,10 +186,10 @@ public partial class MainWindow
         {
             if (!active) return;
             await ReleaseDecoder();
-            if (!await WindowsFileOperations.WaitUnlocked(target, default))
+            if (!await PlatformFiles.WaitUnlocked(target, default))
             {
                 CreateEngine();
-                if (!await WindowsFileOperations.WaitUnlocked(target, default)) throw new IOException("File locked during rollback. Close other apps and restart to recover the backup.");
+                if (!await PlatformFiles.WaitUnlocked(target, default)) throw new IOException("File locked during rollback. Close other apps and restart to recover the backup.");
             }
         }
         void FinishDecoder()

@@ -30,10 +30,15 @@ internal sealed class EpisodeEmbedQueue : IDisposable
                 {
                     using var reader=new BinaryReader(stream);
                     var path=reader.ReadString();
+                    if (OperatingSystem.IsMacOS() && path == "pid")
+                    {
+                        if (MacFileOperations.Alive(reader.ReadInt32())) continue;
+                        path = reader.ReadString();
+                    }
                     var key=Path.GetFileNameWithoutExtension(path);
                     if(!key.StartsWith(".subbs-",StringComparison.Ordinal) || !Guid.TryParseExact(key[7..],"N",out _) ||
                         Path.GetFileName(file)!=key+".lease") continue;
-                    if(File.Exists(path) && MediaReplacement.Staging(path) && (stream.Position==stream.Length || WindowsFileOperations.Identity(path)==reader.ReadString()))
+                    if(File.Exists(path) && MediaReplacement.Staging(path) && (stream.Position==stream.Length || PlatformFiles.Identity(path)==reader.ReadString()))
                         File.Delete(path);
                 }
                 File.Delete(file);
@@ -106,11 +111,12 @@ internal sealed class EpisodeEmbedQueue : IDisposable
         try
         {
             using var writer=new BinaryWriter(marker,System.Text.Encoding.UTF8,true);
+            if (OperatingSystem.IsMacOS()) { writer.Write("pid"); writer.Write(Environment.ProcessId); }
             writer.Write(job.OutputPath);
             marker.Flush(true);
             await MediaReplacement.Stage(mux, job, progress, token);
             temporary = job.OutputPath;
-            identity = WindowsFileOperations.Identity(temporary);
+            identity = PlatformFiles.Identity(temporary);
             writer.Write(identity);marker.Flush(true);
             token.ThrowIfCancellationRequested();
             return temporary;
@@ -124,7 +130,7 @@ internal sealed class EpisodeEmbedQueue : IDisposable
 
     void Release()
     {
-        if (temporary!=null && File.Exists(temporary) && WindowsFileOperations.Identity(temporary) == identity) File.Delete(temporary);
+        if (temporary!=null && File.Exists(temporary) && PlatformFiles.Identity(temporary) == identity) File.Delete(temporary);
         temporary = null;
         if(marker!=null)
         {

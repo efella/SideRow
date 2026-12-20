@@ -73,22 +73,22 @@ internal static class MediaReplacement
         using var guard = File.Open(job.PrimaryInput, FileMode.Open, FileAccess.Read, FileShare.Read);
         void Check()
         {
-            if (job.SourceId != WindowsFileOperations.Identity(job.PrimaryInput)) throw new IOException("Source changed. Reopen the video.");
+            if (job.SourceId != PlatformFiles.Identity(job.PrimaryInput)) throw new IOException("Source changed. Reopen the video.");
         }
         Check();
         await mux.SaveAs(job, token, progress);
-        var stagedId = WindowsFileOperations.Identity(job.OutputPath);
+        var stagedId = PlatformFiles.Identity(job.OutputPath);
         try
         {
             using var output = File.Open(job.OutputPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (WindowsFileOperations.Identity(job.OutputPath) != stagedId) throw new IOException("Staged video changed.");
+            if (PlatformFiles.Identity(job.OutputPath) != stagedId) throw new IOException("Staged video changed.");
             progress(100, "Verifying…");
             await Validate(mux, job, token);
             Check();
         }
         catch
         {
-            if (File.Exists(job.OutputPath) && WindowsFileOperations.Identity(job.OutputPath) == stagedId) File.Delete(job.OutputPath);
+            if (File.Exists(job.OutputPath) && PlatformFiles.Identity(job.OutputPath) == stagedId) File.Delete(job.OutputPath);
             throw;
         }
     }
@@ -116,13 +116,13 @@ internal static class MediaReplacement
         {
             token.ThrowIfCancellationRequested();
             host.Check();
-            journal = new(source, target, temp, source + ".subbs_bak", job.SourceId, WindowsFileOperations.Identity(temp), File.GetAttributes(source));
+            journal = new(source, target, temp, source + ".subbs_bak", job.SourceId, PlatformFiles.Identity(temp), File.GetAttributes(source));
             released = true;
             await host.Release();
-            if (!await WindowsFileOperations.WaitUnlocked(source, token))
+            if (!await PlatformFiles.WaitUnlocked(source, token))
             {
                 await host.Rebuild();
-                while (!await WindowsFileOperations.WaitUnlocked(source, token))
+                while (!await PlatformFiles.WaitUnlocked(source, token))
                 {
                     var path = await host.Locked();
                     token.ThrowIfCancellationRequested();
@@ -138,18 +138,18 @@ internal static class MediaReplacement
             }
             host.Check();
             token.ThrowIfCancellationRequested();
-            if (WindowsFileOperations.Identity(source) != journal.OriginalId || WindowsFileOperations.Identity(temp) != journal.OutputId)
+            if (PlatformFiles.Identity(source) != journal.OriginalId || PlatformFiles.Identity(temp) != journal.OutputId)
                 throw new IOException("Source or output changed before replacement.");
             if (Path.Exists(journal.Backup)) throw new IOException("Backup already exists.");
             journal.Write(root);
             logged = true;
-            WindowsFileOperations.Swap(journal);
+            PlatformFiles.Swap(journal);
             MediaIdentity.Invalidate(source);
             MediaIdentity.Invalidate(target);
             await MediaIdentity.ComputeAsync(target, CancellationToken.None);
             loadedNew = true;
             await host.Reload(target);
-            if (WindowsFileOperations.Identity(target) != journal.OutputId) throw new IOException("Output changed during reload.");
+            if (PlatformFiles.Identity(target) != journal.OutputId) throw new IOException("Output changed during reload.");
             journal = journal with { Committed = true };
             journal.Write(root);
         }
@@ -162,7 +162,7 @@ internal static class MediaReplacement
         }
         finally
         {
-            if (!logged && File.Exists(temp) && (journal == null || WindowsFileOperations.Identity(temp) == journal.OutputId)) File.Delete(temp);
+            if (!logged && File.Exists(temp) && (journal == null || PlatformFiles.Identity(temp) == journal.OutputId)) File.Delete(temp);
         }
         try { journal.Resolve(root); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* A committed journal allows startup to retry backup cleanup. */ }

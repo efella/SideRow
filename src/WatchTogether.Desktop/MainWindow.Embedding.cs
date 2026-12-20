@@ -5,7 +5,7 @@ namespace WatchTogether.Desktop;
 public partial class MainWindow
 {
     readonly HashSet<string> uploadSources = new(StringComparer.OrdinalIgnoreCase);
-    readonly List<FileStream> uploadLeases = [];
+    readonly List<IDisposable> uploadLeases = [];
     void ReleaseUploads()
     {
         foreach (var lease in uploadLeases) lease.Dispose();

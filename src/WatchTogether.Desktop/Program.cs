@@ -10,13 +10,20 @@ namespace WatchTogether.Desktop;
 
 public class App : Application
 {
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "setenv", SetLastError = true)]
+    private static extern int SetNativeEnvironment(string name, string value, int overwrite);
+
     [STAThread]
     public static int Main(string[] args)
     {
         if (OperatingSystem.IsMacOS())
         {
             var native = Path.Combine(AppContext.BaseDirectory, "vlc");
-            Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", Path.Combine(native, "plugins"));
+            // On Unix, managed environment updates are invisible to libvlc's getenv.
+            var plugins = Path.Combine(native, "plugins");
+            if (SetNativeEnvironment("VLC_PLUGIN_PATH", plugins, 1) != 0)
+                throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
+            Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", plugins);
             Core.Initialize(Path.Combine(native, "lib"));
         }
         else Core.Initialize();

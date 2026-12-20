@@ -3,12 +3,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
+    <CoreName>subbs-core</CoreName>
+    <CoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">subbs-core.exe</CoreName>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="MuxUiChecks.cs;EmbedTransferSmoke.cs"/>
-    <Compile Exclude="../../src/WatchTogether.Desktop/Platform/WindowsFocus.cs" Include="../../src/WatchTogether.Desktop/Platform/Windows*.cs;../../src/WatchTogether.Desktop/Tools/MediaReplacement.cs;../../src/WatchTogether.Desktop/Tools/ReplacementJournal.cs;../../src/WatchTogether.Desktop/Tools/EmbeddedSubtitleRegistry.cs;../../src/WatchTogether.Desktop/Tools/EpisodeEmbedQueue.cs;../../src/WatchTogether.Desktop/AppPreferences.cs;../../src/WatchTogether.Desktop/Episode.cs;../../src/WatchTogether.Desktop/MediaIdentity.cs"/>
-    <Compile Include="../../src/WatchTogether.Desktop/Platform/ToolPlatform.cs;../../src/WatchTogether.Desktop/Tools/Dependency*.cs;../../src/WatchTogether.Desktop/Tools/SubbsClient*.cs;../../src/WatchTogether.Desktop/Tools/MuxCoordinator*.cs" Exclude="../../src/WatchTogether.Desktop/Tools/DependencyPanel*.cs"/>
-    <None Include="../../bin/subbs-core.exe" Link="bin/subbs-core.exe" CopyToOutputDirectory="PreserveNewest"/>
+    <Compile Exclude="../../src/WatchTogether.Desktop/Platform/WindowsFocus.cs" Include="../../src/WatchTogether.Desktop/Platform/*.cs;../../src/WatchTogether.Desktop/Tools/MediaReplacement.cs;../../src/WatchTogether.Desktop/Tools/ReplacementJournal.cs;../../src/WatchTogether.Desktop/Tools/EmbeddedSubtitleRegistry.cs;../../src/WatchTogether.Desktop/Tools/EpisodeEmbedQueue.cs;../../src/WatchTogether.Desktop/AppPreferences.cs;../../src/WatchTogether.Desktop/Episode.cs;../../src/WatchTogether.Desktop/MediaIdentity.cs"/>
+    <Compile Include="../../src/WatchTogether.Desktop/Tools/Dependency*.cs;../../src/WatchTogether.Desktop/Tools/SubbsClient*.cs;../../src/WatchTogether.Desktop/Tools/MuxCoordinator*.cs" Exclude="../../src/WatchTogether.Desktop/Tools/DependencyPanel*.cs"/>
+    <None Include="../../bin/$(CoreName)" Link="bin/$(CoreName)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

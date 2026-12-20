@@ -5,7 +5,7 @@ namespace WatchTogether.Desktop;
 
 internal static class EmbeddedSubtitleRegistry
 {
-    internal static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WatchTogether", "embedded");
+    internal static string Root = Path.Combine(ToolPlatform.DataRoot, "embedded");
     internal sealed record Entry(string Path, string Hash);
     sealed record Record(string Identity, Entry[] Items);
     static string FileName(string video) => Path.Combine(Root, ReplacementJournal.Key(video) + ".json");
@@ -21,7 +21,7 @@ internal static class EmbeddedSubtitleRegistry
             var path = FileName(video);
             if (!File.Exists(path)) return [];
             var saved = JsonSerializer.Deserialize<Record>(File.ReadAllText(path));
-            return saved?.Identity == WindowsFileOperations.Identity(video) ? saved.Items : [];
+            return saved?.Identity == PlatformFiles.Identity(video) ? saved.Items : [];
         }
         catch (Exception) { return []; }
     }
@@ -48,7 +48,7 @@ internal static class EmbeddedSubtitleRegistry
         Directory.CreateDirectory(Root);
         var path = FileName(video);
         var temp = path + "." + Guid.NewGuid().ToString("N");
-        File.WriteAllText(temp, JsonSerializer.Serialize(new Record(WindowsFileOperations.Identity(video), [.. retained, .. added])));
+        File.WriteAllText(temp, JsonSerializer.Serialize(new Record(PlatformFiles.Identity(video), [.. retained, .. added])));
         File.Move(temp, path, true);
         if (cleanup is not (1 or 2)) return;
         var folder = Path.GetDirectoryName(video)!;
@@ -60,8 +60,8 @@ internal static class EmbeddedSubtitleRegistry
         {
             var file = entry.Path;
             if (!local.Contains(file) || used.Contains(file) || shared(file) || !File.Exists(file) || Hash(file) != entry.Hash) continue;
-            WindowsFileOperations.Identity(file);
-            if (cleanup == 1) WindowsRecycleBin.Move(file);
+            PlatformFiles.Identity(file);
+            if (cleanup == 1) PlatformFiles.Trash(file);
             else
             {
                 var archive = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(file)!, "_original_subs"));

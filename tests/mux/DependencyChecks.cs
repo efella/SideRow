@@ -16,17 +16,41 @@ static class DependencyChecks
         }
     }
 
+    static void CheckMachO(string path)
+    {
+        // A universal image with one embedded arm64 MH_EXECUTE header at offset 64.
+        byte[] image=new byte[96];
+        Convert.FromHexString("CAFEBABE000000010100000C00000000000000400000002000000006").CopyTo(image,0);
+        Convert.FromHexString("CFFAEDFE0C0000010000000002000000").CopyTo(image,64);
+        foreach(var bytes in new[] { image, image[64..] })
+        {
+            File.WriteAllBytes(path,bytes);
+            ToolPlatform.RequireArm64(path);
+            bytes[^28]=7; // Intel CPU in the thin image or mislabeled ARM64 slice.
+            File.WriteAllBytes(path,bytes);
+            try { ToolPlatform.RequireArm64(path); throw new Exception("Accepted Intel slice"); }
+            catch(InvalidDataException) {}
+        }
+    }
+
     static async Task Main(string[] args)
     {
         var root=Directory.CreateTempSubdirectory("mux-checks-");
         try
         {
-            var pair=await DependencyManager.Discover(null) ?? throw new Exception("Test requires FFmpeg");
-            Console.WriteLine($"Detected {pair.Version} burn={pair.BurnIn}");
+            var pair=await DependencyManager.Discover(null);
+            var active=Guid.NewGuid().ToString("N");
+            File.WriteAllText(Path.Combine(root.FullName,"active"),active);
+            var managed=Path.Combine(root.FullName,active);
             var candidates=DependencyManager.Candidates("override",root.FullName,"bundle",["path"]);
-            Require(candidates.SequenceEqual(["override",root.FullName,"bundle","path"]),"Search order");
+            string[] expected=OperatingSystem.IsMacOS()
+                ? ["override",managed,"bundle","/opt/homebrew/bin","/usr/local/bin","/opt/local/bin",
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin"),"path"]
+                : ["override",managed,root.FullName,"bundle","path"];
+            Require(candidates.SequenceEqual(expected),"Search order");
             var a=root.CreateSubdirectory("a").FullName;
             var b=root.CreateSubdirectory("b").FullName;
+            CheckMachO(Path.Combine(a,"universal"));
             File.WriteAllText(ToolPlatform.Encoder(a),"");
             File.WriteAllText(ToolPlatform.Probe(b),"");
             Require(await DependencyManager.Find([a,b])==null,"Mixed pairs");
@@ -39,13 +63,21 @@ static class DependencyChecks
                 catch(InvalidDataException) {}
             }
             var zip=Path.Combine(a,"bad.zip");
-            using(var z=ZipFile.Open(zip,ZipArchiveMode.Create)) z.CreateEntry("../bin/ffmpeg.exe").Open().Dispose();
-            try { await DependencyInstaller.Extract(zip,b,default); throw new Exception("Accepted traversal"); }
+            using(var z=ZipFile.Open(zip,ZipArchiveMode.Create))
+            using(var entry=z.CreateEntry("../bin/"+Path.GetFileName(ToolPlatform.Encoder(a))).Open())
+                entry.WriteByte(1);
+            try
+            {
+                if(OperatingSystem.IsMacOS()) await DependencyInstaller.ExtractMac(zip,b,"ffmpeg",default);
+                else await DependencyInstaller.Extract(zip,b,default);
+                throw new Exception("Accepted traversal");
+            }
             catch(InvalidDataException) {}
             if(args.Contains("--live"))
             {
                 pair=await DependencyInstaller.Install(root.FullName,new Progress<(double,string)>(p=>Console.WriteLine(p.Item2)),default);
-                Require(!pair.BurnIn && await DependencyManager.Find(candidates)==pair,"LGPL activation");
+                if(OperatingSystem.IsWindows()) Require(!pair.BurnIn,"LGPL build");
+                Require(await DependencyManager.Find(candidates)==pair,"Managed activation");
                 using var stop=new CancellationTokenSource();
                 try
                 {
@@ -54,12 +86,15 @@ static class DependencyChecks
                 }
                 catch(OperationCanceledException) when(stop.IsCancellationRequested) {}
                 Require(!root.EnumerateDirectories(".install-*").Any() && await DependencyManager.Find(candidates)==pair,"Cancelled install changed active pair");
-                Console.WriteLine("Live LGPL installation and cancellation passed");
+                Console.WriteLine("Live installation and cancellation passed");
             }
-            Console.WriteLine("Dependency checks passed");
+            if(pair==null) throw new Exception("Install FFmpeg or run with --live to test a temporary installation.");
+            Console.WriteLine($"Dependency checks passed with {pair.Version} burn={pair.BurnIn}");
+            EpisodeEmbedQueue.DirectoryPath=Path.Combine(root.FullName,"leases");
+            EmbeddedSubtitleRegistry.Root=Path.Combine(root.FullName,"registry");
             await SubbsProtocolChecks.Run(root.FullName,pair);
             await ReplacementChecks.Run(root.FullName,pair);
-            await SubtitleDedupChecks.Run(root.FullName,pair);
+            await SubtitleDedupChecks.Run(root.FullName,pair,args.Contains("--trash"));
         }
         finally {root.Delete(true);}
     }

@@ -7,13 +7,15 @@ namespace WatchTogether.Desktop;
 internal sealed record ReplacementJournal(string Source, string Target, string Temp, string Backup,
     string OriginalId, string OutputId, FileAttributes Attributes, bool Committed = false)
 {
-    internal static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WatchTogether", "replacements");
+    internal static string Root => Path.Combine(ToolPlatform.DataRoot, "replacements");
     internal bool Same => StringComparer.OrdinalIgnoreCase.Equals(Source, Target);
     internal static string Key(string source) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(source).ToUpperInvariant())));
-    internal static FileStream Reserve(string root, string source)
+    internal static IDisposable Reserve(string root, string source)
     {
         Directory.CreateDirectory(root);
-        return new FileStream(Path.Combine(root, Key(source) + ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        var path = Path.Combine(root, Key(source) + ".lock");
+        if (OperatingSystem.IsMacOS()) return MacFileOperations.Reserve(path);
+        return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
     }
     string Record(string root) => Path.Combine(root, Key(Source) + ".json");
 
@@ -29,29 +31,30 @@ internal sealed record ReplacementJournal(string Source, string Target, string T
         File.Move(pending, path, Committed);
     }
 
-    static bool Is(string path, string id) => File.Exists(path) && WindowsFileOperations.Identity(path) == id;
+    static bool Is(string path, string id) => File.Exists(path) && PlatformFiles.Identity(path) == id;
     internal void Resolve(string root)
     {
         // Never delete a name that now belongs to another file.
         if (Committed)
         {
             if (!Is(Target, OutputId)) throw new IOException("Committed output changed. Backup retained.");
-            if (Is(Backup, OriginalId)) { WindowsFileOperations.Writable(Backup); File.Delete(Backup); }
+            if (Is(Backup, OriginalId)) { PlatformFiles.Writable(Backup); File.Delete(Backup); }
         }
         else
         {
-            if (Is(Backup, OriginalId))
+            if (OperatingSystem.IsMacOS()) MacFileOperations.Rollback(this);
+            else if (Is(Backup, OriginalId))
             {
                 if (Is(Target, OutputId))
                 {
-                    WindowsFileOperations.Writable(Target);
+                    PlatformFiles.Writable(Target);
                     File.Move(Target, Temp);
                 }
                 File.Move(Backup, Source);
             }
             if (!Is(Source, OriginalId)) throw new IOException("Cannot restore source safely. Backup retained.");
             File.SetAttributes(Source, Attributes);
-            if (Is(Temp, OutputId)) { WindowsFileOperations.Writable(Temp); File.Delete(Temp); }
+            if (Is(Temp, OutputId)) { PlatformFiles.Writable(Temp); File.Delete(Temp); }
         }
         if (!Committed) { MediaIdentity.Invalidate(Source); MediaIdentity.Invalidate(Target); }
         File.Delete(Record(root));

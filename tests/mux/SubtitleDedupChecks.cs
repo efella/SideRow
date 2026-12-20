@@ -3,7 +3,7 @@ using static DependencyChecks;
 
 internal static class SubtitleDedupChecks
 {
-    internal static async Task Run(string root,ToolPair tools)
+    internal static async Task Run(string root,ToolPair tools,bool trash)
     {
         EmbeddedSubtitleRegistry.Root=Path.Combine(root,"registry");
         var dir=Directory.CreateDirectory(Path.Combine(root,"subs-test")).FullName;
@@ -34,7 +34,7 @@ internal static class SubtitleDedupChecks
         var orphan=Path.Combine(dir,$".subbs-{Guid.NewGuid():N}.mkv");
         File.Copy(source,orphan);
         var lease=Path.Combine(EpisodeEmbedQueue.DirectoryPath,Path.GetFileNameWithoutExtension(orphan)+".lease");
-        using(var writer=new BinaryWriter(File.Create(lease))) {writer.Write(orphan);writer.Write(WindowsFileOperations.Identity(orphan));}
+        using(var writer=new BinaryWriter(File.Create(lease))) {writer.Write(orphan);writer.Write(PlatformFiles.Identity(orphan));}
         EpisodeEmbedQueue.RecoverUploads();
         Require(!File.Exists(orphan) && !File.Exists(lease),"Startup cleanup");
         EmbeddedSubtitleRegistry.Commit(source,[],added,0,_=>false);
@@ -50,6 +50,13 @@ internal static class SubtitleDedupChecks
         File.Delete(other);
         EmbeddedSubtitleRegistry.Commit(source,[],added,2,_=>false);
         Require(File.Exists(Path.Combine(dir,"_original_subs",Path.GetFileName(sub))),"Archive");
+        if(trash)
+        {
+            File.Copy(Path.Combine(dir,"_original_subs",Path.GetFileName(sub)),sub);
+            EmbeddedSubtitleRegistry.Commit(source,[],added,1,_=>false);
+            Require(!File.Exists(sub) && File.Exists(source),"Trash cleanup");
+            Console.WriteLine("Trash cleanup passed");
+        }
         Console.WriteLine("Temporary embed, deduplication, changed and shared subtitles, archive passed");
     }
 }

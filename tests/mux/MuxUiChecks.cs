@@ -53,7 +53,7 @@ public partial class TrackEditor
         var movie=Path.Combine(dir,"Sweet.Tooth.S01E01"+Path.GetExtension(path));
         File.Copy(path,movie);
         var sub=Path.Combine(dir,"Sweet.Tooth.S01E01.tr.forced.srt");
-        File.Copy("tests/fixtures/sample.srt",sub);
+        File.WriteAllText(sub,"1\n00:00:00,100 --> 00:00:01,000\nMerhaba dünya\n\n");
         File.Copy(sub,Path.Combine(dir,"Sweet.Tooth.S01E02.tr.srt"));
         var audioDir=Directory.CreateDirectory(Path.Combine(dir,"Audio")).FullName;
         var dub=Path.Combine(audioDir,"Sweet.Tooth.S01E01.en.m4a");

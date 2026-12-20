@@ -14,8 +14,8 @@ internal static class ReplacementChecks
         var backup=source+".subbs_bak";
         var job=await mux.Open(source,default);
         job.OutputPath=target;
-        var id=WindowsFileOperations.Identity(source);
-        var attrs=File.GetAttributes(source)|FileAttributes.ReadOnly;
+        var id=PlatformFiles.Identity(source);
+        var attrs=(File.GetAttributes(source) & ~FileAttributes.Normal)|FileAttributes.ReadOnly;
         File.SetAttributes(source,attrs);
         bool failedReleased=false,restored=false;
         var host=new MediaReplacement.Hooks(()=>{},()=>Task.CompletedTask,()=>Task.CompletedTask,()=>Task.FromResult<string?>(null),
@@ -31,34 +31,35 @@ internal static class ReplacementChecks
         }
         try {await MediaReplacement.Replace(mux,job,host,(_,_)=>{},default,dir);throw new Exception("Accepted failed decoder");}
         catch(IOException ex) when(ex.Message=="Decoder failure") {}
-        Require(failedReleased && restored && WindowsFileOperations.Identity(source)==id && !File.Exists(target) && File.GetAttributes(source)==attrs,"Rollback");
+        Require(failedReleased && restored && PlatformFiles.Identity(source)==id && !File.Exists(target) && File.GetAttributes(source)==attrs,"Rollback");
         File.Copy(source,temp);
-        var journal=new ReplacementJournal(source,target,temp,backup,id,WindowsFileOperations.Identity(temp),attrs);
+        var journal=new ReplacementJournal(source,target,temp,backup,id,PlatformFiles.Identity(temp),attrs);
         journal.Write(dir);
-        WindowsFileOperations.Swap(journal);
-        Require(ReplacementJournal.Recover(dir)==0 && WindowsFileOperations.Identity(source)==id && !File.Exists(target),"Crash rollback");
+        PlatformFiles.Swap(journal);
+        Require(ReplacementJournal.Recover(dir)==0 && PlatformFiles.Identity(source)==id && !File.Exists(target),"Crash rollback");
         File.Copy(source,temp);
-        journal=journal with { OutputId=WindowsFileOperations.Identity(temp) };
+        journal=journal with { OutputId=PlatformFiles.Identity(temp) };
         journal.Write(dir);
-        WindowsFileOperations.Writable(source);
+        PlatformFiles.Writable(source);
         File.Move(source,backup);
-        Require(ReplacementJournal.Recover(dir)==0 && WindowsFileOperations.Identity(source)==id && !File.Exists(temp),"Interrupted container change");
+        Require(ReplacementJournal.Recover(dir)==0 && PlatformFiles.Identity(source)==id && !File.Exists(temp),"Interrupted container change");
         using var cts=new CancellationTokenSource();
         try {await MediaReplacement.Replace(mux,job,host,(p,_)=>cts.Cancel(),cts.Token,dir);throw new Exception("Cancellation");}
         catch(OperationCanceledException) {}
-        Require(!File.Exists(temp) && WindowsFileOperations.Identity(source)==id,"Cancellation cleanup");
-        using var locked=File.Open(source,FileMode.Open,FileAccess.Read,FileShare.Read);
+        Require(!File.Exists(temp) && PlatformFiles.Identity(source)==id,"Cancellation cleanup");
+        using var locked=OperatingSystem.IsWindows() ? File.Open(source,FileMode.Open,FileAccess.Read,FileShare.Read) : null;
         int fallback=0,retries=0;
         var success=host with {Rebuild=()=>{fallback++;return Task.CompletedTask;},
-            Locked=()=>{locked.Dispose();retries++;return Task.FromResult<string?>("");},Reload=_=>Task.CompletedTask};
+            Locked=()=>{locked!.Dispose();retries++;return Task.FromResult<string?>("");},Reload=_=>Task.CompletedTask};
         await MediaReplacement.Replace(mux,job,success,(_,_)=>{},default,dir);
-        Require(retries==1 && fallback==1 && File.GetAttributes(target)==attrs && !File.Exists(backup) && !File.Exists(source),"Retry and attributes");
+        var expectedRetries=OperatingSystem.IsWindows() ? 1 : 0;
+        Require(retries==expectedRetries && fallback==expectedRetries && File.GetAttributes(target)==attrs && !File.Exists(backup) && !File.Exists(source),"Retry and attributes");
         var same=await mux.Open(target,default);
         same.OutputPath=target;
         same.Metadata.Title="Atomic";
         await MediaReplacement.Replace(mux,same,success,(_,_)=>{},default,dir);
         Require((await mux.Open(target,default)).Metadata.Title=="Atomic" && File.GetAttributes(target)==attrs,"Same path replacement");
-        WindowsFileOperations.Writable(target);
+        PlatformFiles.Writable(target);
         using var pipe=new EpisodeEmbedQueue();
         var never=new TaskCompletionSource<ToolPair?>();
         Require(await pipe.Prepare(target,[],new(),never.Task,(_,_)=>throw new Exception(),(_,_)=>{})==target,"Fast path");
@@ -77,6 +78,6 @@ internal static class ReplacementChecks
         catch(IOException ex) when(ex.Message.StartsWith("Source changed")) {}
         try {await MediaReplacement.Validate(mux,changed with {TotalDurationMs=90000},default);throw new Exception("Invalid duration");}
         catch(InvalidDataException) {}
-        Console.WriteLine("Replacement rollback, crash recovery, cancellation, lock retry, ReadOnly and no-op passed");
+        Console.WriteLine("Replacement rollback, crash recovery, cancellation, ReadOnly and no-op passed");
     }
 }

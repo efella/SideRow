@@ -50,6 +50,7 @@ public partial class PlayerPreferences : Window
         Func<Window, bool, Task<string>> cleanup, bool series)
     {
         InitializeComponent();
+        if (OperatingSystem.IsMacOS() && CleanupChoice.Items[1] is ComboBoxItem trash) trash.Content = "Move to Trash";
         _current = current;
         _summary = summary;
         _cleanup = cleanup;
@@ -177,7 +178,7 @@ public partial class PlayerPreferences : Window
         try
         {
             StorageSummary.Text = _summary();
-            CleanupActions.IsVisible=OperatingSystem.IsWindows() && !StorageSummary.Text.StartsWith("0 registered");
+            CleanupActions.IsVisible=PlatformFiles.Supported && !StorageSummary.Text.StartsWith("0 registered");
         }
         catch (Exception)
         {

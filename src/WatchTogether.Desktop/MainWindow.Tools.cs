@@ -18,7 +18,8 @@ public partial class MainWindow
     {
         try
         {
-            if (!File.Exists(ToolPlatform.Core)) throw new IOException("Missing bin/subbs-core.exe. Reinstall Watch Together.");
+            if (!File.Exists(ToolPlatform.Core)) throw new IOException($"Missing bin/{Path.GetFileName(ToolPlatform.Core)}. Reinstall Watch Together.");
+            if (OperatingSystem.IsMacOS()) ToolPlatform.RequireArm64(ToolPlatform.Core);
             var tools = await toolDiscovery;
             if (tools == null || !File.Exists(tools.Ffmpeg) || !File.Exists(tools.Ffprobe))
                 tools = await (toolDiscovery = DependencyManager.Discover(prefs.ToolFolder));

@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using static WatchTogether.Desktop.PlatformFiles;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,21 +21,14 @@ public sealed class ReceivedStorage
     private static readonly object RegistryLock = new();
     private static readonly Regex SeasonPattern = new(@"\AWatch Together Season [0-9a-f]{16}\z");
     private static readonly Regex EpisodePattern = new(@"\AWatch Together [0-9a-f]{20}\z");
-    private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
+    private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly string RegistryDirectory;
     public ReceivedStorage() : this(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "WatchTogether", "received-seasons")) {}
+        ToolPlatform.DataRoot, "received-seasons")) {}
     internal ReceivedStorage(string registryDirectory) => RegistryDirectory=registryDirectory;
-    private const uint GenericRead = 0x80000000;
-    private const uint DeleteAccess = 0x00010000;
-    private const uint OpenExisting = 3;
-    private const uint OpenReparsePoint = 0x00200000;
-    private const int FileDispositionInfo = 4;
-
     public void Register(string video, Created[] created)
     {
-        if (!OperatingSystem.IsWindows() || created.Length == 0)
+        if (!PlatformFiles.Supported || created.Length == 0)
             return;
 
         lock (RegistryLock)
@@ -100,7 +93,7 @@ public sealed class ReceivedStorage
 
     public string Summary()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!PlatformFiles.Supported)
             return "Received-file disk usage is unavailable on this platform.";
 
         var count = 0;
@@ -125,7 +118,7 @@ public sealed class ReceivedStorage
     public async Task<string> RemoveWatchedAsync(
         Window owner, Func<string, bool> watched, Func<string, bool> protectedFile, bool all=false)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!PlatformFiles.Supported)
             return "Safe received-file removal is unavailable on this platform.";
 
         var candidates = Snapshot().Where(candidate =>
@@ -169,8 +162,7 @@ public sealed class ReceivedStorage
                     !current.Files.Contains(candidate.Owned) || !Matches(handle, candidate.Owned))
                     continue;
 
-                byte delete = 1;
-                if (!SetFileInformationByHandle(handle, FileDispositionInfo, ref delete, 1))
+                if (!PlatformFiles.Delete(handle, file.Path, file.Size))
                     continue;
 
                 handle.Dispose();
@@ -198,7 +190,7 @@ public sealed class ReceivedStorage
 
     private Candidate[] Snapshot()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!PlatformFiles.Supported)
             return [];
 
         lock (RegistryLock)
@@ -273,32 +265,10 @@ public sealed class ReceivedStorage
         }
     }
 
-    // Sharing reads only prevents concurrent writes and renames while this handle is open.
-    private static SafeFileHandle Open(string path, bool delete) =>
-        CreateFileW(path, GenericRead | (delete ? DeleteAccess : 0),
-            FileShare.Read, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero);
-
     private static bool TryInspect(SafeFileHandle handle, Created file, out Owned owned)
     {
         owned = null!;
-        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var info) ||
-            info.Links != 1 || (info.Attributes & (uint)(FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0 ||
-            (((ulong)info.SizeHigh << 32) | info.SizeLow) != (ulong)file.Size)
-            return false;
-
-        var resolved = new StringBuilder(32768);
-        var length = GetFinalPathNameByHandleW(handle, resolved, (uint)resolved.Capacity, 0);
-        if (length == 0 || length >= resolved.Capacity)
-            return false;
-
-        var normalized = resolved.ToString();
-        if (normalized.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
-            normalized = @"\\" + normalized[8..];
-        else if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
-            normalized = normalized[4..];
-
-        if (!Paths.Equals(normalized, file.Path))
-            return false;
+        if (!Inspect(handle, file.Path, file.Size, out var info)) return false;
 
         try
         {
@@ -314,8 +284,7 @@ public sealed class ReceivedStorage
             return false;
         }
 
-        owned = new Owned(file, info.Volume, ((ulong)info.IndexHigh << 32) | info.IndexLow,
-            ((long)info.CreationHigh << 32) | info.CreationLow);
+        owned = new Owned(file, info.Volume, info.Index, info.CreationTime);
         return true;
     }
 
@@ -332,7 +301,7 @@ public sealed class ReceivedStorage
             using var borrowedHandle = new SafeFileHandle(handle.DangerousGetHandle(), ownsHandle: false);
             using var stream = new FileStream(borrowedHandle, FileAccess.Read);
             var digest = await SHA256.HashDataAsync(stream).ConfigureAwait(false);
-            return Paths.Equals(Convert.ToHexString(digest), expected.File.Hash) && Matches(handle, expected);
+            return StringComparer.OrdinalIgnoreCase.Equals(Convert.ToHexString(digest), expected.File.Hash) && Matches(handle, expected);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -401,25 +370,4 @@ public sealed class ReceivedStorage
         return dialog.ShowDialog<bool>(owner);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileInformation
-    {
-        public uint Attributes, CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
-        public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share,
-        IntPtr security, uint disposition, uint flags, IntPtr template);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool GetFileInformationByHandle(SafeFileHandle file, out FileInformation information);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path,
-        uint size, uint flags);
-
-    [DllImport("kernel32.dll")]
-    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int informationClass,
-        ref byte information, uint size);
 }

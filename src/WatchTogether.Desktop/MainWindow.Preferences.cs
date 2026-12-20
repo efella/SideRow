@@ -10,7 +10,7 @@ public partial class MainWindow
 {
     private SubtitleStyle style = new(), engineStyle = new();
     private static readonly string PreferencesFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WatchTogether","subtitles.json");
+        ToolPlatform.DataRoot,"subtitles.json");
     private long noticeUntil;
     private string? aspect,crop;
     private float scale;

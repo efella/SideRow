@@ -1,32 +1,31 @@
-# Watch Together 4.7.1 · Windows x64 complete
+# Watch Together 4.8.0-mac.1 · Milestone 5A
 
-Milestones 1–4 are complete. Next is macOS. Preserve Track A, Subbs and the verified replacement workflow. Read ARCHITECTURE.md through the Milestone 4 update.
+Apple Silicon preview. Windows stays at 4.7.1. Read ARCHITECTURE.md through Milestone 4 for the room and replacement invariants.
 
-## Release
-- Built with ./packaging/Build-Windows.ps1 -Version 4.7.1 -SkipRestore -SkipSubbsBuild.
-- artifacts/WatchTogether-4.7.1-win-x64.zip and matching .sha256 are verified. SHA-256 961f327c2d285d0f12ac4771b49cc022d4769c0051e573c05c349561415c90eb.
-- Desktop version and archived peer scripts verified. Archived bin/subbs-core.exe matches 4.6.0 byte for byte. Release outputs cannot be overwritten.
+## Rebuild
+- Use Apple Silicon macOS, Xcode command line tools, .NET 10 ARM64, Node 24 ARM64 and Rust with aarch64-apple-darwin.
+- Run `./packaging/Build-Mac.sh --version 4.8.0-mac.1`. Add `--skip-subbs-build` to reuse bin/subbs-core.
+- Outputs under artifacts/ include Watch Together.app and WatchTogether-4.8.0-mac.1-macos-arm64.{dmg,zip} with SHA-256 files.
+- Bundle includes self-contained .NET, Subbs, VLC 3.0.24, Node 24 and the native Darwin ARM64 Iroh binding.
+- Default signing is ad hoc. MAC_SIGN_IDENTITY and MAC_NOTARY_PROFILE are future release hooks. Public distribution still needs Developer ID and notarization.
 
-## 4.7.1 polish
-- Follow-up build artifacts/WatchTogether-4.7.1-external-win-x64.zip keeps version 4.7.1. TrackEditor detects matching subtitles and Audio/Dubs companions plus attached player subtitles. External rows are checked without taking over Default. The editor smoke test verified matching, deduplication and badges.
-- Tools/TrackEditor now uses a compact track table, drop hint, selected-track inspector and single action footer. Use ? for compatibility details. Keep original preserves MKV, MP4, M4V and MOV. AVI, TS and WebM default to MKV because the helper only writes those four formats.
-- BatchEmbed separates matched and unmatched episodes. ToolStyles.axaml and ToolWork.cs share styles and active mux progress. Networking, Rust and replacement internals are unchanged.
-- Assets/app-icon.svg, WatchTogether.ico and unmasked app-icon-1024.png are under src/WatchTogether.Desktop. Regenerate with node packaging/Build-Icon.cjs. Use the square PNG for macOS.
-- Verified all seven PNG frames in the EXE, Windows shell and small/large window icon colors, plus Explorer and editor/preferences title bars visually. Taskbar and Alt-Tab were checked through the native icon slots only.
-- UI smoke passed with Turkish subtitle detection, editing, compatibility preview and icons. Mux checks and the full desktop suite passed (artifacts/m471-final.log). The first playback run timed out on a VLC snapshot. The rerun passed without playback code changes.
+## Core
+- Platform/ToolPlatform.cs selects app data, binary names and architecture checks. macOS stores state under ~/Library/Application Support/WatchTogether.
+- Startup only probes. Search order is override, active managed GUID, bundled bin, Homebrew, /usr/local/bin, MacPorts, ~/.local/bin, PATH.
+- User-initiated setup pins both Martin Riedl archives to one release, checks SHA-256, stages privately and validates ARM64, versions and capabilities before activation.
+- GPL and LGPL tools work on Mac. Burn-in needs libx264 and subtitles. Windows retains the GitHub LGPL installer.
+- PlatformFiles dispatches native operations. MacFileOperations uses Darwin identities, exclusive leases, same-volume backup and rename. MacTrash uses Foundation.
+- Keep replacement opt-in. Drain uploads, bound pause ACKs to 1.5 s total, release VLC media before swap and rollback, validate new media before cleanup.
+- Preserve recovery journals, upload leases, duplicate suppression and received-file ownership checks.
 
-## Implementation
-- MainWindow.axaml, TransportBar, MainWindow.Overlay.cs, OverlayMotion and MainWindow.Drawer.cs handle the room pill, landing action, tab pills, tunneled Space, interruptible fades and bottom drawer in the VideoView overlay.
-- Preferences v1 adds display name (OS username by default), capacity 8 including host (max 16), 3 simultaneous uploads and everyone-can-control by default.
-- native/peer/peer.cjs handles authenticated connections, queued approvals, session kick blocks and roster fanout. RoomPeer, RoomRoster, TimelineSync and MainWindow.Room.cs keep independent clocks and sequence gates, host revisions and targeted late-join snapshots. Use 4.7.1 on every device.
-- scheduler.cjs meters a shared upload budget. bulk.cjs and season.cjs share a manifest and prepare one episode at a time. Guests must accept or decline for the season to progress. Re-offer disconnected group or temporary uploads to reuse verified chunks.
-- MainWindow.Replacement.cs drains conflicting group uploads and bounds all pause ACKs to 1.5 s total. EpisodeEmbedQueue tracks consumers and recovers orphan files from upload leases at startup. Embedding and local replacement remain opt-in.
+## Verified locally
+- App launch, ad hoc signatures, ZIP extraction, DMG mount, Applications link and checksums passed. Keep native setenv before LibVLC initialization so plugins load.
+- Rust passed 21 tests. Node peer, transfer, season and 14 storage/range tests passed.
+- `dotnet run --project tests/mux/MuxChecks.csproj -- --live --trash` passed with managed FFmpeg 9.1, cancellation, Save As, replacement, crash recovery and Trash.
+- Packaged Track & Mux Editor discovered the managed pair, probed H.264, AAC and a Turkish SRT, then saved a copy and replaced the generated MKV.
+- Native file checks passed for reservations, symlink rejection, received deletion and rollback. Avalonia editor probe and preview passed with generated video.
+- Windows x64 Release cross-build passed. Recheck playback, packaging and room interoperability on Windows hardware.
 
-## 4.7.0 group verification
-- Passed mux console checks, Tools UI, v1 preferences, playback and two-player regression suite including embedded Turkish subtitles, season navigation, fullscreen drawer and Early Start. Standalone MOV, MKV, MP4 and tail-metadata MP4 passed.
-- Passed 14 storage/range tests and Node peer, transfer, season and group tests. One host + three guests verified concurrent downloads, Early Start, shared preparation, cancellation and kick/disconnect cleanup.
-- Four real desktop players passed late joins during playback, named pause, host-only enforcement, racing seeks, aggregate ACKs and kick. Logs under artifacts/m4-final.log, m4-group.log, m4-network.log and m4-early*.log.
-- Tests used local Windows processes and routed Avalonia key events. Separate PCs, WAN, physical keyboard focus across applications, the full 16-person limit and macOS remain unverified.
-
-## macOS
-- Port Platform/WindowsFocus.cs, file identity, locking, atomic swap, recycle and received-storage ownership checks. Revisit video overlay focus, tool discovery, helper packaging, LibVLC and native Iroh staging on Apple Silicon.
+## Milestone 5B
+- Native chrome, NativeMenu, Cmd shortcuts, Cocoa LibVLC overlay, fullscreen and focus.
+- Add Apple Silicon CI and run clean-machine playback and Windows ↔ Mac room and transfer tests.

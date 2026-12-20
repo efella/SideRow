@@ -14,6 +14,7 @@ internal sealed class SubbsClient(ToolPair pair)
     {
         cancel.ThrowIfCancellationRequested();
         var id = Guid.NewGuid().ToString("N");
+        if (OperatingSystem.IsMacOS()) ToolPlatform.RequireArm64(ToolPlatform.Core);
         var info = ToolPlatform.Start(ToolPlatform.Core);
         info.RedirectStandardInput = true;
         info.StandardInputEncoding = new UTF8Encoding(false);
