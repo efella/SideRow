@@ -115,7 +115,13 @@ jobs:
           }
           if ($IsWindows) {
             $player = Start-Process ./artifacts/SmokeTest/WatchTogether.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
-            if ($player.ExitCode) { exit $player.ExitCode }
+            if (Test-Path artifacts/smoke.log) { Get-Content artifacts/smoke.log }
+            if ($player.ExitCode) {
+              Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime','Application Error';StartTime=$player.StartTime} -ErrorAction SilentlyContinue |
+                Where-Object Message -Match 'WatchTogether.Desktop' | Select-Object -ExpandProperty Message
+              throw "Windows playback exited with $($player.ExitCode)"
+            }
+            Write-Host 'Checking Windows editor and icons'
             ./artifacts/MuxUiTest/WatchTogether.Desktop.exe tests/fixtures/sample.mkv $bundle
           } else {
             ditto "$bundle/Contents/MacOS/vlc" artifacts/SmokeTest/vlc
@@ -124,7 +130,7 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             ./artifacts/MuxUiTest/WatchTogether.Desktop tests/fixtures/sample.mkv $bundle
           }
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE) { throw "Editor and icon checks exited with $LASTEXITCODE" }
           $log = Get-Content artifacts/smoke.log
           $log
           if ($log[-1] -ne 'PASS') { throw 'Playback smoke failed' }

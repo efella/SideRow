@@ -12,7 +12,9 @@ static class DependencyChecks
     {
         public void Report((double,string) progress)
         {
-            if(progress.Item2.Contains("MiB/s")) cts.Cancel();
+            // Fast downloads can finish before the first throttled speed update.
+            // The next positive progress report precedes extraction.
+            if(progress.Item1 > 0 || progress.Item2.Contains("MiB/s")) cts.Cancel();
         }
     }
 
