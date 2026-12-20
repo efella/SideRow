@@ -112,14 +112,14 @@ if [[ $identity != - ]]; then sign+=(--timestamp --options runtime); fi
 for file in "$bin/WatchTogether.Desktop" "$bin/bin/subbs-core" "$bin/peer/node" \
     "$bin/peer/node_modules/@number0/iroh-darwin-arm64/iroh.darwin-arm64.node" \
     "$bin/vlc/lib/libvlc.dylib" "$bin/vlc/lib/libvlccore.dylib" "$bin/vlc/plugins/"*.dylib; do
-  lipo -verify_arch arm64 "$file" || die "Missing ARM64: $file"
+  lipo "$file" -verify_arch arm64 || die "Missing ARM64: $file"
 done
 # Enumerate by magic, including extensionless binaries. Sign leaves before the app.
 find "$app" -type f -print0 > "$tmp/files"
 while IFS= read -r -d '' file; do
   case "$(file -b "$file")" in
     Mach-O*)
-      lipo -verify_arch arm64 "$file" || die "Missing ARM64: $file"
+      lipo "$file" -verify_arch arm64 || die "Missing ARM64: $file"
       # Signing the app also signs its main executable.
       [[ $file == "$bin/WatchTogether.Desktop" ]] || "${sign[@]}" "$file"
       ;;

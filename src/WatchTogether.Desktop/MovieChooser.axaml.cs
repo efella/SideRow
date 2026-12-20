@@ -238,7 +238,6 @@ public partial class MovieChooser : UserControl
     }
 
     // Avoid disposing native media from inside VLC's parse-completion callback.
-    // Poll the same LibVLC 3 instance on the worker, never the UI thread.
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int StartParse(IntPtr media, int options, int timeout);
     private static readonly Lazy<StartParse> parseLocal=new(()=>{
@@ -253,32 +252,23 @@ public partial class MovieChooser : UserControl
 
     private static async Task<bool> ParseLocal(Media media)
     {
-        if (OperatingSystem.IsMacOS())
+        // ParsedStatus is published BEFORE LibVLC dispatches ParsedChanged.
+        // Polling it can free the event manager underneath the native sender.
+        // Resume off the callback thread and detach (under VLC's event lock)
+        // before the caller releases its Media. Don't cancel an active parse
+        // just because the chooser was closed.
+        var result = new TaskCompletionSource<MediaParsedStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Parsed(object? sender, MediaParsedChangedEventArgs e) => result.TrySetResult(e.ParsedStatus);
+        media.ParsedChanged += Parsed;
+        try
         {
-            // ParsedStatus is published BEFORE LibVLC dispatches ParsedChanged.
-            // Polling it can free the event manager underneath the native sender.
-            // Resume off the callback thread and detach (under VLC's event lock)
-            // before the caller releases its Media. Don't cancel an active parse
-            // just because the chooser was closed.
-            var result = new TaskCompletionSource<MediaParsedStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-            void Parsed(object? sender, MediaParsedChangedEventArgs e) => result.TrySetResult(e.ParsedStatus);
-            media.ParsedChanged += Parsed;
-            try
-            {
-                if (parseLocal.Value(media.NativeReference, (int)MediaParseOptions.ParseLocal, 2000) != 0)
-                    return false;
-                if (await Task.WhenAny(result.Task, Task.Delay(3000)).ConfigureAwait(false) != result.Task)
-                    media.ParseStop();
-                return result.Task.IsCompletedSuccessfully && result.Task.Result == MediaParsedStatus.Done;
-            }
-            finally { media.ParsedChanged -= Parsed; }
+            if (parseLocal.Value(media.NativeReference, (int)MediaParseOptions.ParseLocal, 2000) != 0)
+                return false;
+            if (await Task.WhenAny(result.Task, Task.Delay(3000)).ConfigureAwait(false) != result.Task)
+                media.ParseStop();
+            return result.Task.IsCompletedSuccessfully && result.Task.Result == MediaParsedStatus.Done;
         }
-        if(parseLocal.Value(media.NativeReference,(int)MediaParseOptions.ParseLocal,2000)!=0) return false;
-        var deadline=TimelineSync.Now+3000;
-        while((int)media.ParsedStatus==0 && TimelineSync.Now<deadline)
-            await Task.Delay(25).ConfigureAwait(false);
-        if((int)media.ParsedStatus==0) media.ParseStop();
-        return media.ParsedStatus==MediaParsedStatus.Done;
+        finally { media.ParsedChanged -= Parsed; }
     }
 
     internal async Task<(long Duration, string[] Languages)> ReadEpisodeMedia(string path, CancellationToken token)

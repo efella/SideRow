@@ -501,6 +501,7 @@ public partial class MainWindow
             throw new Exception("expanded season or numeric movie ordering");
         await Task.Delay(250);
         await Until(()=>browser.Rows[episode2].Milliseconds>0 && browser.Rows[episode2].Video.Contains("640"),"metadata");
+        File.AppendAllText("artifacts/smoke.log","Metadata ready, rendering library\n");
         var size=new Avalonia.PixelSize((int)Math.Ceiling(browser.Bounds.Width),
             (int)Math.Ceiling(browser.Bounds.Height));
         using (var image=new Avalonia.Media.Imaging.RenderTargetBitmap(size))
