@@ -1,0 +1,306 @@
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using static WatchTogether.Desktop.TimelineSync;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private string singleManifest="",matchingFile="",lastLocated="",remoteTitle="",remoteToken="",remoteQuick="",remoteManifest="";
+    private double remoteFps;
+    private bool localOverride,remoteOverride,remoteBinge=true;
+    private int offsetMs;
+    private long offsetDue;
+    private readonly CancellationTokenSource indexCancel=new();
+    private static string IndexPath=>Path.Combine(Path.GetDirectoryName(PreferencesFile)!,"library-index.json");
+    private string? lastAvailability;
+    private string Manifest => preview?.Hash ?? (queueId!="" && currentIndex>=0 && currentIndex<queue.Length &&
+        queue[currentIndex].Files?.FirstOrDefault()==movie ? queue[currentIndex].Hash : singleManifest);
+    private string Quick=>preview==null?identity:"";
+    private string MatchKind=>MediaIdentity.Match(Quick,remoteQuick,Manifest,remoteManifest,Duration,remoteDuration,fps,remoteFps);
+    private string MediaName=>preview!=null && currentIndex>=0 && currentIndex<queue.Length?queue[currentIndex].Name:
+        movie!=""?Path.GetFileName(movie):preview==null?"":transfer.Title;
+    private static string Display(string name)
+    {
+        if(string.IsNullOrEmpty(name)) return "";
+        var ep=Episode.Parse(name);
+        return ep.Token=="" ? (ep.Title==""?name:ep.Title) : ep.Series==""?ep.Token:ep.Series+" — "+ep.Token;
+    }
+    private void SetupMatching()
+    {
+        if(settingsEnabled) MediaIdentity.Restore(IndexPath);
+        LocateButton.Click+=async (_,_)=>{
+            if(matchingFile!="") await LoadLocated(matchingFile);
+            else await Pick(false);
+        };
+        RequestMedia.Click+=(_,_)=>{Send(new("request",Hash:identity,Target:remoteHash));Notice("Requested a copy from your partner.");};
+        OverrideMatch.Click+=(_,_)=>{
+            localOverride=!localOverride;
+            if(!localOverride) PauseRoom();
+            nextBeat=0;
+        };
+        SyncOffset.Scrub+=n=>SetOffset(offsetMs+n*100);
+        SyncOffset.ResetRequested+=()=>SetOffset(0);
+        ResetOffset.Click+=(_,_)=>SetOffset(0);
+        CompareButton.Click+=async (_,_)=>await ShareFrame();
+    }
+
+    private async Task AssociateManifest(string source,string hash)
+    {
+        if(movie=="" || preview!=null) return;
+        var active=movie;
+        var session=epoch;
+        try
+        {
+            var key=await MediaIdentity.ComputeAsync(source,indexCancel.Token);
+            var current=await MediaIdentity.ComputeAsync(active,indexCancel.Token);
+            if(!closed && session==epoch && active==movie && key==current)
+            {
+                singleManifest=hash;
+                nextBeat=0;
+            }
+        }
+        catch(Exception ex) when(ex is IOException or OperationCanceledException or UnauthorizedAccessException) {}
+    }
+
+    private async void IndexLibrary(string[] paths)
+    {
+        var token=indexCancel.Token;
+        try
+        {
+            await Task.Run(async ()=>{
+                foreach(var file in paths)
+                {
+                    token.ThrowIfCancellationRequested();
+                    try { await MediaIdentity.ComputeAsync(file,token); }
+                    catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {}
+                }
+                if(settingsEnabled) MediaIdentity.Save(IndexPath);
+            },token);
+            if(!closed) Locate();
+        }
+        catch(OperationCanceledException) {}
+    }
+
+    private async Task LoadLocated(string file)
+    {
+        var key=remoteQuick;
+        var generation=operations.Generation;
+        var session=epoch;
+        try
+        {
+            var item=await StorageProvider.TryGetFileFromPathAsync(file);
+            if(!closed && generation==operations.Generation && session==epoch && item!=null && key==remoteQuick && MediaIdentity.Cached(file)==key && Quick!=key)
+                OpenFiles([item]);
+        }
+        catch(Exception) { Notice("Matching file unavailable."); }
+    }
+
+    private void Locate()
+    {
+        matchingFile="";
+        if(remoteQuick.Length!=64 || remoteQuick==Quick || MatchKind=="Exact Match") return;
+        var found=MediaIdentity.Locate(remoteQuick);
+        if(found==null || found==movie) return;
+        matchingFile=found;
+        if(lastLocated==remoteQuick) return;
+        lastLocated=remoteQuick;
+        if(prefs.AutoFollow && remoteToken!="" && Episode.Parse(found).Number!=null && preview==null)
+            _=LoadLocated(found);
+        else ShowInspector(0);
+    }
+
+    private void ClearComparison()
+    {
+        remoteOverride=localOverride=false;
+        offsetMs=0;offsetDue=0;
+        matchingFile=lastLocated="";
+        ClearStills();
+    }
+    private void ResetMatch()
+    {
+        lastAvailability=null;
+        singleManifest="";
+        ClearComparison();
+    }
+    private void ForgetRemote()
+    {
+        remoteHash=remoteTitle=remoteToken=remoteQuick=remoteManifest=remoteNext=remotePackage=remoteAvailable="";
+        lastAvailability=null;
+        remoteDuration=0;remoteFps=0;
+        ClearComparison();
+    }
+    private Frame MediaFrame()
+    {
+        var name=Display(MediaName);
+        var availability=Availability();
+        var changed=queueId!="" || availability!=lastAvailability;
+        lastAvailability=availability;
+        return new("media",Hash:identity,NextKey:NextKey,Duration:Duration,Drift:host?null:driftMs,
+            QuickFingerprint:Quick,ManifestId:Manifest,Fps:fps,DisplayTitle:name[..Math.Min(120,name.Length)],
+            EpisodeToken:Episode.Parse(MediaName).Token,Target:remoteHash,Override:localOverride,
+            Offset:offsetMs,Package:queueId,Available:changed?availability:"-",Current:transfer.Current,
+            Percent:transfer.EpisodePercent,Binge:prefs.UpNext && !cancelledNext);
+    }
+
+    private void ReceiveMedia(Frame f,bool promote=false)
+    {
+        if(f.Hash.Length is not (0 or 64) || f.QuickFingerprint is not {Length:0 or 64} ||
+            f.ManifestId is not {Length:0 or 64} || f.Fps is <0 or >1000 || f.DisplayTitle is not {Length:<=120}
+            || f.EpisodeToken is not {Length:<=32} || f.Available is not {Length:<=8192} || f.Package is not {Length:<=64}) return;
+        if(host && !promote && !AcceptMedia(f)) return;
+        bool changed=remoteHash!=f.Hash;
+        if(changed)
+        {
+            if(ready && !promote && (!host || guests.Count<=1)) PauseRoom();
+            ClearComparison();
+        }
+        remoteHash=f.Hash;
+        remoteQuick=f.QuickFingerprint;
+        remoteManifest=f.ManifestId;
+        remoteFps=f.Fps;
+        remoteDuration=f.Duration;
+        remoteTitle=new string(f.DisplayTitle.Where(c=>!char.IsControl(c)).ToArray());
+        remoteToken=f.EpisodeToken;
+        var requested=f.Override && f.Target==identity && !remoteOverride;
+        remoteOverride=f.Override && f.Target==identity;
+        remoteNext=f.NextKey??"";
+        remotePackage=f.Package;
+        if(f.Available!="-") remoteAvailable=f.Available;
+        remoteCurrent=f.Current;
+        remotePercent=Math.Clamp(f.Percent,0,100);
+        remoteBinge=f.Binge;
+        if(!host && f.Target==identity && offsetDue==0 && f.Offset is >=-30000 and <=30000) offsetMs=f.Offset;
+        if((!host || !Group) && (changed || lastLocated!=remoteQuick)) Locate();
+        if((changed || requested) && MatchKind=="Mismatch" && remoteDuration>0 && Duration>0) ShowInspector(0);
+    }
+
+    private void SetOffset(int ms)
+    {
+        offsetMs=Math.Clamp(ms,-30000,30000);
+        offsetDue=Now+120;
+        SyncOffset.Text=$"{offsetMs/1000d:+0.0;-0.0;0.0} s";
+    }
+
+    private bool HandleTools(Frame f)
+    {
+        if(f.Type is not ("request" or "offset" or "still")) return false;
+        if(!loaded || f.Target!=identity || f.Hash!=remoteHash || identity=="") return true;
+        if(f.Type=="request")
+        {
+            ShowInspector(0);
+            Notice("Partner requested this file. Choose Send to share it.");
+        }
+        else if(f.Type=="still" && ready) ReceiveStill(f);
+        else if(f.Type=="offset" && host && ready && f.Offset is >=-30000 and <=30000)
+        {
+            offsetMs=f.Offset;
+            Send(MediaFrame());
+            Intent("sync");
+        }
+        return true;
+    }
+
+    private void UpdateMatchUi(string ping,string drift)
+    {
+        if(offsetDue!=0 && Now>=offsetDue)
+        {
+            offsetDue=0;
+            if(host) { Send(MediaFrame());Intent("sync"); }
+            else Send(new("offset",Hash:identity,Target:remoteHash,Offset:offsetMs));
+        }
+        var state=MatchKind;
+        var connected=epoch!="";
+        PeerMetrics.IsVisible=HashStatus.IsVisible=connected;
+        PeerMetrics.Text=$"RTT {ping}  Drift {drift}";
+        PeerMetrics.Foreground=correction?Brushes.Goldenrod:Brushes.LightGray;
+        HashStatus.Text=state;
+        ToolTip.SetTip(HashStatus,state switch {
+            "Exact Match"=>"Quick fingerprint or verified transfer identity matches.",
+            "Compatible"=>"Close duration and frame rate. Compare frames to check the cut.",
+            "Mismatch"=>"Use matching files or agree to play with a manual offset.",
+            _=>"Waiting for both videos."
+        });
+        HashStatus.Foreground=state switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,
+            "Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
+        MatchTools.IsVisible=connected && remoteHash!="";
+        Comparison.Text=$"{remoteTitle}  ·  {Clock(remoteDuration,true)}  ·  {remoteFps:0.###} fps";
+        Comparison.IsVisible=state!="Exact Match";
+        LocateButton.IsVisible=matchingFile!="" || state=="Mismatch" || !loaded;
+        LocateButton.Content=matchingFile!=""?"Load matching file":"Switch to matching local file…";
+        MismatchActions.IsVisible=state=="Mismatch" || !loaded;
+        OverrideMatch.IsVisible=state=="Mismatch";
+        OverrideMatch.Content=!localOverride?"Play anyway":ready?"Stop override":remoteOverride?"Play anyway":"Waiting · Cancel";
+        if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content="Accept play anyway";
+        OffsetRow.IsVisible=!(host && Group) && (Group || state is "Compatible" or "Mismatch" || offsetMs!=0);
+        SyncOffset.Text=$"{offsetMs/1000d:+0.0;-0.0;0.0} s";
+        CompareButton.IsVisible=ready && state!="Exact Match";
+        if(!ready && Stills.IsVisible) ClearStills();
+    }
+
+    private bool capturing;
+    private void ClearStills()
+    {
+        foreach(var image in new[]{LocalStill,RemoteStill})
+        {
+            var old=image.Source as Bitmap;
+            image.Source=null;
+            old?.Dispose();
+        }
+        CompareButton.Content="Compare frame";
+        Stills.IsVisible=false;
+    }
+
+    private void ReceiveStill(Frame f)
+    {
+        if(f.Jpeg is not {Length:>0 and <=14000}) return;
+        try
+        {
+            var data=Convert.FromBase64String(f.Jpeg);
+            using var codec=SkiaSharp.SKCodec.Create(new MemoryStream(data));
+            if(codec==null || codec.EncodedFormat!=SkiaSharp.SKEncodedImageFormat.Jpeg ||
+                codec.Info.Width is <1 or >160 || codec.Info.Height is <1 or >320) return;
+            var bitmap=new Bitmap(new MemoryStream(data));
+            (RemoteStill.Source as Bitmap)?.Dispose();
+            RemoteStill.Source=bitmap;
+            Stills.IsVisible=true;
+            ShowInspector(0);
+            CompareButton.Content=LocalStill.Source==null?"Share my frame":"Compare again";
+        }
+        catch(Exception) { Notice("Frame unavailable."); }
+    }
+
+    private async Task ShareFrame()
+    {
+        if(!ready || capturing || player.VoutCount==0) {Notice("Play a frame before comparing.");return;}
+        capturing=true;
+        var local=identity;
+        var remote=remoteHash;
+        var room=epoch;
+        var file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".png");
+        try
+        {
+            if(!player.TakeSnapshot(0,file,160,0)) throw new IOException();
+            for(int i=0;i<50 && !File.Exists(file);i++) await Task.Delay(40);
+            if(closed || epoch!=room || local!=identity || remote!=remoteHash || !ready) return;
+            using var source=SkiaSharp.SKBitmap.Decode(file)??throw new IOException();
+            using var frame=SkiaSharp.SKImage.FromBitmap(source);
+            for(int q=85;q>=25;q-=15)
+            {
+                using var jpeg=frame.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg,q);
+                if(jpeg.Size>10240) continue;
+                var data=jpeg.ToArray();
+                (LocalStill.Source as Bitmap)?.Dispose();
+                LocalStill.Source=new Bitmap(new MemoryStream(data));
+                Stills.IsVisible=true;
+                Send(new("still",Hash:local,Target:remote,Jpeg:Convert.ToBase64String(data)));
+                return;
+            }
+            Notice("Frame too large to share.");
+        }
+        catch(Exception) { Notice("Snapshot unavailable."); }
+        finally { capturing=false;try {File.Delete(file);} catch(IOException) {} }
+    }
+}

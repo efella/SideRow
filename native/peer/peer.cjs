@@ -1,0 +1,329 @@
+'use strict';
+const { Endpoint, EndpointId, EndpointAddr, RelayMode } = require('@number0/iroh');
+const { randomBytes, createHmac, timingSafeEqual } = require('node:crypto');
+const { createInterface } = require('node:readline');
+const { setTimeout: sleep } = require('node:timers/promises');
+const {createBulk}=require('./bulk.cjs');
+const alpn = [...Buffer.from('watch-together/1')];
+process.stdout.on('error',error=>{if(error.code==='EPIPE') process.exit(0);else throw error;});
+const emit = (event, value = '') => process.stdout.write(JSON.stringify({event, value}) + '\n');
+const nonce = () => randomBytes(16).toString('hex');
+const close = conn => conn?.close(0n, []);
+const {Scheduler,SharedOffer}=require('./scheduler.cjs');
+let endpoint, host, secret, room, expires, pinned, started=false;
+let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch;
+const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map();
+const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext']);
+const cleanName=s=>typeof s==='string'?Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,32).join(''):'';
+let stats={};
+function roster() {
+  if(!host || !endpoint) return;
+  const members=[{peerId:room,name:ownName,role:'host',...stats[room]},
+    ...Array.from(sessions.values(),s=>({peerId:s.remote,name:s.name,role:'guest',...stats[s.remote],
+      transferProgress:links.get(s.remote)?.progress??0}))];
+  const value={members:members.map(m=>({ready:false,matchTier:'Waiting',rttMs:0,offsetMs:0,transferProgress:0,...m})),hostOnly};
+  emit('roster',value);
+  for(const s of sessions.values()) queue(s,{epoch:s.epoch,roster:value});
+}
+function prompt() {
+  const first=pending.values().next().value;
+  if(!first) {emit('dismiss');return;}
+  emit('approval',{peerId:first.remote,name:first.name});
+  emit('request',first.remote.slice(0,10));
+}
+function report(id,event,value) {
+  const link=links.get(id);
+  if(event==='transfer') {
+    link.progress=value.total?Math.min(100,Math.floor(value.done*100/value.total)):0;
+    const offer=link.offer;
+    if(offer && value.sender) {
+      offer.status.set(id,value);
+      if(value.state==='idle'||value.state==='sent') {
+        offer.release(id);
+        link.offer=null;
+        if(!offer.ids.size) {
+          offer.pending?.reject(Error('Transfer cancelled'));
+          if(batch===offer) batch=null;
+        }
+      }
+      const jobs=[...offer.status.values()];
+      if(offer.ids.size) {
+        const active=jobs.filter(t=>!['idle','sent'].includes(t.state));
+        const first=active.find(t=>t.canRelay)??active.find(t=>t.state==='moving')??active[0];
+        if(!first) return;
+        value={...first,total:jobs.reduce((a,t)=>a+t.total,0),done:jobs.reduce((a,t)=>a+t.done,0),
+          speed:active.reduce((a,t)=>a+t.speed,0),downloads:active.filter(t=>['moving','queued','connecting'].includes(t.state)).length};
+      }
+    }
+  }
+  emit(event,value);
+}
+function getLink(id) {
+  if(!links.has(id)) {
+    const link={};
+    link.bulk=createBulk((event,value)=>report(id,event,value),packet=>{
+      const s=sessions.get(id);
+      if(s) queue(s,{epoch:s.epoch,bulk:packet,observed:s.conn.paths().find(p=>p.isIp)?.remoteAddr});
+    },()=>({local,relay,scheduler,peerId:id}));
+    links.set(id,link);
+  }
+  return links.get(id);
+}
+function transfer(cmd) {
+  if(cmd.action==='prepared' && batch?.pending && batch.pending.index===cmd.index) {
+    batch.pending.resolve(cmd.path);batch.pending=null;return;
+  }
+  if(cmd.action==='offer' && host) {
+    if(batch) return;
+    const ids=[...sessions.keys()].filter(id=>(!cmd.targets || cmd.targets.includes(id))&&!getLink(id).bulk.busy);
+    if(!ids.length) {emit('transfer',{state:'idle',detail:'No available recipients.'});return;}
+    batch=new SharedOffer(ids,emit);
+    batch.group=ids.length>1;batch.temporary=cmd.temporary===true;
+    emit('consumers',ids);
+    for(const id of ids) {
+      const link=getLink(id);
+      link.offer=batch;
+      link.bulk.command({...cmd,shared:batch});
+    }
+    return;
+  }
+  for(const [id,link] of links) if(!cmd.peerId || cmd.peerId===id) link.bulk.command(cmd);
+}
+let local, relay, address;
+function queue(s,msg) {
+  s.queue=s.queue.then(()=>write(s.send,msg)).catch(()=>close(s.conn));
+}
+function fatal(message) { emit('error', message); process.exitCode = 1; setTimeout(() => process.exit(1), 50); }
+function check(value) { if (!value) throw new Error('Rejected'); }
+function limit(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timeout')), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+function proof(...parts) {
+  return createHmac('sha256', secret).update(JSON.stringify(['watch/1', room, ...parts])).digest();
+}
+async function read(recv) {
+  const size = Buffer.from(await recv.readExact(4)).readUInt32BE();
+  check(size > 0 && size <= 24576);
+  return JSON.parse(Buffer.from(await recv.readExact(size)).toString());
+}
+function write(send, object) {
+  const data = Buffer.from(JSON.stringify(object));
+  check(data.length <= 24576);
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(data.length);
+  return send.writeAll([...head, ...data]);
+}
+async function authenticate(conn) {
+  const remote = conn.remoteId().toString();
+  check(host?!blocked.has(remote):remote===room);
+  const me = endpoint.id().toString();
+  const stream = host ? await conn.acceptBi() : await conn.openBi();
+  const send = stream.send, recv = stream.recv;
+  let epoch,name;
+  if (host) {
+    const hello=await read(recv);
+    const {challenge}=hello;
+    name=cleanName(hello.name)||"Guest";
+    check(/^[0-9a-f]{32}$/.test(challenge));
+    epoch = nonce();
+    await write(send, {epoch});
+    const { mac } = await read(recv);
+    check(timingSafeEqual(proof(me, remote, challenge, epoch), Buffer.from(mac, 'hex')));
+  } else {
+    const challenge = nonce();
+    await write(send, {challenge,name:ownName});
+    epoch = (await read(recv)).epoch;
+    check(/^[0-9a-f]{32}$/.test(epoch));
+    await write(send, {mac: proof(remote, me, challenge, epoch).toString('hex')});
+  }
+  return {conn, remote, send, recv, epoch, name, queue:Promise.resolve()};
+}
+async function serve(conn) {
+  let session;
+  try {
+    session = await limit(authenticate(conn), 10000);
+    const {remote, send, recv, epoch} = session;
+    if (host) {
+      check(!blocked.has(remote) && !sessions.has(remote) && !pending.has(remote));
+      check(sessions.size+pending.size<capacity-1);
+      if(!approved.has(remote)) {
+        check(Date.now()<expires);
+        const decision=Promise.withResolvers();
+        pending.set(remote,{remote,name:session.name,...decision});
+        if(pending.size===1) prompt();
+        try {
+          check(await limit(Promise.race([decision.promise,conn.closed().then(()=>false)]),60000));
+          check(Date.now()<expires && !blocked.has(remote));
+          approved.add(remote);
+        } finally {
+          const front=pending.keys().next().value===remote;
+          pending.delete(remote);
+          if(front) prompt();
+        }
+      }
+      check(!blocked.has(remote) && sessions.size<capacity-1 && !sessions.has(remote));
+      sessions.set(remote,session);
+      await write(send, {accepted:epoch,name:ownName});
+    } else {
+      emit('waiting', endpoint.id().toString().slice(0,10));
+      const welcome=await limit(read(recv),65000);
+      check(welcome.accepted===epoch);
+      session.name=cleanName(welcome.name)||'Host';
+      sessions.set(remote,session);
+      pinned = remote;
+    }
+    check(sessions.get(remote)===session && !blocked.has(remote));
+    if(!appEpoch) {appEpoch=epoch;emit('connected',appEpoch);}
+    const link=getLink(remote);
+    link.bulk.connected();
+    roster();
+    emit('joined',{peerId:remote,name:session.name,epoch});
+    let count = 0, reset = Date.now();
+    while (true) {
+      const msg = await limit(read(recv), 6000);
+      if (Date.now() - reset >= 1000) { count = 0; reset = Date.now(); }
+      check(++count <= 80 && msg.epoch === epoch);
+      check(sessions.get(remote)===session && !blocked.has(remote));
+      if(msg.roster) {if(!host) emit('roster',msg.roster);continue;}
+      if(msg.kicked && !host) {pinned=null;expires=0;emit('kicked');break;}
+      if(msg.bulk) {
+        if(host && msg.bulk.kind==='offer' && (sessions.size>1 || batch)) {
+          queue(session,{epoch,bulk:{kind:'busy',id:msg.bulk.id}});
+        } else link.bulk.message(msg.bulk,typeof msg.observed==='string'?msg.observed:'');
+        continue;
+      }
+      // The desktop JSON reader accepts case-insensitive property names.
+      // Reject alternate spellings before adding the authenticated sender.
+      if(host && Object.keys(msg).some(key=>/^(fromid|actor|origin|type|epoch)$/i.test(key) &&
+          !['fromId','actor','origin','type','epoch'].includes(key))) continue;
+      if(host && hostOnly && controls.has(msg.type)) continue;
+      msg.epoch=appEpoch;
+      if(msg.type) {
+        msg.fromId=remote;
+        if(host) {msg.origin='guest';msg.actor=remote;}
+      }
+      emit('message',msg);
+    }
+  } finally {
+    close(conn);
+    if(session && sessions.get(session.remote)===session) {
+      const id=session.remote;
+      sessions.delete(id);
+      const link=links.get(id);
+      if(link && (blocked.has(id) || link.offer?.temporary || link.offer?.group)) link.bulk.cancel();
+      link?.bulk.disconnected();
+      if(!link?.bulk.busy) links.delete(id);
+      delete stats[id];
+      emit('left',id);
+      roster();
+      if(!sessions.size) {appEpoch='';emit('lost');}
+    }
+  }
+}
+async function listen() {
+  let inFlight = 0;
+  while (true) {
+    const incoming = await endpoint.acceptNext();
+    if (!incoming) return;
+    if (inFlight >= capacity+4) { await incoming.refuse(); continue; }
+    inFlight++;
+    (async () => {
+      const accepting = await incoming.accept();
+      await serve(await limit(accepting.connect(), 10000));
+    })().catch(() => {}).finally(() => inFlight--);
+  }
+}
+async function dial() {
+  let attempts = 0;
+  while (pinned || Date.now() < expires) {
+    try {
+      const conn = await endpoint.connect(address, alpn);
+      await serve(conn);
+    } catch { if (!pinned && ++attempts >= 3) return fatal('Could not join. Check the invite and relay settings.'); }
+    await sleep(Math.min(5000, 750 * (attempts + 1)));
+  }
+  fatal('Invite expired. Ask for a new code.');
+}
+async function start(opts) {
+  host = opts.host;
+  capacity=Math.max(2,Math.min(16,Math.trunc(opts.capacity)||8));
+  scheduler=new Scheduler(opts.streams);
+  ownName=cleanName(opts.name)||(host?'Host':'Guest');
+  hostOnly=opts.hostOnly===true;
+  local = opts.local === true;
+  relay = opts.relay || '';
+  const builder = Endpoint.builder();
+  if (local || relay) {
+    builder.applyMinimal();
+    if (local) builder.relayMode(RelayMode.disabled());
+    else {
+      const url = new URL(relay);
+      check(url.protocol === 'https:' && !url.username && !url.password);
+      builder.relayMode(RelayMode.customFromUrls([url.href]));
+    }
+  } else builder.applyN0();
+  builder.alpns([alpn]);
+  endpoint = await builder.bind();
+  emit("self",endpoint.id().toString());
+  if (host) {
+    if (!local) await limit(endpoint.online(), 4000).catch(() => {});
+    secret = randomBytes(32);
+    room = endpoint.id().toString();
+    expires = Date.now() + 600000;
+    const hint = endpoint.addr().relayUrl();
+    const code = {room, key:secret.toString('hex'), expires,
+      addrs:endpoint.addr().directAddresses().slice(0,10), hint};
+    emit('invite', 'WT1-' + Buffer.from(JSON.stringify(code)).toString('base64url'));
+    if (!local && !hint) emit('offline');
+    setTimeout(() => { if (!approved.size) fatal('Invite expired. Create a fresh room.'); },600000);
+    return listen();
+  }
+  check(opts.code.startsWith('WT1-') && opts.code.length <= 2048);
+  const code = JSON.parse(Buffer.from(opts.code.slice(4),'base64url').toString());
+  check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
+  check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
+  check(Array.isArray(code.addrs) && code.addrs.length <= 10);
+  room = code.room; expires = code.expires; secret = Buffer.from(code.key,'hex');
+  // Never take a custom relay from an invitation.
+  let hint = null;
+  if (!local && relay) hint = new URL(relay).href;
+  else if (!local && code.hint && RelayMode.defaultMode().relayMap().contains(code.hint)) hint = code.hint;
+  address = new EndpointAddr(EndpointId.fromString(room), hint, code.addrs);
+  return dial();
+}
+setInterval(() => {
+  const active=sessions.values().next().value;
+  if (!active) return;
+  roster();
+  const path = active.conn.paths().find(p => p.isSelected);
+  if (path) emit('path', path.isIp ? 'Direct' : path.isRelay ? 'Relayed' : 'Connecting');
+}, 1500);
+createInterface({input:process.stdin}).on('close', () => process.exit()).on('line', line => {
+  const cmd = JSON.parse(line);
+  if (cmd.op === 'start' && !started) {
+    started = true;
+    start(cmd).catch(() => fatal('Room unavailable. Check invite, connection and HTTPS relay.'));
+  } else if(cmd.op==='accept'||cmd.op==='decline') {
+    const first=pending.values().next().value;
+    if(first && (!cmd.peerId||first.remote===cmd.peerId)) first.resolve(cmd.op==='accept');
+  } else if(cmd.op==='send' && appEpoch && cmd.value.epoch===appEpoch) {
+    for(const s of sessions.values()) if(!cmd.to || cmd.to===s.remote)
+      queue(s,{...cmd.value,epoch:s.epoch});
+  } else if(cmd.op==='transfer') transfer(cmd);
+  else if(host && cmd.op==='quiesce') {
+    Promise.all([...links.values()].map(l=>l.bulk.drain())).then(()=>emit('quiesced'));
+  } else if(cmd.op==='drop') {
+    for(const s of sessions.values()) if(!cmd.peerId || s.remote===cmd.peerId) close(s.conn);
+  } else if(host && cmd.op==='kick') {
+    const s=sessions.get(cmd.peerId);
+    if(!s) return;
+    blocked.add(s.remote);approved.delete(s.remote);
+    links.get(s.remote)?.bulk.cancel();
+    queue(s,{epoch:s.epoch,kicked:true});
+    setTimeout(()=>close(s.conn),80);
+  } else if(host && cmd.op==='permissions') {hostOnly=!!cmd.hostOnly;roster();}
+  else if(host && cmd.op==='stats') {stats=cmd.stats;roster();}
+});

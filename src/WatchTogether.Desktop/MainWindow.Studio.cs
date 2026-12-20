@@ -1,0 +1,245 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using LibVLCSharp.Shared;
+using static WatchTogether.Desktop.TimelineSync;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private VolumeWedge Volume => Bar.Volume;
+    private SeekTrack? activeDrag;
+    private string? libraryRoot;
+    private long? driftMs;
+    private bool remaining,playOnLoad;
+    private long rateDue;
+    private int rateIndex;
+    private double fps;
+    private string videoDetails="";
+
+    private void SetupStudio()
+    {
+        DragArea.PointerPressed+=(_,e)=>{
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if(e.ClickCount==2) Maximize(); else BeginMoveDrag(e);
+        };
+        void Maximize()=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
+        MinWindow.Click+=(_,_)=>WindowState=WindowState.Minimized;
+        MaxWindow.Click+=(_,_)=>Maximize();
+        CloseWindow.Click+=(_,_)=>Close();
+        InspectorToggle.Click+=(_,_)=>ToggleInspector();
+        LibraryButton.Click+=async (_,_)=>await PickFolder();
+        browser.RefreshRequested+=async ()=>await OpenFolder(libraryRoot);
+        CommandMenu.Click+=async (_,_)=>await Palette();
+        FrameMenu.Click+=(_,_)=>Step();
+        SnapshotMenu.Click+=(_,_)=>Snapshot();
+        LoopMenu.Click+=(_,_)=>Loop();
+        TopMenu.Click+=(_,_)=>Pin();
+        StatsMenu.Click+=(_,_)=>ToggleStats();
+        StyleButton.Click+=(_,_)=>StyleMenu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        AudioMinus.Click+=(_,_)=>Delay(false,-50);
+        AudioPlus.Click+=(_,_)=>Delay(false,50);
+        AudioReset.Click+=(_,_)=>Delay(false,0);
+        SubtitleMinus.Click+=(_,_)=>Delay(true,-50);
+        SubtitlePlus.Click+=(_,_)=>Delay(true,50);
+        SubtitleReset.Click+=(_,_)=>Delay(true,0);
+        SetupBar(Bar);
+        SetupBar(Hud);
+        SyncVolume();
+    }
+
+    private void ToggleInspector()
+    {
+        Inspector.IsVisible=!Inspector.IsVisible;
+        UpdateRoomPill();
+        if(!Inspector.IsVisible) RestoreFocus();
+        if (WindowState==WindowState.FullScreen)
+        {
+            Controls.IsVisible=Inspector.IsVisible;
+            FloatingBar.IsVisible=!Inspector.IsVisible;
+            controlsUntil=Now+3000;
+        }
+    }
+
+    private void ShowInspector(int page)
+    {
+        if(!Inspector.IsVisible) ToggleInspector();
+        Pages.SelectedIndex=page;
+        if(page==0 && epoch!="")
+        {
+            TransferPanel.IsVisible=true;
+            ShowTransfer(transfer);
+        }
+    }
+
+    private void SetupBar(TransportBar bar)
+    {
+        bar.PlayButton.Click+=(_,_)=>Toggle();
+        bar.BackButton.Click+=(_,_)=>Seek(player.Time-10000);
+        bar.ForwardButton.Click+=(_,_)=>Seek(player.Time+10000);
+        bar.NextEpisodeButton.Click+=(_,_)=>SelectEpisode(currentIndex+1);
+        bar.EpisodesButton.Click+=(_,_)=>ToggleDrawer();
+        bar.StepButton.Click+=(_,_)=>Step();
+        bar.ClockButton.Click+=(_,_)=>remaining=!remaining;
+        bar.InspectorButton.Click+=(_,_)=>ToggleInspector();
+        bar.FullButton.Click+=(_,_)=>Fullscreen();
+        bar.MuteButton.Click+=(_,_)=>ToggleMute();
+        bar.AudioButton.Click+=(_,_)=>TrackPopup(bar.AudioButton,false);
+        bar.SubtitlesButton.Click+=(_,_)=>TrackPopup(bar.SubtitlesButton,true);
+        bar.VolumePercent.Scrub+=delta=>Volume.Value=Math.Clamp(Volume.Value+delta,0,200);
+        bar.VolumePercent.ResetRequested+=()=>Volume.Value=100;
+        bar.Volume.ValueChanged+=(_,_)=>{
+            if (updating) return;
+            if (bar==Hud) Volume.Value=Hud.Volume.Value;
+            else SyncVolume();
+        };
+        bar.RateText.Scrub+=delta=>{
+            if (rateDue==0) rateIndex=Array.IndexOf(rates,(float)baseRate);
+            rateIndex=Math.Clamp(rateIndex+delta,0,rates.Length-1);
+            rateDue=Now+130;
+            Bar.RateText.Text=Hud.RateText.Text=$"{rates[rateIndex]:0.00}×";
+        };
+        bar.RateText.ResetRequested+=()=>{rateDue=0;SelectRate(1);};
+        var slider=bar.Timeline;
+        slider.AddHandler(PointerPressedEvent,(_,e)=>{
+            if(e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) activeDrag=slider;
+        },RoutingStrategies.Tunnel);
+        void Finish()
+        {
+            if(activeDrag!=slider) return;
+            activeDrag=null;
+            if(!closed && loaded) Seek((long)(slider.Value*Duration/1000));
+        }
+        slider.PointerCaptureLost+=(_,_)=>Finish();
+        slider.AddHandler(PointerReleasedEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,true);
+    }
+
+    private void SyncVolume()
+    {
+        var v=(int)Volume.Value;
+        player.Volume=v;
+        if(loaded && !updating) ShowAction("volume",position:v);
+        Hud.Volume.Value=v;
+        Bar.VolumePercent.Text=Hud.VolumePercent.Text=$"{v}%";
+        Bar.VolumePercent.Foreground=Hud.VolumePercent.Foreground=v>100?Brush.Parse("#E59A38"):Brushes.LightGray;
+        Bar.VolumeGlyph.Data=Hud.VolumeGlyph.Data=PlayerIcon(v==0?"MutedIcon":"VolumeIcon");
+        MuteMenu.Header=v==0?"Unmute":"Mute";
+    }
+
+    private void TrackPopup(Button button,bool subtitles)
+    {
+        var list=new List<MenuItem>();
+        var tracks=subtitles?player.SpuDescription:player.AudioTrackDescription;
+        foreach(var track in tracks??[])
+        {
+            var id=track.Id;
+            var item=new MenuItem {Header=TrackLabel(subtitles,id,track.Name),ToggleType=MenuItemToggleType.Radio,
+                IsChecked=id==(subtitles?player.Spu:player.AudioTrack)};
+            item.Click+=(_,_)=>{if(subtitles) player.SetSpu(id); else player.SetAudioTrack(id);};
+            list.Add(item);
+        }
+        if(subtitles)
+        {
+            var readout=new ScrubReadout {Text=$"Subtitle size    {style.Percent}%",MinWidth=165};
+            readout.Scrub+=n=>{AdjustScale(n*5);readout.Text=$"Subtitle size    {style.Percent}%";};
+            readout.ResetRequested+=()=>{AdjustScale(0);readout.Text="Subtitle size    100%";};
+            list.Add(new MenuItem {Header=readout,StaysOpenOnClick=true});
+            var add=new MenuItem {Header="Add subtitle file…"};
+            add.Click+=async (_,_)=>await Pick(true);
+            list.Add(add);
+        }
+        var timing=new MenuItem {Header="Timing and filters…"};
+        timing.Click+=(_,_)=>ShowInspector(1);
+        list.Add(timing);
+        var popup=new MenuFlyout {ItemsSource=list,Placement=PlacementMode.Top};
+        popup.Closed+=(_,_)=>{trackPopup=false;RestoreFocus();};
+        trackPopup=true;
+        popup.ShowAt(button);
+    }
+
+    private string TimeLabel(long time,long length)
+    {
+        bool hours=length>=3600000;
+        return Clock(time,hours)+" / "+(remaining?"−"+Clock(length-time,hours):Clock(length,hours));
+    }
+
+    private void UpdateBar(TransportBar bar)
+    {
+        bool enabled=loaded && (peer==null || ready);
+        bar.PlayButton.IsEnabled=bar.StepButton.IsEnabled=bar.BackButton.IsEnabled=
+            bar.ForwardButton.IsEnabled=bar.Timeline.IsEnabled=bar.RateText.IsEnabled=enabled;
+        bar.AudioButton.IsEnabled=bar.SubtitlesButton.IsEnabled=bar.FullButton.IsEnabled=loaded;
+        bar.PlayGlyph.Data=PlayerIcon((peer==null?player.IsPlaying:running)?"PauseIcon":"PlayIcon");
+        bar.Timeline.DurationMs=Duration;
+        bar.Timeline.DownloadFraction=DownloadProgress;
+        if(rateDue==0) bar.RateText.Text=$"{baseRate:0.00}×";
+        var time=activeDrag==bar.Timeline?(long)(bar.Timeline.Value*Duration/1000):Math.Max(0,player.Time);
+        if (activeDrag!=bar.Timeline) bar.Timeline.Value=Duration>0?time*1000d/Duration:0;
+        bar.ClockText.Text=TimeLabel(time,Duration);
+    }
+
+    private double DownloadProgress=>transfer.Total>0 && transfer.State is "moving" or "paused" or "checking"
+        ? (double)transfer.Done/transfer.Total : 0;
+
+    private void RefreshStudio()
+    {
+        UpdateRoomPill();
+        if(rateDue>0 && Now>=rateDue) { rateDue=0; if(loaded) SelectRate(rates[rateIndex]); }
+        UpdateBar(Bar);
+        if(FloatingBar.IsVisible) UpdateBar(Hud);
+        WindowCaption.Text=loaded ? Display(MediaName) : "";
+        bool connected=epoch!="";
+        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?"Watch Together":"Connecting…";
+        LinkDot.Fill=connected?(holding || !ready ? Brushes.Goldenrod:Brushes.MediumSeaGreen):
+            peer==null?Brushes.Gray:Brushes.Goldenrod;
+        string drift=driftMs is long d?$"{d:+0;-0;0} ms":"—";
+        string ping=connected?$"{clock.Ping} ms":"—";
+        UpdateMatchUi(ping,drift);
+        UpdateSeriesUi();
+        if(!loaded) {MediaInfo.Text="Open a video to inspect it."; StatsBox.IsVisible=false;return;}
+        RememberTick();
+        if(playOnLoad && pending==null && player.State==VLCState.Paused)
+        {
+            playOnLoad=false;
+            if(peer==null) Toggle();
+        }
+        if(ticks%5==0 && Duration>0) ReadMedia();
+        AudioOffset.Text=$"Audio    {player.AudioDelay/1000:+0;-0;0} ms";
+        SubtitleOffset.Text=$"Subtitle {player.SpuDelay/1000:+0;-0;0} ms";
+        var progress=DownloadProgress;
+        var buffer=preview!=null && !previewComplete && Duration>0
+            ? $"{Math.Clamp(bufferSeconds*1000*baseRate/Math.Max(1,Duration-player.Time),0,1):P1} · {bufferSeconds:0}s ahead"
+            : "100% local";
+        if(StatsBox.IsVisible) StatsText.Text=$"{videoDetails}\nRate     {player.Rate:0.00}×\nPeer RTT {ping}\nDrift    {drift}\nBuffer   {buffer}"+
+            (progress>0?$"\nTransfer {progress:P1}":"")+$"\n{AudioOffset.Text}\n{SubtitleOffset.Text}";
+    }
+
+    private void ReadMedia()
+    {
+        using var media=player.Media;
+        if(media==null) return;
+        var lines=new List<string>();
+        foreach(var t in media.Tracks??[])
+        {
+            string codec=MovieChooser.CodecName(t.Codec);
+            if(t.TrackType==TrackType.Video)
+            {
+                var v=t.Data.Video;
+                fps=v.FrameRateDen>0?(double)v.FrameRateNum/v.FrameRateDen:0;
+                videoDetails=$"{v.Width}×{v.Height} · {fps:0.###} fps";
+            }
+            lines.Add($"{t.TrackType}  {t.Language}  {codec}"+(t.Bitrate>0?$"  {t.Bitrate/1000} kb/s":""));
+        }
+        if(player.ChapterCount>0 && Bar.Timeline.Chapters.Length==0)
+        {
+            var chapters=player.FullChapterDescriptions(-1);
+            if(chapters!=null)
+                Bar.Timeline.Chapters=Hud.Timeline.Chapters=chapters.Select((c,i)=>(c.TimeOffset,string.IsNullOrWhiteSpace(c.Name)?$"Chapter {i+1}":c.Name.Trim())).ToArray();
+        }
+        MediaInfo.Text=$"{MediaName}\n\n{videoDetails}\nDuration  {Clock(Duration,true)}\nChapters  {Bar.Timeline.Chapters.Length}\n\n"+string.Join("\n\n",lines)+(identity!=""?"\n\nQuick fingerprint\n"+identity:"");
+    }
+}

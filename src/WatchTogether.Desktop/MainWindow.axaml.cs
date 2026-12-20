@@ -1,0 +1,537 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using LibVLCSharp.Shared;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow : Window
+{
+    private LibVLC engine = null!;
+    private MediaPlayer player = null!;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly float[] rates = [0.5f, 0.75f, 1, 1.25f, 1.5f, 2];
+    private bool updating, loaded, closed;
+    private WindowState previous;
+    private int ticks;
+    private double lastVolume = 80;
+    private bool minimal;
+    private record Track(int Id, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        SetupOverlay();
+        ConfigureSmoke();
+        SetupPreferences();
+        SetupTools();
+        if(useHistory) EpisodeEmbedQueue.RecoverUploads();
+        if(useHistory && ReplacementJournal.Recover(ReplacementJournal.Root)>0) Notice("A backup needs recovery. Close other players and restart.");
+        CreateEngine();
+        SetupFilters();
+        SetupStudio();
+        SetupRooms();
+        SetupLanguages();
+        SetupSeason();
+        UpdateSeriesUi();
+        SetLoaded(false);
+        QuitMenu.Click += (_, _) => Close();
+        ToggleMenu.Click += (_, _) => Toggle();
+        BackMenu.Click += (_, _) => Seek(player.Time - 10000);
+        ForwardMenu.Click += (_, _) => Seek(player.Time + 10000);
+        FullMenu.Click += (_, _) => Fullscreen();
+        CompactMenu.Click += (_, _) => Minimal();
+        MuteMenu.Click += (_, _) => ToggleMute();
+        OpenButton.Click += async (_, _) => await Pick(false);
+        OpenFolderButton.Click += async (_, _) => await PickFolder();
+        WelcomeButton.Click += async (_, _) => await Pick(false);
+        SubButton.Click += async (_, _) => await Pick(true);
+        foreach (var rate in rates)
+        {
+            var item = new MenuItem { Header = $"{rate:0.##}×", ToggleType = MenuItemToggleType.Radio,
+                GroupName = "Rate", IsChecked = rate == 1 };
+            item.Click += (_, _) => SelectRate(rate);
+            Speed.Items.Add(item);
+        }
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+            e.DragEffects = e.DataTransfer.TryGetFiles() is null ? DragDropEffects.None : DragDropEffects.Copy);
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            var items = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
+            if (items is [IStorageFolder folder]) await OpenFolder(folder.TryGetLocalPath());
+            else OpenFiles(items);
+        });
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        timer.Tick += (_, _) => Refresh();
+        timer.Start();
+        bool stopped = false;
+        Closing += async (_, e) =>
+        {
+            if (stopped) return;
+            e.Cancel = true;
+            if (closed || replacing) return;
+            EndUpload();
+            SavePlayback();
+            closed = true;
+            browser.Cancel();
+            IsEnabled = false;
+            pulse.Stop();
+            hashing?.Cancel();
+            indexCancel.Cancel();
+            if(settingsEnabled) MediaIdentity.Save(IndexPath);
+            peer?.Dispose();
+            timer.Stop();
+            // VLC may synchronously message its parent HWND during video teardown.
+            // Let the dispatcher keep pumping until all native playback threads stop.
+            await Task.Yield();
+            await Task.Run(player.Stop);
+            await browser.StopParser();
+            Video.MediaPlayer = null;
+            stopped = true;
+            Close();
+        };
+        Closed += (_, _) =>
+        {
+            player.Dispose();
+            engine.Dispose();
+            subtitles.Dispose();
+        };
+    }
+
+    partial void ConfigureSmoke();
+
+    private static readonly string[] MovieExtensions=[".mkv",".mp4",".mov",".m4v",".webm",".avi",".ts"];
+    private static readonly string[] SubtitleExtensions=[".ass",".srt",".ssa",".vtt"];
+    private static string[] PickerPatterns(bool subtitles)=>
+        (subtitles?SubtitleExtensions:MovieExtensions.Concat(SubtitleExtensions)).Select(ext=>"*"+ext).ToArray();
+
+    private async Task Pick(bool subtitles)
+    {
+        var items = await StorageProvider.OpenFilePickerAsync(new()
+        {
+            Title = subtitles ? "Add subtitles" : "Choose one movie and optional subtitles",
+            AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType(subtitles ? "Subtitles" : "Movies and subtitles")
+                { Patterns = PickerPatterns(subtitles) }]
+        });
+        if (!closed && items.Count > 0) OpenFiles(items);
+    }
+
+    private static bool IsMovie(string path) => !MediaReplacement.Staging(path) && MovieExtensions.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase);
+
+    private async Task PickFolder()
+    {
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new()
+                { Title="Open movie folder", AllowMultiple=false });
+            if (!closed && folders.Count>0) await OpenFolder(folders[0].TryGetLocalPath());
+        }
+        catch (Exception) { Notice("Could not open the folder picker."); }
+    }
+
+    private readonly MovieChooser browser=new();
+    private int folderScan;
+
+    private async Task<string?> BrowseMovies(string directory, string[] movies)
+    {
+        // The VLC surface covers ordinary Avalonia siblings, so use its existing
+        // overlay during playback and the welcome grid before the first movie.
+        libraryRoot=directory;
+        var surface=Video.IsVisible ? Overlay : EmptyState;
+        if (browser.Parent is Panel previousPanel) previousPanel.Children.Remove(browser);
+        surface.Children.Add(browser);
+        WelcomeButton.IsVisible=false;
+        FloatingBar.IsVisible=false;
+        try { return await browser.Choose(directory,movies); }
+        finally
+        {
+            if (!browser.IsVisible)
+            {
+                surface.Children.Remove(browser);
+                WelcomeButton.IsVisible=true;
+                controlsUntil=TimelineSync.Now+3000;
+            }
+        }
+    }
+    private async Task OpenFolder(string? directory)
+    {
+        if (directory==null) { Notice("Choose a local folder."); return; }
+        int scan=++folderScan;
+        browser.Cancel();
+        try
+        {
+            var comparer = StringComparer.Create(System.Globalization.CultureInfo.CurrentCulture,
+                System.Globalization.CompareOptions.NumericOrdering | System.Globalization.CompareOptions.IgnoreCase);
+            var options=new EnumerationOptions
+            {
+                RecurseSubdirectories=true,
+                IgnoreInaccessible=true,
+                // Do not follow links or junctions back into the tree or outside it.
+                AttributesToSkip=FileAttributes.ReparsePoint
+            };
+            var movies=await Task.Run(() => Directory.EnumerateFiles(directory,"*",options)
+                .Where(IsMovie).OrderBy(path=>Path.GetRelativePath(directory,path),comparer).ToArray());
+            if (closed || scan!=folderScan) return;
+            IndexLibrary(movies);
+            if (movies.Length==0) { Notice("No supported videos in this folder."); return; }
+            var selected = movies.Length==1 ? movies[0] : await BrowseMovies(directory,movies);
+            if (closed || scan!=folderScan || selected==null) return;
+            var file=await StorageProvider.TryGetFileFromPathAsync(selected);
+            if (closed || scan!=folderScan) return;
+            if (file==null || !File.Exists(selected)) { Notice("This movie is no longer available."); return; }
+            OpenFiles([file]);
+            if (!loaded || movie!=selected || movies.Length==1) return;
+            SetLocalQueue(browser.LibraryOrder,selected);
+            if (browser.SendSelected)
+            {
+                ShowInspector(0);
+                if(browser.SeasonSelection.Length>0)
+                {
+                    pendingSeason=new(browser.SeasonSelection,browser.SeasonStart,browser.PreferredOnly);
+                    await OfferSeason();
+                    return;
+                }
+                if (epoch!="" && transfer.State is "idle" or "sent")
+                {
+                    ShowTransfer(transfer);
+                    TransferPanel.IsVisible=true;
+                    OfferMovie();
+                }
+                else Notice("Connect a partner and finish any active transfer before sending.");
+            }
+            else if (browser.PlaySelected)
+            {
+                if (peer==null) playOnLoad=true;
+                else Notice("Press Play when both viewers are ready.");
+            }
+        }
+        catch (Exception) { Notice("Could not read this folder. Check access and try again."); }
+    }
+
+    private void OpenFiles(IEnumerable<IStorageItem> items)
+    {
+        var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().Where(File.Exists).Distinct().ToList();
+        var movies = paths.Where(IsMovie).ToList();
+        var subs = paths.Where(p => SubtitleExtensions.Contains(Path.GetExtension(p),StringComparer.OrdinalIgnoreCase)).ToList();
+        if (movies.Count > 1 || (movies.Count == 0 && (!loaded || subs.Count == 0)))
+        {
+            Banner("Choose one video with optional SRT, ASS, SSA or VTT subtitles.");
+            return;
+        }
+        try
+        {
+            if (movies.Count == 0)
+            {
+                foreach (var path in subs)
+                {
+                    if(sidecars.Contains(path)) continue;
+                    if (!player.AddSlave(MediaSlaveType.Subtitle, new Uri(PlaybackPath(path)).AbsoluteUri, true))
+                        throw new IOException("Unable to attach " + Path.GetFileName(path));
+                    if (!sidecars.Contains(path)) sidecars.Add(path);
+                }
+            }
+            else
+            {
+                ReleasePreview();
+                var match=Sidecar.Find(movies[0]).Select(s=>s.Path);
+                LoadVideo(movies[0],subs.Concat(match).Where(s=>!EmbeddedSubtitleRegistry.Suppressed(movies[0],s)).Distinct(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal).ToArray());
+                SetLocalQueue([],movies[0]);
+            }
+            Banner("");
+        }
+        catch (Exception ex) { Banner(ex.Message); }
+    }
+
+    private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null,bool reloading=false)
+    {
+        if(replacing && !reloading) throw new IOException("Replacement in progress.");
+        reloadAt=0;
+        if(!reloading) {resumeReplacement="";operations.ChangeMedia();ResetMatch();HideDrawer();}
+        if(!reloading)
+        {
+            SavePlayback();
+            ResetPrecision(source,early!=null);
+        }
+        ++folderScan;
+        browser.Cancel();
+        feedbackMotion.Reset(); wasPlaying=false;
+        if (peer != null && !reloading) PauseRoom();
+        player.Stop();
+        externalTracks.Clear();
+        chooseAudio=chooseSubs=pending==null;
+        if (engineStyle!=style || filtersDirty) CreateEngine();
+        SetLoaded(false);
+        Video.IsVisible = true;
+        EmptyState.IsVisible = false;
+        // VideoView can initialize before its native child exists. Bind after layout.
+        Video.UpdateLayout();
+        if(!replacing || Video.MediaPlayer!=player)
+        {
+            if(!replacing) Video.MediaPlayer = null;
+            Video.MediaPlayer = player;
+        }
+        if ((OperatingSystem.IsWindows() && player.Hwnd == IntPtr.Zero) ||
+            (OperatingSystem.IsMacOS() && player.NsObject == IntPtr.Zero) ||
+            (OperatingSystem.IsLinux() && player.XWindow == 0))
+        {
+            Video.IsVisible = false;
+            EmptyState.IsVisible = true;
+            throw new IOException("Unable to attach video to this window. Please reopen the file.");
+        }
+        using var media = new Media(engine, source, early==null ? FromType.FromPath : FromType.FromLocation);
+        // This stream is loopback only. Verified disk ranges provide the network buffer.
+        if (early!=null) media.AddOption(":network-caching=300");
+        // VLC 3's native TS reader can report EOF on resume from start-paused.
+        if((early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
+        media.AddOption(":start-paused");
+        foreach (var path in subs)
+            media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(PlaybackPath(path)));
+        Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
+        SetLoaded(player.Play(media));
+        if (!loaded) throw new IOException("VLC could not start playback.");
+        movie = early==null ? source : "";
+        OfferButton.IsEnabled = early==null;
+        sidecars.Clear();
+        sidecars.AddRange(subs);
+        if(reloading) {ticks=0; return;}
+        if(early==null) Identify();
+        else
+        {
+            hashing?.Cancel();
+            identity=early.Hash;
+            hashFailed=false;
+            nextBeat=0;
+        }
+        if (epoch!="" && transfer.State is "idle" or "sent") ShowTransfer(transfer);
+        ticks = 0;
+    }
+
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (closed || e.Handled || MainMenu.IsOpen || trackPopup) return;
+        if(e.Key==Key.Space && e.KeyModifiers==KeyModifiers.None && loaded && !browser.IsVisible)
+        {
+            if(WindowsFocus.Editing(e.Source) || WindowsFocus.Editing(FocusManager?.GetFocusedElement()) ||
+                OwnedWindows.Any(w=>w.IsVisible && w is TrackEditor or BatchEmbed or PlayerPreferences) || Scope.IsDropDownOpen || FirstEpisode.IsDropDownOpen || LastEpisode.IsDropDownOpen) return;
+            e.Handled=true;
+            if(!spaceDown && !operations.Busy) Toggle();
+            spaceDown=true;
+            return;
+        }
+        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.M)
+        {
+            e.Handled = true;
+            _ = OpenTools(false);
+            return;
+        }
+        if (StudioShortcut(e)) return;
+        if (browser.IsVisible)
+        {
+            if (e.Key==Key.Escape) { e.Handled=true; browser.Cancel(); }
+            return;
+        }
+        if (e.Key == Key.Escape && (minimal || WindowState == WindowState.FullScreen))
+        {
+            if (WindowState == WindowState.FullScreen) Fullscreen();
+            else Minimal();
+            e.Handled = true;
+            return;
+        }
+        if (e.KeyModifiers == KeyModifiers.Control)
+        {
+            if (e.Key == Key.O) _ = Pick(false);
+            else if (e.Key == Key.F) _ = PickFolder();
+            else if (loaded && e.Key == Key.L) _ = Pick(true);
+            else if (loaded && e.Key == Key.H) Minimal();
+            else return;
+            e.Handled = true;
+            return;
+        }
+        if (!loaded || InviteBox.IsKeyboardFocusWithin || 
+            UploadLimit.IsKeyboardFocusWithin || EarlyPercent.IsKeyboardFocusWithin || e.KeyModifiers != KeyModifiers.None) return;
+        switch (e.Key)
+        {
+
+            case Key.Up: case Key.Down:
+                Volume.Value=Math.Clamp(Volume.Value+(e.Key==Key.Up ? 5 : -5),0,200);
+                controlsUntil=TimelineSync.Now+2500;
+                break;
+            case Key.Left: Seek(player.Time - 10000); break;
+            case Key.Right: Seek(player.Time + 10000); break;
+            case Key.F: case Key.F11: Fullscreen(); break;
+            case Key.M: ToggleMute(); break;
+            case Key.G: Delay(true,-50); break;
+            case Key.H: Delay(true,50); break;
+            case Key.J: Delay(false,-50); break;
+            case Key.K: Delay(false,50); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void Fullscreen()
+    {
+        var enter = WindowState != WindowState.FullScreen;
+        if (enter) previous = WindowState;
+        minimal = false;
+        if (enter) Inspector.IsVisible=false;
+        Header.IsVisible = !enter;
+        Controls.IsVisible = !enter;
+        FloatingBar.IsVisible = enter;
+        controlsUntil = TimelineSync.Now + 3000;
+        WindowState = enter ? WindowState.FullScreen : previous;
+        RestoreFocus();
+    }
+
+    // The embedded VLC child HWND receives pointer events over the movie.
+    private System.Drawing.Point lastCursor;
+    private long controlsUntil;
+
+    private void RefreshFullscreen()
+    {
+        if(loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup,true);
+        if (WindowState != WindowState.FullScreen || browser.IsVisible || Inspector.IsVisible) return;
+        if (!OperatingSystem.IsWindows() || !WindowsFocus.GetCursorPos(out var cursor))
+        {
+            UpdateFullscreenBar(default, false, TimelineSync.Now);
+            return;
+        }
+        var point = this.PointToClient(new PixelPoint(cursor.X, cursor.Y));
+        UpdateFullscreenBar(point, cursor != lastCursor, TimelineSync.Now);
+        lastCursor = cursor;
+    }
+
+    private void UpdateFullscreenBar(Point point, bool moved, long now)
+    {
+        if (new Rect(Bounds.Size).Contains(point) &&
+            (moved || FloatingBar.Bounds.Contains(point)))
+            controlsUntil = now + 3000;
+        FloatingBar.IsVisible = EpisodeDrawer.IsVisible || !player.IsPlaying || activeDrag!=null || FloatingBar.IsPointerOver || now < controlsUntil;
+    }
+
+    private void SetLoaded(bool value)
+    {
+        loaded = PlaybackMenu.IsEnabled = AudioMenu.IsEnabled =
+            SubButton.IsEnabled = SubTracks.IsEnabled = SubtitleTiming.IsEnabled =
+            AspectMenu.IsEnabled = CropMenu.IsEnabled = ZoomMenu.IsEnabled =
+            FullMenu.IsEnabled = CompactMenu.IsEnabled = value;
+    }
+
+    private Geometry PlayerIcon(string name) => (Geometry)this.FindResource(name)!;
+
+    private void Minimal()
+    {
+        if (WindowState == WindowState.FullScreen) return;
+        minimal = !minimal;
+        Header.IsVisible = Controls.IsVisible = !minimal;
+    }
+
+    private void ToggleMute()
+    {
+        if (Volume.Value >= 1) { lastVolume = Volume.Value; Volume.Value = 0; }
+        else Volume.Value = lastVolume;
+    }
+
+    private void SelectRate(float rate)
+    {
+        if (peer != null) Intent("rate", rate:rate);
+        else { baseRate = rate; ApplyRate(); }
+        MarkRate();
+    }
+
+    private void MarkRate()
+    {
+        for (int i = 0; i < rates.Length; i++)
+            ((MenuItem)Speed.Items[i]!).IsChecked = rates[i] == baseRate;
+    }
+
+    private void ApplyRate()
+    {
+        if (player.SetRate((float)baseRate) != 0)
+            Banner("VLC could not change speed for this file.");
+    }
+
+    private void Toggle()
+    {
+        resumePosition=false;
+        if (peer != null) { Intent(running ? "pause" : "play"); return; }
+        if (player.State == VLCState.Ended) player.Stop();
+        if (player.IsPlaying) { player.SetPause(true); ShowAction("pause"); }
+        else if (player.Play()) ShowAction("play");
+    }
+
+    private void Seek(long ms)
+    {
+        resumePosition=false;
+        if (peer != null) Intent("seek", ms);
+        else if (player.IsSeekable) { ShowAction("seek", position:Math.Clamp(ms,0,Math.Max(0,player.Length-1))); SeekLocal(ms); }
+    }
+
+    private void SeekLocal(long ms)
+    {
+        if (player.IsSeekable) player.Time = Math.Clamp(ms, 0, Math.Max(0, player.Length - 1));
+    }
+
+    private void Tracks(MenuItem menu, LibVLCSharp.Shared.Structures.TrackDescription[]? entries, int current)
+    {
+        if (MainMenu.IsOpen) return;
+        var choices = (entries ?? []).Select(t => new Track(t.Id,TrackLabel(menu==SubTracks,t.Id,t.Name))).ToArray();
+        menu.IsEnabled = choices.Length != 0;
+        if (!menu.Items.OfType<MenuItem>().Select(item => item.Tag).SequenceEqual(choices))
+        {
+            menu.Items.Clear();
+            foreach (var choice in choices)
+            {
+                var item = new MenuItem { Header = choice.Id < 0 ? "Off" : choice.Label, Tag = choice,
+                    ToggleType = MenuItemToggleType.Radio, GroupName = menu.Name };
+                item.Click += (_, _) =>
+                {
+                    if (menu == AudioTracks) player.SetAudioTrack(choice.Id);
+                    else player.SetSpu(choice.Id);
+                };
+                menu.Items.Add(item);
+            }
+        }
+        foreach (MenuItem item in menu.Items.OfType<MenuItem>())
+            item.IsChecked = item.Tag is Track t && t.Id == current;
+    }
+
+    private static string Clock(long ms, bool hours) =>
+        TimeSpan.FromMilliseconds(Math.Max(0,ms)).ToString(hours ? @"hh\:mm\:ss" : @"mm\:ss");
+
+    private void Refresh()
+    {
+        if(!operations.Busy && reloadAt!=0 && TimelineSync.Now>=reloadAt) _=ReloadStyle();
+        if(operations.Busy) return;
+        RefreshStudio();
+        RefreshFullscreen();
+        if (transfer.State is "moving" or "paused") UpdateEarlyNotice();
+        if(noticeUntil!=0 && TimelineSync.Now>=noticeUntil) {noticeUntil=0;Banner("");}
+        if (!loaded) return;
+        SelectLanguages();
+        NextTick();
+        updating = true;
+        try
+        {
+            if (peer==null && wasPlaying && player.State==VLCState.Ended) ShowAction("end");
+            wasPlaying=player.IsPlaying;
+            if (player.State == VLCState.Error) Banner("Playback failed. Try opening another file.");
+            if (ticks++ % 5 == 0)
+            {
+                Tracks(AudioTracks, player.AudioTrackDescription, player.AudioTrack);
+                Tracks(SubTracks, player.SpuDescription, player.Spu);
+            }
+        }
+        finally { updating = false; }
+    }
+}

@@ -1,0 +1,116 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using LibVLCSharp.Shared;
+using System.Text.Json;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private SubtitleStyle style = new(), engineStyle = new();
+    private static readonly string PreferencesFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WatchTogether","subtitles.json");
+    private long noticeUntil;
+    private string? aspect,crop;
+    private float scale;
+    private int equalizer = -1;
+
+    private void CreateEngine()
+    {
+        var args=new List<string> {
+            "--no-video-title-show","--no-sub-autodetect-file","--snapshot-format=png",$"--sub-text-scale={style.Percent}",
+            $"--freetype-rel-fontsize={style.RelativeSize}",$"--freetype-color={style.Color}",
+            $"--freetype-outline-thickness={style.Outline}",$"--freetype-background-opacity={style.BackgroundOpacity}",
+            $"--sub-margin={style.Margin}",style.Bold?"--freetype-bold":"--no-freetype-bold"
+        };
+        if(!string.IsNullOrWhiteSpace(style.Font)) args.Add("--freetype-font="+style.Font);
+        args.AddRange(NightOptions());
+        var next=new LibVLC(args.ToArray());
+        var instance=new MediaPlayer(next) {EnableHardwareDecoding=true};
+        Video.MediaPlayer=null;
+        player?.Dispose();
+        engine?.Dispose();
+        filtersDirty=false;
+        engine=next;
+        engineStyle=style;
+        player=instance;
+        player.Playing+=(_,_)=>Dispatcher.UIThread.Post(()=>
+        {
+            if(closed || player!=instance) return;
+            player.Volume=(int)Volume.Value;
+            ApplyRate();
+            ApplyFraming();
+            ApplyPicture();
+        });
+        ApplyFilterEqualizer();
+    }
+
+    private void ApplyFraming()
+    {
+        player.AspectRatio=aspect;
+        player.CropGeometry=crop;
+        player.Scale=scale;
+    }
+
+    private void ApplyEqualizer()
+    {
+        if(equalizer<0) { player.UnsetEqualizer(); return; }
+        using var preset=new Equalizer((uint)equalizer);
+        player.SetEqualizer(preset);
+    }
+
+    private void SetupPreferences()
+    {
+        InitSettings();
+        TimingMenu(SubtitleTiming,true,"G","H");
+        TimingMenu(AudioTiming,false,"J","K");
+        string[] ratios=["Default","16:9","4:3","1:1","16:10","21:9","185:100","239:100"];
+        Choices(AspectMenu,ratios,i=>{aspect=i==0?null:ratios[i];ApplyFraming();});
+        Choices(CropMenu,ratios,i=>{crop=i==0?null:ratios[i];ApplyFraming();});
+        Choices(ZoomMenu,["Fit window","50%","100%","150%","200%"],i=>{scale=i*.5f;ApplyFraming();});
+        var presets=new List<string>{"Off"};
+        using var catalog=new Equalizer();
+        for(uint i=0;i<catalog.PresetCount;i++) presets.Add(catalog.PresetName(i)??$"Preset {i+1}");
+        Choices(Equalizers,presets,i=>{equalizer=i-1;ApplyEqualizer();});
+    }
+
+    private static void Choices(MenuItem parent,IReadOnlyList<string> labels,Action<int> select)
+    {
+        for(int i=0;i<labels.Count;i++)
+        {
+            var index=i;
+            var button=new MenuItem{Header=labels[i],ToggleType=MenuItemToggleType.Radio,
+                GroupName=parent.Name,IsChecked=i==0};
+            button.Click+=(_,_)=>select(index);
+            parent.Items.Add(button);
+        }
+    }
+
+    private void TimingMenu(MenuItem parent,bool subtitles,string earlier,string later)
+    {
+        foreach(var delta in new[]{-50,50,0})
+        {
+            var item=new MenuItem{Header=delta switch {-50=>"50 ms earlier",50=>"50 ms later",_=>"Reset delay"}};
+            if(delta!=0) item.InputGesture=KeyGesture.Parse(delta<0?earlier:later);
+            item.Click+=(_,_)=>Delay(subtitles,delta);
+            parent.Items.Add(item);
+        }
+    }
+
+    private void Delay(bool subtitles,int delta)
+    {
+        var current=(subtitles?player.SpuDelay:player.AudioDelay)/1000;
+        var ms=delta==0?0:Math.Clamp(current+delta,-600000,600000);
+        bool applied=subtitles?player.SetSpuDelay(ms*1000):player.SetAudioDelay(ms*1000);
+        Notice(applied ? $"{(subtitles?"Subtitle":"Audio")} delay {ms:+0;-0;0} ms" : "Delay unavailable for this track.");
+    }
+
+    private void Notice(string text)
+    {
+        Banner(text);
+        OsdText.Text=text;
+        if(loaded && WindowState==WindowState.FullScreen) noticeMotion.Show(2400);
+        noticeUntil=TimelineSync.Now+2400;
+    }
+}

@@ -1,0 +1,73 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    OverlayMotion feedbackMotion=null!, noticeMotion=null!, statusMotion=null!;
+    string banner="";
+    void Banner(string text)
+    {
+        if(banner==text) return;
+        banner=text;
+        if(text=="") statusMotion.Hide();
+        else {StatusText.Text=text;statusMotion.Show();}
+    }
+    bool spaceDown,trackPopup;
+    void RestoreFocus()=>Avalonia.Threading.Dispatcher.UIThread.Post(()=>
+    {
+        if(!closed && loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup);
+    });
+    void ReleaseKey(object? sender,Avalonia.Input.KeyEventArgs e)
+    {
+        if(e.Key==Avalonia.Input.Key.Space) spaceDown=false;
+    }
+    private bool wasPlaying;
+
+    private void SetupOverlay()
+    {
+        // VideoView hosts this content in a separate native surface above VLC.
+        Overlay.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        feedbackMotion=new(Feedback);
+        noticeMotion=new(OsdBox);
+        statusMotion=new(StatusText);
+        AddHandler(KeyUpEvent,ReleaseKey,RoutingStrategies.Tunnel,true);
+        Overlay.AddHandler(KeyUpEvent,ReleaseKey,RoutingStrategies.Tunnel,true);
+        Deactivated+=(_,_)=>spaceDown=false;
+        Overlay.PointerPressed+=(_,e)=>{if(e.Source==Overlay) RestoreFocus();};
+        Closed+=(_,_)=>{feedbackMotion.Reset();noticeMotion.Reset();statusMotion.Reset();};
+        Overlay.PointerMoved += (_,_) => controlsUntil=TimelineSync.Now+3000;
+    }
+
+    private void ShowAction(string action, string origin="", long position=0, bool playing=false,string actor="")
+    {
+        if (!loaded || closed) return;
+        bool remote=actor!=""?actor!=selfId:origin!="" && origin!=Role;
+        var who=members.FirstOrDefault(m=>m.PeerId==actor)?.Name??"Guest";
+        var (icon,text)=action switch
+        {
+            "pause" => ("PauseIcon",remote ? $"{who} paused" : "You paused"),
+            "play" => ("PlayIcon",remote ? $"{who} pressed play" : "Play"),
+            "seek" => (position<player.Time ? "BackIcon" : "ForwardIcon",(remote?$"{who} sought to ":"")+Clock(position,Duration>=3600000)),
+            "volume" => (position==0 ? "MutedIcon" : "VolumeIcon",$"{position}%"),
+            "end" => ("StopIcon",IsSeries?"End of episode":"End of movie"),
+            "hold" => ("PauseIcon","Buffering…"),
+            "refill" when playing => ("PlayIcon","Resuming together"),
+            "lost" => ("PauseIcon","Connection lost · Reconnecting…"),
+            "offline" => ("PauseIcon","Room closed · Rejoin to continue"),
+            "waiting" => ("PauseIcon","Paused · Waiting for partner"),
+            "stall" => ("PauseIcon","Paused · Playback stalled"),
+            _ => ("","")
+        };
+        if (icon=="") return;
+        ActionIcon.Data=PlayerIcon(icon);
+        ActionText.Text=text;
+        ActionText.FontFamily=string.IsNullOrWhiteSpace(engineStyle.Font) ? FontFamily.Default : new FontFamily(engineStyle.Font);
+        ActionText.FontSize=Math.Clamp(23d*style.Percent/100,18,36);
+        ActionText.FontWeight=engineStyle.Bold ? FontWeight.Bold : FontWeight.Medium;
+        ActionText.Foreground=new SolidColorBrush(Color.FromUInt32(0xff000000u | (uint)engineStyle.Color));
+        feedbackMotion.Show(action is "pause" or "hold" or "lost" or "stall" ? 2500 : 1100);
+    }
+}

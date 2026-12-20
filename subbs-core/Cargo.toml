@@ -1,0 +1,17 @@
+[package]
+name = "subbs-core"
+version = "4.5.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+encoding_rs = "0.8"
+chardetng = "0.1"
+regex = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+quick-xml = "0.37"
+tempfile = "3"

@@ -1,0 +1,245 @@
+using System.Text.Json;
+using LibVLCSharp.Shared;
+using static WatchTogether.Desktop.TimelineSync;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private sealed record Selection(string[] Paths,int Start,bool Preferred);
+    private sealed class QueueItem(string name,string hash,string[]? files)
+    {
+        public string Name { get; set; }=name;
+        public string Hash { get; set; }=hash;
+        public string[]? Files { get; set; }=files;
+        public PreviewInfo? Early;
+        public bool Checking;
+        public bool Available => Files is {Length:>0} || Early!=null;
+    }
+    private sealed record Plan(string Id,int Start,QueueItem[] Episodes);
+    private sealed record Delivery(string Id,int Index,string[] Files,ReceivedStorage.Created[] Created);
+    private Selection? pendingSeason;
+    private readonly ReceivedStorage storage=new();
+    private QueueItem[] queue=[];
+    private string queueId="",remoteNext="",startAfter="";
+    private int currentIndex=-1;
+    private bool cancelledNext,atEnd;
+    private long countdown;
+    private QueueItem? Following => currentIndex>=0 && currentIndex+1<queue.Length ? queue[currentIndex+1] : null;
+    private string NextKey => Following is {Available:true} item ? item.Hash : "";
+    private bool CanAdvance => Following is {Available:true} && !cancelledNext &&
+        (peer==null || ready && BothReady && NextKey.Length==64 && (host?guests.Values.All(g=>g.Media?.NextKey==NextKey):remoteNext==NextKey) && !holding && !holdRequested);
+
+    private void SetupSeason()
+    {
+        NextNow.Click+=(_,_)=>RequestAdvance();
+        NextCancel.Click+=(_,_)=>{
+            if(!CanControl) return;
+            cancelledNext=true;
+            NextCard.IsVisible=false;
+            Send(new("cancelnext",Hash:identity));
+        };
+        PendingSeasonButton.Click+=async (_,_)=>{ if(IsSeries) await OfferSeason(); };
+        SetupSeries();
+    }
+
+    private Task<string> Cleanup(Avalonia.Controls.Window owner,bool all)
+    {
+        bool Protected(string p)=> transfer.State is not ("idle" or "sent" or "received") ||
+            string.Equals(p,movie,StringComparison.OrdinalIgnoreCase) || sidecars.Contains(p,StringComparer.OrdinalIgnoreCase)
+            || queue.Skip(currentIndex+1).Any(e=>e.Files?.Contains(p,StringComparer.OrdinalIgnoreCase)==true);
+        return storage.RemoveWatchedAsync(owner,p=>all || ProgressOf(p).Watched,Protected,all);
+    }
+
+    private static string[] ShareNames(string[] paths)
+    {
+        var stem=Path.GetFileNameWithoutExtension(paths[0]);
+        // Keep the entire package discoverable after flattening nested language folders.
+        while(System.Text.Encoding.UTF8.GetByteCount(stem)>150)
+            stem=stem[..(char.IsLowSurrogate(stem[^1])?^2:^1)];
+        return paths.Select((path,i)=>{
+            if(i==0) return stem+Path.GetExtension(path);
+            var sub=Sidecar.Describe(path);
+            return $"{stem}.{i}.{sub.Language}"+(sub.Forced?".forced":"")+(sub.Sdh?".sdh":"")+Path.GetExtension(path);
+        }).ToArray();
+    }
+
+    private async Task OfferSeason()
+    {
+        if(pendingSeason is not {} selection) return;
+        PendingSeasonButton.IsVisible=IsSeries;
+        PendingSeasonButton.Content=$"Send selection ({selection.Paths.Length})";
+        if(epoch=="" || transfer.State is not ("idle" or "sent"))
+        {
+            Notice("Connect and finish any current transfer, then send the selection in Room & Transfer.");
+            return;
+        }
+        PendingSeasonButton.IsEnabled=false;
+        try
+        {
+            TransferPanel.IsVisible=true;
+            await StartUpload(selection.Paths,selection.Start,true,selection.Preferred);
+            pendingSeason=null;
+            PendingSeasonButton.IsVisible=false;
+        }
+        catch(Exception) { Notice("Could not prepare the selection. Check the source files."); }
+        finally { PendingSeasonButton.IsEnabled=true; }
+    }
+
+    private void ResetNext(bool preserveDismissal=false)
+    {
+        startAfter=remoteNext="";
+        if(!preserveDismissal) cancelledNext=false;
+        atEnd=NextCard.IsVisible=false;
+        countdown=nextBeat=0;
+    }
+
+    private void SetLocalQueue(string[] paths,string selected)
+    {
+        ResetNext();
+        singleManifest="";
+        queueId="";
+        queue=[];
+        currentIndex=-1;
+        pendingSeason=null;
+        PendingSeasonButton.IsVisible=false;
+        var info=Episode.Parse(selected);
+        if(info.Number==null) {UpdateSeriesUi(); return;}
+        static string Group(string file)
+        {
+            var folder=Path.GetDirectoryName(file)!;
+            var parent=Path.GetDirectoryName(folder);
+            return parent!=null && Path.GetFileName(parent).StartsWith("Watch Together Season ",StringComparison.Ordinal)
+                ? parent : folder;
+        }
+        if(paths.Length==0) paths=Directory.EnumerateFiles(Path.GetDirectoryName(selected)!,"*",new EnumerationOptions
+            {AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=true}).Where(IsMovie).ToArray();
+        queue=paths.Where(p=>{
+            var ep=Episode.Parse(p);
+            return ep.Number!=null && ep.Season==info.Season && string.Equals(ep.Series,info.Series,StringComparison.OrdinalIgnoreCase)
+                && Group(p)==Group(selected);
+        }).Order(Comparer<string>.Create(Episode.Compare)).Select(p=>new QueueItem(Path.GetFileName(p),"",[p])).ToArray();
+        currentIndex=Array.FindIndex(queue,e=>e.Files![0]==selected);
+        UpdateSeriesUi();
+    }
+
+    private void SetSeason(Plan plan)
+    {
+        if(plan.Id==queueId || plan.Start<0 || plan.Start>=plan.Episodes.Length) return;
+        ResetNext(preserveDismissal:plan.Episodes[plan.Start].Files?.FirstOrDefault()==movie);
+        queueId=plan.Id;
+        queue=plan.Episodes;
+        currentIndex=plan.Start;
+        if(queue[currentIndex].Files is {Length:>0} paths && paths[0]!=movie)
+            _=AssociateManifest(paths[0],queue[currentIndex].Hash);
+        UpdateSeriesUi();
+    }
+
+    private void Delivered(Delivery item)
+    {
+        if(useHistory && item.Created.Length>0)
+        {
+            try { storage.Register(item.Files[0],item.Created); }
+            catch(Exception) { Notice("Could not register received files for cleanup."); }
+        }
+        if(item.Id!=queueId || (uint)item.Index>=queue.Length)
+        {
+            peer?.Send(new {op="transfer",action="release",id=item.Id,index=item.Index});
+            return;
+        }
+        var entry=queue[item.Index];
+        var first=entry.Files==null;
+        entry.Files=item.Files;
+        scopes=null;
+        IndexLibrary([item.Files[0]]);
+        entry.Early=null;
+        nextBeat=0;
+        if(preview?.Id==item.Id && preview.Index==item.Index)
+        {
+            previewComplete=true;
+            movie=item.Files[0];
+            OfferButton.IsEnabled=true;
+            if(useHistory && prefs.Remember)
+            {
+                try { memoryFile=HistoryPath(movie); }
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException) { memoryFile=null; }
+            }
+            return;
+        }
+        peer?.Send(new {op="transfer",action="release",id=item.Id,index=item.Index});
+        if(first && item.Index==currentIndex) OpenQueued(entry,false);
+    }
+
+    private async Task CheckNext(QueueItem item)
+    {
+        item.Checking=true;
+        try { var files=item.Files!; var hash=await MediaIdentity.ComputeAsync(files[0],CancellationToken.None); if(item.Files==files && item.Hash=="") item.Hash=hash; nextBeat=0; }
+        catch(Exception) { item.Files=null; }
+    }
+
+    private void NextTick()
+    {
+        if(startAfter!="" && ready && BothReady && MatchKind=="Exact Match" && (identity==startAfter || Manifest==startAfter) && host)
+        {
+            startAfter="";
+            Intent("play");
+        }
+        if(!IsSeries || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
+        if(peer!=null && queueId=="" && next is {Hash:"",Checking:false,Files:not null}) _=CheckNext(next);
+        if(player.State==VLCState.Ended && !atEnd) { atEnd=true; SavePlayback(); }
+        if(player.IsPlaying && Duration-player.Time>1500) atEnd=false;
+        var remainingMs=Duration-player.Time;
+        var threshold=(Duration>1200000?prefs.LongSeconds:prefs.ShortSeconds)*1000L;
+        var chapter=Bar.Timeline.Chapters.LastOrDefault(c=>c.Time<=player.Time);
+        var credits=chapter.Time>=Duration*.85 && chapter.Name!=null &&
+            System.Text.RegularExpressions.Regex.IsMatch(chapter.Name,@"\b(credits|outro|ending)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var show=atEnd || Duration>0 && (credits || remainingMs<=threshold) && (player.IsPlaying || NextCard.IsVisible);
+        NextCard.IsVisible=show;
+        var auto=CanAdvance && (peer==null || (host?guests.Values.All(g=>g.Media?.Binge==true):remoteBinge)) && (atEnd || player.IsPlaying && (credits || Duration>threshold));
+        if(!show || !auto) countdown=0;
+        if(!show) return;
+        var info=Episode.Parse(next.Name);
+        NextTitle.Text="Up next · "+info.Token+(info.Series==""?"":" — "+info.Series);
+        NextNow.IsEnabled=CanControl && CanAdvance; NextCancel.IsEnabled=CanControl;
+        var status=EpisodeStatus(currentIndex+1);
+        NextStatus.Text=peer==null?"Ready":status=="Send"?"Not sent":status;
+        NextProgress.IsVisible=auto;
+        if(!auto) return;
+        if(countdown==0) countdown=Now+10000;
+        NextProgress.Value=Math.Clamp((countdown-Now)/100d,0,100);
+        NextStatus.Text+=$" · {Math.Max(0,(countdown-Now+999)/1000)} s";
+        if(Now>=countdown && (peer==null || host)) RequestAdvance();
+    }
+
+    private void RequestAdvance()
+    {
+        if(!CanControl || !IsSeries || operations.Busy || !CanAdvance) return;
+        if(peer!=null) Send(new(host?"advance":"nextrequest",Hash:identity,NextKey:NextKey));
+        if(peer==null || host) Advance();
+    }
+
+    private void Advance()
+    {
+        var item=Following!;
+        currentIndex++;
+        ResetNext();
+        OpenQueued(item,true);
+    }
+
+    private void OpenQueued(QueueItem item,bool play)
+    {
+        try
+        {
+            ReleasePreview();
+            if(item.Files is {} files)
+            {
+                var subs=queueId=="" ? Sidecar.Find(files[0]).Select(s=>s.Path) : files.Skip(1);
+                LoadVideo(files[0],subs.ToArray());
+            }
+            else if(item.Early is {} data) PreviewChanged(data);
+            if(play && peer==null) playOnLoad=true;
+            else if(play && host) startAfter=item.Hash;
+        }
+        catch(Exception) { PauseRoom(); Notice("Unable to open the episode. Check the file and reopen it."); }
+    }
+}

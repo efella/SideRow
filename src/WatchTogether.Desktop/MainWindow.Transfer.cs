@@ -1,0 +1,233 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private sealed record TransferStatus(string State = "idle", string Detail = "", string Id = "",
+        string Title = "", bool Sender = false, int Subs = 0, long Total = 0, long Done = 0,
+        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0);
+
+    private TransferStatus transfer = new();
+    private bool confirmingRelay, enablingEarly;
+
+    private void SetupTransfers()
+    {
+        DownloadButton.Click += async (_, _) =>
+        {
+            var id = transfer.Id;
+            var target = peer;
+            try
+            {
+                if(Directory.Exists(prefs.Folder)) {SaveMovie(prefs.Folder);return;}
+                var folders = await StorageProvider.OpenFolderPickerAsync(new()
+                    { Title = "Save in a separate Watch Together folder", AllowMultiple = false });
+                if (peer == target && id == transfer.Id && folders.FirstOrDefault()?.TryGetLocalPath() is string dir)
+                    SaveMovie(dir);
+            }
+            catch (Exception) { TransferInfo.Text = "Unable to choose this folder. Try another location."; }
+        };
+        CancelTransferButton.Click += (_, _) =>
+        {
+            if(embedQueue!=null && transfer.State=="preparing" && transfer.Id=="")
+            {
+                peer?.Send(new {op="transfer",action="cancel"});
+                ShowTransfer(new("idle","Preparation cancelled."));
+            }
+            else if (transfer.State == "received") ShowTransfer(new());
+            else peer?.Send(new { op="transfer", action="cancel" });
+        };
+        PauseTransferButton.Click += (_, _) => peer?.Send(new
+            {op="transfer",action="pause",paused=transfer.State!="paused"});
+        UploadLimit.ValueChanged += (_, _) =>
+        {
+            if (transfer.Sender) peer?.Send(new {op="transfer",action="limit",cap=UploadLimit.Value??0});
+        };
+        RelayButton.Click += (_, _) =>
+        {
+            if (confirmingRelay)
+            {
+                peer?.Send(new {op="transfer",action="relay",id=transfer.Id});
+                confirmingRelay = false;
+                RelayButton.IsVisible = false;
+            }
+            else
+            {
+                confirmingRelay = true;
+                ShowTransfer(transfer);
+            }
+        };
+        OpenTransferButton.Click += async (_, _) => await OpenDownload();
+        EnableEarlyButton.Click += (_, _) =>
+        {
+            if (!transfer.Sender && transfer.State=="moving" && requestedThreshold==0)
+            {
+                enablingEarly=true;
+                EarlyStart.IsChecked=true;
+                peer?.Send(new {op="transfer", action="early", id=transfer.Id,threshold=Math.Min(99,prefs.Threshold)});
+            }
+        };
+        StartMovieButton.Click += (_, _) =>
+        {
+            if (CanStartMovie) Intent("play");
+        };
+    }
+
+    private bool CanStartMovie => transfer.State is "moving" or "paused" &&
+        ready && BothReady && !running && !holding && !holdRequested &&
+        (transfer.Sender || preview?.Id == transfer.Id);
+
+    private void UpdateEarlyNotice()
+    {
+        var active = transfer.State is "moving" or "paused";
+        int threshold = transfer.Sender ? transfer.Threshold : requestedThreshold;
+        bool early = threshold is >0 and <100;
+        EnableEarlyButton.IsVisible = active && !transfer.Sender && requestedThreshold==0;
+        EnableEarlyButton.IsEnabled = transfer.State=="moving";
+        EnableEarlyButton.Content=$"Enable Early Start ({Math.Min(99,prefs.Threshold)}%)";
+        EarlyNotice.IsVisible = active;
+        StartMovieButton.IsVisible = active && early && !running;
+        StartMovieButton.IsEnabled = CanStartMovie;
+        EarlyHint.Text=!early?"":holding?"Buffering":running?"Playing during download":
+            CanStartMovie?"Ready to play":$"Waiting for {threshold}% and both players";
+        EarlyHint.IsVisible=EarlyHint.Text!="";
+    }
+
+    private void ClearTransfers()
+    {
+        EndUpload();
+        TransferButton.IsVisible = TransferPanel.IsVisible = false;
+        confirmingRelay = false;
+        transfer = new();
+        RefreshTransferContext();
+    }
+
+    private void OfferMovie()
+    {
+        if (!loaded || epoch == "" || movie.Length == 0)
+        {
+            TransferInfo.Text = "Connect a partner and open the movie you want to send.";
+            return;
+        }
+        _=StartUpload([movie],0,false,prefs.PreferredOnly,host && Group?guests.Where(x=>!Matched(x.Value)).Select(x=>x.Key).ToArray():null);
+    }
+
+    private void SaveMovie(string directory)
+    {
+        if (transfer.State == "incoming" && epoch.Length > 0)
+        {
+            requestedThreshold = EarlyStart.IsChecked==true ? Math.Clamp((int)(EarlyPercent.Value??25),1,100) : 0;
+            peer?.Send(new {op="transfer",action="save",directory,id=transfer.Id,include=IncludeSubs.IsChecked==true,
+                threshold=requestedThreshold});
+        }
+    }
+
+    private async Task OpenDownload()
+    {
+        var current = transfer;
+        if (current.Files is not {Length:>0} paths) return;
+        try
+        {
+            var files = new List<IStorageItem>();
+            foreach (var file in paths)
+                files.Add(await StorageProvider.TryGetFileFromPathAsync(file) ?? throw new FileNotFoundException());
+            if (closed || transfer!=current) return;
+            OpenFiles(files);
+            ShowTransfer(new());
+            TransferPanel.IsVisible = epoch!="";
+        }
+        catch (Exception) { TransferInfo.Text = "Could not open the saved files. Check the download folder."; }
+    }
+
+    private static string Bytes(long n) => n switch
+    {
+        >= 1073741824 => $"{n/1073741824d:0.00} GiB",
+        >= 1048576 => $"{n/1048576d:0.0} MiB",
+        >= 1024 => $"{n/1024d:0.0} KiB",
+        _ => $"{n} B"
+    };
+
+    private void RefreshTransferContext()
+    {
+        bool allowSeries=!loaded || IsSeries;
+        browser.AllowSeasonSelection=allowSeries;
+        bool show=allowSeries && transfer.Count>0 && transfer.State is not ("idle" or "sent");
+        SeasonStatus.IsVisible=show;
+        SeasonStatus.Text=!show ? "" : transfer.Current>=0
+            ? $"Episode {transfer.Current+1} of {transfer.Count}"
+            : transfer.Count==1 ? "1 episode" : $"{transfer.Count} episodes";
+    }
+
+    private void ShowTransfer(TransferStatus next)
+    {
+        if (next.State=="incoming" && transfer.State!="incoming")
+        {
+            ShowInspector(0);
+            RoomPanel.IsVisible = approvalId!="";
+            TransferPanel.IsVisible = true;
+            requestedThreshold = 0;
+        }
+        if (!next.CanRelay || next.Id!=transfer.Id) confirmingRelay = false;
+        if (next.Id != transfer.Id || next.State=="incoming") enablingEarly=false;
+        if(next.State=="idle" && transfer.Count>0 && transfer.Id==queueId)
+        {
+            foreach(var entry in queue) entry.Early=null;
+            if(transfer.State!="received" && transfer.State!="sent") queueId="";
+        }
+        if(next.State is "idle" or "sent" or "incoming") EndUpload();
+        transfer=next;
+        BandwidthTip.IsVisible=next.Downloads>=4;
+        RefreshTransferContext();
+        var state=next.State;
+        if (enablingEarly && !next.Sender && next.Threshold is >0 and <100)
+        {
+            enablingEarly=false;
+            requestedThreshold=next.Threshold;
+        }
+        EarlyOptions.IsVisible=state is "incoming" or "idle" or "sent";
+        if (state=="idle" && preview != null && !previewComplete) EndPreview();
+        if (state=="received" && next.Count==0 && preview?.Id==next.Id && next.Files is {Length:>0})
+        {
+            previewComplete=true;
+            movie=next.Files[0];
+            OfferButton.IsEnabled=true;
+        }
+        bool idle=state is "idle" or "sent", incoming=state=="incoming";
+        OfferButton.IsVisible=idle && (!Group || host);
+        OfferButton.IsEnabled=loaded && movie.Length>0;
+        DownloadButton.IsVisible=incoming;
+        DownloadButton.Content=Directory.Exists(prefs.Folder)?"Save here":"Save to…";
+        ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?prefs.Folder:"Choose download folder");
+        PreferredSubs.IsVisible=idle;
+        Options.IsVisible=idle || incoming || next.Sender;
+        PauseTransferButton.IsVisible=state is "moving" or "paused";
+        PauseTransferButton.Content=state=="paused"?"Resume":"Pause";
+        CancelTransferButton.IsVisible=!idle;
+        CancelTransferButton.Content=state switch {"received"=>"Done","incoming"=>"Decline",_=>"Cancel"};
+        RelayButton.IsVisible=next.CanRelay && prefs.AskRelay;
+        if(next.CanRelay && !prefs.AskRelay) peer?.Send(new {op="transfer",action="relay",id=next.Id});
+        RelayButton.Content=confirmingRelay?"Confirm relay":"Allow relay…";
+        OpenTransferButton.IsVisible=state=="received" && next.Count==0 && preview?.Id!=next.Id;
+        IncludeSubs.IsVisible=idle || (incoming && next.Subs>0);
+        IncludeSubs.Content=incoming ? $"Receive subtitles ({next.Subs})" : "Include subtitles";
+        UploadLimit.IsVisible=LimitLabel.IsVisible=idle || (next.Sender && !next.CanRelay);
+        var pct=next.Total>0 ? 100d*next.Done/next.Total : 0;
+        TransferProgress.IsIndeterminate=state is "preparing" or "checking" or "connecting";
+        TransferProgress.Value=pct;
+        TransferProgress.IsVisible=!idle && !incoming;
+        var name=idle?MediaName:next.Title??"";
+        TransferTitle.Text=string.IsNullOrEmpty(name)?(idle?"Open a video":"Preparing…"):Display(name);
+        ToolTip.SetTip(TransferTitle,name);
+        ScopePanel.IsVisible=idle && IsSeries && queue.Length>1;
+        if(idle) ScopeLabel();
+        var eta=next.Speed>0 ? TimeSpan.FromSeconds(Math.Min(31536000,(next.Total-next.Done)/(double)next.Speed)) : TimeSpan.Zero;
+        var estimate=next.Speed>0 ? $"{Bytes(next.Speed)}/s · {(int)eta.TotalHours:D2}:{eta.Minutes:D2}:{eta.Seconds:D2} left" : "Estimating speed…";
+        TransferInfo.Text=confirmingRelay ?
+            $"Allow up to {Bytes(next.Total-next.Done)} via {(string.IsNullOrWhiteSpace(prefs.Relay)?"public Iroh relays":prefs.Relay)}? Bandwidth charges may apply." :
+            state=="moving" ? $"{next.Route} · {Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
+            incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Saved by partner"):next.Detail??"";
+        TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
+        UpdateEarlyNotice();
+    }
+}

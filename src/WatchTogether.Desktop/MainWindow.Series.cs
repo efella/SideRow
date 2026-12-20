@@ -1,0 +1,183 @@
+using Avalonia.Controls;
+using static WatchTogether.Desktop.TimelineSync;
+
+namespace WatchTogether.Desktop;
+
+public partial class MainWindow
+{
+    private bool IsSeries=>loaded && currentIndex>=0 && currentIndex<queue.Length && Episode.Parse(MediaName).Number!=null;
+    private string remotePackage="",remoteAvailable="";
+    private int remoteCurrent=-1,remotePercent;
+    private QueueItem[]? scopes;
+    private int scopeIndex=-1;
+    private bool choosing;
+    private long indexAt;
+    private string Availability()=>queueId!="" ? string.Concat(queue.Select(x=>x.Available?'1':'0')) :
+        string.Join(",",queue.Where(x=>x.Available && x.Hash.Length==64).Take(120).Select(x=>x.Hash));
+
+    private void SetupSeries()
+    {
+        SetupDrawer();
+        Scope.SelectionChanged+=(_,_)=>{
+            if(choosing) return;
+            RangePicker.IsVisible=false;
+            ScopeLabel();
+        };
+        RangeButton.Click+=(_,_)=>{RangePicker.IsVisible=!RangePicker.IsVisible;ScopeLabel();};
+        FirstEpisode.SelectionChanged+=(_,_)=>ScopeLabel();
+        LastEpisode.SelectionChanged+=(_,_)=>ScopeLabel();
+        OfferButton.Click+=async (_,_)=>{
+            if(IsSeries && ScopePanel.IsVisible && Scope.SelectedIndex==1)
+            {
+                var (a,b)=SelectedRange();
+                if(a<0 || b<a || b>=queue.Length || queue[a..(b+1)].Any(item=>item.Files==null)) return;
+                int start=currentIndex>=a && currentIndex<=b?currentIndex:a;
+                var selection=new Selection(queue[a..(b+1)].Select(item=>item.Files![0]).ToArray(),start-a,prefs.PreferredOnly);
+                if(start!=currentIndex) SwitchHere(start,false);
+                pendingSeason=selection;
+                await OfferSeason();
+            }
+            else OfferMovie();
+        };
+    }
+
+    private (int,int) SelectedRange()=>RangePicker.IsVisible?(FirstEpisode.SelectedIndex,LastEpisode.SelectedIndex):(0,queue.Length-1);
+    private void ScopeLabel()
+    {
+        if(choosing) return;
+        bool whole=ScopePanel.IsVisible && Scope.SelectedIndex==1;
+        RangeButton.IsVisible=whole;
+        var (a,b)=SelectedRange();
+        OfferButton.Content=whole?$"Send season ({Math.Max(0,b-a+1)} eps)":IsSeries?"Send episode":"Send movie";
+        OfferButton.IsEnabled=loaded && movie!="" && (!whole || a>=0 && b>=a && b<queue.Length && b-a<128 && queue[a..(b+1)].All(i=>i.Files!=null));
+    }
+
+    private void UpdateSeriesUi()
+    {
+        bool series=IsSeries;
+        bool idle=transfer.State is "idle" or "sent";
+        foreach(var bar in new[]{Bar,Hud})
+        {
+            bar.EpisodesButton.IsVisible=series;
+            bar.NextEpisodeButton.IsVisible=series && Following!=null;
+            if(series && Following!=null)
+            {
+                var ep=Episode.Parse(Following.Name);
+                var status=EpisodeStatus(currentIndex+1);
+                ToolTip.SetTip(bar.NextEpisodeButton,$"Next · {ep.Token} · {ep.Series}  {(status=="Send"?"Not sent":status)}");
+            }
+        }
+        if(EpisodeDrawer.IsVisible) RefreshDrawer();
+        RefreshTransferContext();
+        if(!series) NextCard.IsVisible=PendingSeasonButton.IsVisible=false;
+        ScopePanel.IsVisible=idle && series && queue.Length>1;
+        if(scopes!=queue || scopeIndex!=currentIndex)
+        {
+            scopes=queue;
+            scopeIndex=currentIndex;
+            choosing=true;
+            RangePicker.IsVisible=false;
+            if(series)
+            {
+                var labels=queue.Select(x=>Episode.Parse(x.Name).Token).ToArray();
+                var sizes=queue.Select(x=>{
+                    try {return x.Files==null?x.Early?.Size??0:new FileInfo(x.Files[0]).Length;}
+                    catch(IOException){return 0L;}
+                    catch(UnauthorizedAccessException){return 0L;}
+                }).ToArray();
+                Scope.ItemsSource=new[]{$"This episode ({labels[currentIndex]} · {Bytes(sizes[currentIndex])})",
+                    $"Whole season ({queue.Length} eps · {(sizes.Contains(0)?"partial":Bytes(sizes.Sum()))})"};
+                Scope.SelectedIndex=0;
+                FirstEpisode.ItemsSource=LastEpisode.ItemsSource=labels;
+                FirstEpisode.SelectedIndex=0;
+                LastEpisode.SelectedIndex=queue.Length-1;
+            }
+            choosing=false;
+        }
+        if(idle) {ScopeLabel(); OfferButton.IsVisible=!Group || host;}
+        if(series && peer!=null && queueId=="" && Now>=indexAt)
+        {
+            indexAt=Now+250;
+            var item=queue.FirstOrDefault(e=>e is {Checking:false,Files:not null,Hash:""});
+            if(item!=null) _=CheckNext(item);
+        }
+    }
+
+    private bool PartnerHas(int i)
+    {
+        if((uint)i>=queue.Length || epoch=="") return false;
+        if(Group) return members.Where(m=>m.PeerId!=selfId).All(m=>HasEpisode(m,i));
+        if(i==currentIndex && ready) return true;
+        if(queueId!="" && remotePackage==queueId) return i<remoteAvailable.Length && remoteAvailable[i]=='1';
+        return queue[i].Hash.Length==64 && (remoteAvailable.Split(',').Contains(queue[i].Hash) ||
+            i==currentIndex+1 && remoteNext==queue[i].Hash);
+    }
+
+    private string EpisodeStatus(int i)
+    {
+        if((uint)i>=queue.Length) return "";
+        if(peer==null) return queue[i].Available?"":"Unavailable";
+        if(epoch=="") return "Waiting";
+        if(Group)
+        {
+            var others=members.Where(m=>m.PeerId!=selfId).ToArray();
+            var count=others.Count(m=>HasEpisode(m,i));
+            return count==others.Length && queue[i].Available?"Ready ✓":$"{count}/{others.Length}";
+        }
+        if(queue[i].Available && PartnerHas(i)) return "Partner ready ✓";
+        if(queueId!="" && remotePackage=="" && transfer.State is "received" or "sent") return "Waiting";
+        if(transfer.State is "moving" or "paused" or "checking" or "connecting")
+        {
+            if(i==remoteCurrent && transfer.Sender && queueId==remotePackage) return $"Downloading {remotePercent}%";
+            if(i==transfer.Current && !transfer.Sender) return $"Downloading {transfer.EpisodePercent}%";
+            return "Queued";
+        }
+        return queue[i].Files!=null?"Send":"Not sent";
+    }
+
+    private async void SelectEpisode(int i)
+    {
+        if(!CanControl || operations.Busy || !IsSeries || (uint)i>=queue.Length) return;
+        if(i==currentIndex)
+        {
+            HideDrawer();
+            if(EpisodeStatus(i)=="Send") {ShowInspector(0);OfferMovie();}
+            return;
+        }
+        var item=queue[i];
+        if(!item.Available) { Notice(EpisodeStatus(i));return; }
+        if(peer==null) { SwitchHere(i,true); return; }
+        if(!PartnerHas(i))
+        {
+            if(EpisodeStatus(i)!="Send" || item.Files==null || transfer.State is not ("idle" or "sent" or "received"))
+            { Notice(EpisodeStatus(i));return; }
+            if(transfer.State=="received") ShowTransfer(new());
+            SwitchHere(i,false);
+            ShowInspector(0);
+            await Task.Yield();
+            if((uint)i<queue.Length && queue[i]==item && currentIndex==i && movie==item.Files[0]) OfferMovie();
+            return;
+        }
+        if(!ready || !BothReady || item.Hash.Length!=64) {Notice("Wait for both players to be ready.");return;}
+        Send(new(host?"switch":"select",Hash:identity,NextKey:item.Hash,Current:i));
+        if(host) SwitchHere(i,true);
+    }
+
+    private void HandleSwitch(Frame f)
+    {
+        if(f.NextKey is not {Length:64} || !IsSeries) return;
+        var i=f.Current;
+        if((uint)i>=queue.Length || queue[i].Hash!=f.NextKey) i=Array.FindIndex(queue,x=>x.Hash==f.NextKey);
+        if(i<0 || i==currentIndex || !queue[i].Available) return;
+        if(host && f.Type=="select") SelectEpisode(i);
+        else if(!host && f.Type=="switch") SwitchHere(i,true);
+    }
+
+    private void SwitchHere(int i,bool play)
+    {
+        HideDrawer();
+        currentIndex=i;
+        ResetNext();
+        OpenQueued(queue[i],play);
+    }
+}

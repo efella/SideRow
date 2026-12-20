@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="WatchTogether.Desktop.DependencyPanel">
+    <StackPanel Spacing="12">
+        <TextBlock Text="FFmpeg &amp; ffprobe" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="The editor and batch tools need both programs. Automatic setup downloads the Windows x64 LGPL build from GitHub and verifies its SHA-256 checksum." TextWrapping="Wrap" Foreground="#B4BAC2"/>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Text="Checking installed tools…"/>
+        <ProgressBar x:Name="Bar" IsVisible="False" Height="5" Foreground="#E59A38"/>
+        <WrapPanel x:Name="Actions">
+            <Button x:Name="Download" Content="Download FFmpeg automatically" Margin="0,0,8,6"/>
+            <Button x:Name="Locate" Content="Locate existing installation…" Margin="0,0,0,6"/>
+        </WrapPanel>
+        <Button x:Name="Reset" Content="Use automatic discovery" IsVisible="False"/>
+        <Button x:Name="CancelWork" Content="Cancel" IsVisible="False"/>
+    </StackPanel>
+</UserControl>

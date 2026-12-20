@@ -1,0 +1,60 @@
+<Window Icon="avares://WatchTogether.Desktop/Assets/WatchTogether.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WatchTogether.Desktop.CommandPalette"
+        Title="Command palette" Width="540" Height="400"
+        CanResize="False" ShowInTaskbar="False" SystemDecorations="None"
+        WindowStartupLocation="CenterOwner" Background="#1E1E1E" Foreground="#ECEEF1"
+        RequestedThemeVariant="Dark">
+    <Window.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#2E2E2E"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#392E22"/>
+        </Style>
+        <Style Selector="TextBlock.keyHint">
+            <Setter Property="FontFamily" Value="Consolas, monospace"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#E59A38"/>
+        </Style>
+    </Window.Styles>
+    <Border BorderBrush="#383838" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <Border Background="#262626" BorderBrush="#383838" BorderThickness="0,0,0,1" Padding="14,12">
+                <TextBox x:Name="SearchBox" Watermark="Search commands"
+                         AutomationProperties.Name="Search commands"
+                         Background="#1E1E1E" BorderBrush="#383838" BorderThickness="1"
+                         CornerRadius="3" Padding="10,7" FontSize="14"/>
+            </Border>
+            <ListBox x:Name="CommandList" Grid.Row="1" Background="Transparent" Padding="0,4"
+                     BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Commands">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Height="34" Margin="14,0">
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Classes="keyHint" Grid.Column="1" Text="{Binding Shortcut}"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="EmptyMessage" Grid.Row="1" Text="No matching commands"
+                       Foreground="#ABB0B7" Margin="14,12" IsHitTestVisible="False"/>
+            <Border Grid.Row="2" Background="#262626" BorderBrush="#383838"
+                    BorderThickness="0,1,0,0" Padding="14,9">
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Classes="keyHint" Text="↑↓ Navigate"/>
+                    <TextBlock Classes="keyHint" Text="Enter Run"/>
+                    <TextBlock Classes="keyHint" Text="Esc Close"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
