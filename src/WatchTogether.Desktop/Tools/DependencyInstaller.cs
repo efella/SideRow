@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace WatchTogether.Desktop;
 
-internal static class DependencyInstaller
+internal static partial class DependencyInstaller
 {
     internal const string ZipName = "ffmpeg-master-latest-win64-lgpl.zip";
     const string Repo = "FFmpeg-Builds/FFmpeg-Builds";
@@ -67,10 +67,14 @@ internal static class DependencyInstaller
         }
     }
 
+    static partial void UseTestRelease(ref byte[]? metadata);
+
     static async Task<(Uri Url, string Hash)> WindowsRelease(IProgress<(double Percent, string Text)> progress, CancellationToken cancel)
     {
         progress.Report((0, "Checking the latest LGPL release…"));
-        using var release = JsonDocument.Parse(await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases/latest", cancel));
+        byte[]? metadata = null;
+        UseTestRelease(ref metadata);
+        using var release = JsonDocument.Parse(metadata ?? await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases/latest", cancel));
         var assets = release.RootElement.GetProperty("assets");
         (Uri Url, string Hash) Asset(string name)
         {

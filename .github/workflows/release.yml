@@ -55,8 +55,14 @@ jobs:
       - name: Stage Apple Silicon Subbs for MuxChecks
         if: runner.os == 'macOS'
         run: ./packaging/build-subbs-core.sh
+      - name: Fetch FFmpeg release metadata for Windows MuxChecks
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest > artifacts/ffmpeg-release.json
       - name: MuxChecks
-        run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live
+        run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live --ci
       - name: Windows x64 installer and portable ZIP
         if: runner.os == 'Windows'
         shell: pwsh

@@ -101,3 +101,17 @@ static class DependencyChecks
         finally {root.Delete(true);}
     }
 }
+
+namespace WatchTogether.Desktop
+{
+    internal static partial class DependencyInstaller
+    {
+        // The workflow fetches this public API response once with gh. No token
+        // reaches the test process, downloaded tools or release binaries.
+        static partial void UseTestRelease(ref byte[]? metadata)
+        {
+            if (Environment.GetCommandLineArgs().Contains("--ci"))
+                metadata = File.ReadAllBytes("artifacts/ffmpeg-release.json");
+        }
+    }
+}
