@@ -93,6 +93,7 @@ public partial class MainWindow
                 await Task.Delay(400);
                 if (running || player.IsPlaying || player.Time != initialTime || initialTime > 100)
                     throw new Exception("partial movie advanced before start");
+                var playRev = revision;
                 if (owner)
                 {
                     await Wait(() => File.Exists(FileName("guest-paused")) &&
@@ -102,6 +103,7 @@ public partial class MainWindow
                 }
                 else File.WriteAllText(FileName("guest-paused"), "");
                 await Wait(()=>player.IsPlaying && player.Time>2200 && player.VoutCount>0,"playing partial");
+                if (revision > playRev + 1) throw new Exception("unexpected hold during partial start");
                 bool lowBuffer=Environment.GetEnvironmentVariable("WT_EARLY_FIXTURE") is "early.mp4" or "early.mov";
                 long target=lowBuffer?35000:73000;
                 if(owner) {await Task.Delay(400);Seek(target);}

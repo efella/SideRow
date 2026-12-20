@@ -311,7 +311,14 @@ public partial class MainWindow : Window
         try
         {
             // This stream is loopback only. Verified disk ranges provide the network buffer.
-            if (early!=null) media.AddOption(":network-caching=300");
+            // Keep VLC's HTTP prefetch small so read-ahead cannot block on a future hole and
+            // stall backward seeks inside the already-verified prefix.
+            if (early!=null)
+            {
+                media.AddOption(":network-caching=300");
+                media.AddOption(":prefetch-buffer-size=512");
+                media.AddOption(":prefetch-read-size=65536");
+            }
             // VLC 3's native TS reader can report EOF on resume from start-paused.
             if((early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
             media.AddOption(":start-paused");

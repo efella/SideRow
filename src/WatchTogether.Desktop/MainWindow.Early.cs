@@ -108,7 +108,7 @@ public partial class MainWindow
         // HTTP prefetch often reaches a hole while VLC still has many seconds queued.
         // Only a stalled clock or a low playable range is a reason to interrupt both players.
         bool low=blocked || (!toEnd && bufferSeconds<10);
-        bool filled=toEnd || bufferSeconds>=Math.Max(12,Math.Min(30,Duration/1000d*requestedThreshold/100));
+        bool filled=toEnd || (!preview.Blocked && bufferSeconds>=Math.Max(12,Math.Min(30,Duration/1000d*requestedThreshold/100)));
         if (holding && filled && (!holdRequested || now-requestedAt>500))
         {
             holdRequested=true;
