@@ -68,11 +68,17 @@ public partial class MainWindow
                 await barrier("race");
                 if(me=="Alex" || me=="Kai") peer!.Send(new {op="send",value=new Frame("seek",epoch,++outSeq,before,"guest",identity,Position:me=="Alex"?4000:8000)});
                 await wait(()=>revision==before+1 && (Math.Abs(player.Time-4000)<200 || Math.Abs(player.Time-8000)<200),"winner");
+                // VLC can report the target time before a paused seek finishes.
+                // Finish the competing-seek test on every peer before starting
+                // the separate, time-bounded replacement handshake.
+                await wait(()=>TimelineSync.Now > settle && player.State==VLCState.Paused && ready && BothReady,"seek settled");
                 await barrier("applied");
                 if(owner)
                 {
                     await PauseForReplacement();
-                    if(expectedAcks.Count!=0) throw new Exception("missing replacement ACK");
+                    if(expectedAcks.Count!=0)
+                        throw new Exception("missing replacement ACK from " +
+                            string.Join(", ", members.Where(m=>expectedAcks.Contains(m.PeerId)).Select(m=>m.Name)));
                     log("aggregate ACK");
                     peer!.Send(new {op="kick",peerId=members.Single(x=>x.Name=="Kai").PeerId});
                 }
