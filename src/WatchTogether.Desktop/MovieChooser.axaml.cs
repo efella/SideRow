@@ -220,7 +220,10 @@ public partial class MovieChooser : UserControl
 
     internal static string CodecName(uint codec) => Encoding.ASCII.GetString(BitConverter.GetBytes(codec)).TrimEnd((char)0).Trim().ToUpperInvariant();
     private readonly SemaphoreSlim parseLock=new(1,1);
-    private readonly Lazy<LibVLC> parser=new(()=>new LibVLC("--no-metadata-network-access", "--no-sub-autodetect-file"));
+    private readonly Lazy<LibVLC> parser = new(() => OperatingSystem.IsWindows()
+        ? new LibVLC("--no-metadata-network-access", "--no-sub-autodetect-file",
+            "--no-video", "--no-audio", "--no-spu", "--start-paused")
+        : new LibVLC("--no-metadata-network-access"));
     internal async Task DrainMetadata()
     {
         // Finish() cancels the queue. Let the in-flight native parse return
@@ -250,7 +253,7 @@ public partial class MovieChooser : UserControl
         return Marshal.GetDelegateForFunctionPointer<StartParse>(NativeLibrary.GetExport(handle,"libvlc_media_parse_with_options"));
     });
 
-    private static async Task<bool> ParseLocal(Media media)
+    private async Task<bool> ParseLocal(Media media)
     {
         // ParsedStatus is published BEFORE LibVLC dispatches ParsedChanged.
         // Polling it can free the event manager underneath the native sender.
@@ -259,16 +262,32 @@ public partial class MovieChooser : UserControl
         // just because the chooser was closed.
         var result = new TaskCompletionSource<MediaParsedStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Parsed(object? sender, MediaParsedChangedEventArgs e) => result.TrySetResult(e.ParsedStatus);
+        // VLC 3.0.24's Windows preparser starts an artwork fetcher even for
+        // local-only scans. Its CloseWorker can crash in vlc_join. A paused
+        // input publishes the same track metadata without that fetcher.
+        using var probe = OperatingSystem.IsWindows() ? new MediaPlayer(parser.Value) : null;
         media.ParsedChanged += Parsed;
         try
         {
-            if (parseLocal.Value(media.NativeReference, (int)MediaParseOptions.ParseLocal, 2000) != 0)
+            if (probe != null)
+            {
+                if (!probe.Play(media)) return false;
+            }
+            else if (parseLocal.Value(media.NativeReference, (int)MediaParseOptions.ParseLocal, 2000) != 0)
                 return false;
-            if (await Task.WhenAny(result.Task, Task.Delay(3000)).ConfigureAwait(false) != result.Task)
+            if (await Task.WhenAny(result.Task, Task.Delay(3000)).ConfigureAwait(false) != result.Task && probe == null)
                 media.ParseStop();
             return result.Task.IsCompletedSuccessfully && result.Task.Result == MediaParsedStatus.Done;
         }
-        finally { media.ParsedChanged -= Parsed; }
+        finally
+        {
+            media.ParsedChanged -= Parsed;
+            if (probe != null)
+            {
+                probe.Stop();
+                probe.Media = null;
+            }
+        }
     }
 
     internal async Task<(long Duration, string[] Languages)> ReadEpisodeMedia(string path, CancellationToken token)
