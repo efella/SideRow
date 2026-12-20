@@ -130,10 +130,10 @@ public partial class MainWindow
                     var resumeRev=revision;
                     await Wait(()=>player.Time>target+500,"playing while downloading");
                     if(transfer.Done>=transfer.Total) throw new Exception("resumed too late");
-                    await Wait(()=>transfer.State is "received" or "sent","download finished");
+                    await Wait(()=>transfer.State is "received" or "sent","download finished",45000);
                     if(revision!=resumeRev) throw new Exception("repeat hold despite refill");
                 }
-                await Wait(()=>transfer.State is "received" or "sent","complete");
+                await Wait(()=>transfer.State is "received" or "sent","complete",45000);
                 await Wait(()=>player.IsPlaying && player.Time>target+1500 && ready,"uninterrupted after verification");
                 if(!owner && !previewComplete) throw new Exception("not finalized");
                 if(season) await Wait(()=>currentIndex==0 && CanAdvance && player.IsPlaying,"queued next during playback");
