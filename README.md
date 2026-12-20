@@ -16,9 +16,14 @@ Use the same version on every computer. The [release page](https://github.com/ef
 | Windows x64 | [WatchTogether-5.0.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-win-x64-Setup.exe) | [Windows ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-win-x64.zip) |
 | macOS arm64 | [WatchTogether-5.0.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-macos-arm64.dmg) | [Mac ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-macos-arm64.zip) |
 
-**Windows.** Run Setup to install for your user account. For portable use, extract the entire ZIP and open `WatchTogether.Desktop.exe`. The build is unsigned. If SmartScreen warns you, choose **More info → Run anyway** only if you trust the verified download.
+On Windows, run Setup for your user account. For portable use, extract the entire ZIP and open `WatchTogether.Desktop.exe`. On Apple Silicon, open the DMG or extract the ZIP. Only proceed after verifying the download.
 
-**macOS.** Open the DMG and drag **Watch Together** to Applications, or unzip and open the app. The app is ad hoc signed and unnotarized. If Gatekeeper blocks the first launch, use **System Settings → Privacy & Security → Open Anyway** after checking the download. Alternatively, for a trusted copy installed in Applications, `xattr -cr "/Applications/Watch Together.app"` clears all extended attributes, including quarantine, from that app.
+> [!NOTE]
+> **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
+> - **macOS:** Drag **Watch Together** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/Watch Together.app"`).
+> - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
+
+**Updates.** Watch Together checks GitHub Releases at startup at most once every 12 hours. In **Preferences → Playback & Subtitles**, turn automatic checks off or check manually at any time. Downloads open in your browser.
 
 ## Start a watch party
 
@@ -26,6 +31,8 @@ Use the same version on every computer. The [release page](https://github.com/ef
 2. Open a movie or series folder. Choose **Watch Together → Create room** and send the invite privately. It expires in ten minutes.
 3. Guests paste the invite and choose **Join room**. Compare the joining ID privately before accepting each guest.
 4. Open matching files or offer the movie through **Transfer**. Once everyone is ready, press **Space**.
+
+In **Transfer**, choose **Choose episodes…** to send the next four episodes starting with the current one, or check individual episodes. **Send next episode** on the Up Next card offers just that episode without interrupting playback.
 
 For editing, open **Tools → Track & Mux Editor**. One-click FFmpeg setup is available in **Preferences → Tools**. You can also select an existing FFmpeg and ffprobe installation. FFmpeg downloads only on request and is separate from the installers.
 

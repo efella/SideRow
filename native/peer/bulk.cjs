@@ -160,7 +160,7 @@ function createBulk(emit,control,settings) {
       if(job!==j || !plan) return;
       Object.assign(j,structuredClone(plan),{count:plan.episodes.length,items:cmd.season,cursor:cmd.start});
       announce(j);
-      if(!j.shared || !j.shared.announced) emit('season',{id:j.id,start:j.start,episodes:j.episodes.map((e,i)=>({...e,files:cmd.season[i].local??cmd.season[i].paths}))});
+      if(!j.shared || !j.shared.announced) emit('season',{id:j.id,start:j.start,upNext:plan.manifest.upNext,episodes:j.episodes.map((e,i)=>({...e,files:cmd.season[i].local??cmd.season[i].paths}))});
       if(j.shared) j.shared.announced=true;
       return;
     }
@@ -398,7 +398,9 @@ function createBulk(emit,control,settings) {
       report(j,'checking','Looking for matching local episodes and subtitles…');
       const files=await receiveSeason(j,original,{
         alive:()=>alive(a),wait:()=>waitPaused(j,a),
-        announce:episodes=>emit('season',{id:j.id,start:j.start,episodes}),
+        announce:episodes=>emit('season',{id:j.id,start:j.start,episodes,
+          upNext:episodes.length===1 && typeof original.upNext==='string' && /^[A-F0-9]{64}$/.test(original.upNext)
+            ? original.upNext : undefined}),
         progress:()=>report(j,j.paused?'paused':'moving'),
         ready:(index,files,created)=>emit('episode',{id:j.id,index,files,created}),
         async next(episode) {

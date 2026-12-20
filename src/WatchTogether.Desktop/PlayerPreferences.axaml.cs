@@ -14,6 +14,7 @@ public partial class PlayerPreferences : Window
         public override string ToString() => Label;
     }
 
+    private UpdateRelease? availableUpdate;
     private static readonly SubtitleStyle Defaults = new();
     private static readonly Choice<int>[] Sizes =
     [
@@ -92,6 +93,28 @@ public partial class PlayerPreferences : Window
         EncodingChoice.SelectedItem = FindChoice(Encodings, current.Encoding, 0);
         NightChoice.IsChecked = current.Night;
         RememberChoice.IsChecked = current.Remember;
+        UpdateVersion.Text = $"Updates · v{UpdateChecker.CurrentVersion}";
+        AutomaticUpdates.IsChecked = current.CheckForUpdatesOnStartup;
+        CheckUpdates.Click += async (_, _) =>
+        {
+            CheckUpdates.IsEnabled = GetUpdate.IsVisible = false;
+            UpdateStatus.Text = "Checking…";
+            try
+            {
+                availableUpdate = await UpdateChecker.CheckAsync();
+                UpdateStatus.Text = availableUpdate == null
+                    ? $"You're up to date (v{UpdateChecker.CurrentVersion})"
+                    : $"Update available: v{availableUpdate.Version}";
+                GetUpdate.IsVisible = availableUpdate != null;
+            }
+            catch (Exception) { UpdateStatus.Text = "Couldn't check right now"; }
+            finally { CheckUpdates.IsEnabled = true; }
+        };
+        GetUpdate.Click += async (_, _) =>
+        {
+            if (availableUpdate != null && !await UpdateChecker.DownloadAsync(this, availableUpdate))
+                UpdateStatus.Text = "Couldn't open the release page";
+        };
         EmbedChoice.IsChecked=current.EmbedBeforeSend;
         ReplaceChoice.IsChecked=current.ReplaceMerged;
         ContainerChoice.SelectedIndex=current.ContainerRule is 1 or 2?current.ContainerRule:0;
@@ -267,6 +290,7 @@ public partial class PlayerPreferences : Window
             Subtitles = subtitles,
             Encoding = (EncodingChoice.SelectedItem as Choice<int>)?.Value ?? 0,
             Night = NightChoice.IsChecked == true,
+            CheckForUpdatesOnStartup = AutomaticUpdates.IsChecked == true,
             Remember = RememberChoice.IsChecked == true,
             EmbedBeforeSend=EmbedChoice.IsChecked==true,
             ReplaceMerged=ReplaceChoice.IsChecked==true,

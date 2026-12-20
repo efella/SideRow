@@ -37,6 +37,15 @@
                         <TextBlock Classes="section" Text="Playback" />
                         <CheckBox x:Name="NightChoice" Content="Night mode" />
                         <CheckBox x:Name="RememberChoice" Content="Remember position, tracks and delays" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Name="UpdateVersion" Classes="section" VerticalAlignment="Center"/>
+                            <Button x:Name="CheckUpdates" Grid.Column="1" Content="Check for Updates"/>
+                        </Grid>
+                        <CheckBox x:Name="AutomaticUpdates" Content="Check for updates automatically"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock x:Name="UpdateStatus" Classes="hint" VerticalAlignment="Center"/>
+                            <Button x:Name="GetUpdate" Content="Download" IsVisible="False"/>
+                        </StackPanel>
                         <TextBlock Classes="section" Text="Language priorities" />
                         <TextBlock Classes="hint" Text="Enter language codes or names in order, separated by commas. Use off to end the subtitle list." />
                         <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">

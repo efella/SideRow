@@ -12,6 +12,8 @@ For the synthetic test install FFmpeg with libx264 support and run the following
 
 Expect PASS after all seven containers. Tests check video output, time progression, track counts, pause, seek and rate. They exercise fullscreen switching. They do not measure speaker output or inspect subtitle pixels.
 
+The playback smoke suite also runs offline update, selection and Up Next checks with a fake HTTP handler. To exercise transfers with two players, publish `SeasonTest` and stage the peer using the same steps as `RoomTest`. Run `./tests/Run-RoomSmoke.ps1 -Season` normally for a whole season, then set `WT_SEASON_SCENARIO` to `subset` for episodes 1 and 3, `next` for a single offer during playback, or `next-early` for a partial transfer using the Early Start fixtures. Clear that variable before repeating the whole-season test.
+
 After generating the fixtures, run the transport and two-player checks using
 
     node tests/peer.cjs

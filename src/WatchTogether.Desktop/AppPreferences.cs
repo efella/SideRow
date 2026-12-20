@@ -20,6 +20,9 @@ internal sealed record AppPreferences
     public string[] Subtitles { get; init; } = [];
     public int Encoding { get; init; }
     public bool Night { get; init; }
+    public bool CheckForUpdatesOnStartup { get; init; } = true;
+    public DateTimeOffset LastUpdateCheckUtc { get; init; }
+    public string DismissedUpdateVersion { get; init; } = "";
     public bool Remember { get; init; } = true;
     public bool EmbedBeforeSend { get; init; }
     public bool ReplaceMerged { get; init; }

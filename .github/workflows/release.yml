@@ -225,10 +225,14 @@ jobs:
           cat > notes.md <<'EOF'
           File transfers now wait briefly for a direct connection. If one becomes available while the relay prompt is open, the transfer starts automatically. You can allow encrypted relay fallback once or save your preference. A badge shows the active path.
 
-          * **Windows x64** — Run the per-user Setup.exe or extract the portable ZIP. SmartScreen may warn about the unsigned installer. After verifying the download, choose **More info → Run anyway** if available.
-          * **Apple Silicon** — Open the DMG and drag Watch Together to Applications, or extract the ZIP. The app is ad hoc signed and unnotarized. If Gatekeeper blocks the first launch, verify the download and use **System Settings → Privacy & Security → Open Anyway**.
+          Run the per-user Windows installer or extract the portable ZIP. On Apple Silicon, open the DMG or extract the ZIP.
 
           Check downloads against SHA256SUMS or the matching .sha256 file.
+
+          > [!NOTE]
+          > **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
+          > - **macOS:** Drag **Watch Together** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/Watch Together.app"`).
+          > - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}" SHA256SUMS

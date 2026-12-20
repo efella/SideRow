@@ -32,6 +32,12 @@ async function prepareSeason(cmd,progress) {
     paths.push(...item.paths);
   }
   const manifest={season,start:cmd.start,incremental:1};
+  // A one-episode addition uses normal season chunks and verification. Bind
+  // the shared queue key to the manifest so a resume keeps its original scope.
+  if(cmd.upNext) {
+    check(season.length===1 && /^[A-F0-9]{64}$/.test(cmd.upNext));
+    manifest.upNext=cmd.upNext;
+  }
   const info=summary(manifest);
   const raw=Buffer.from(JSON.stringify(manifest));
   check(raw.length<=12*1024**2,'Invalid transfer manifest size');

@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         SetupOverlay();
         ConfigureSmoke();
         SetupPreferences();
+        SetupUpdates();
         SetupTools();
         if(useHistory) EpisodeEmbedQueue.RecoverUploads();
         if(useHistory && ReplacementJournal.Recover(ReplacementJournal.Root)>0) Notice("A backup needs recovery. Close other players and restart.");
@@ -357,6 +358,7 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (closed || e.Handled || MainMenu.IsOpen || trackPopup) return;
+        if (e.Key == Key.Space && (EpisodePicker.IsKeyboardFocusWithin || UpdateBanner.IsKeyboardFocusWithin)) return;
         if (OperatingSystem.IsMacOS())
         {
             if (!PlayerActive) return;
@@ -450,6 +452,7 @@ public partial class MainWindow : Window
     private void ApplyFullscreen(bool enter)
     {
         minimal = false;
+        if (enter) UpdateBanner.IsVisible = false;
         if (enter) Inspector.IsVisible=false;
         Header.IsVisible = !enter;
         Controls.IsVisible = !enter;
@@ -503,6 +506,7 @@ public partial class MainWindow : Window
     {
         if (WindowState == WindowState.FullScreen) return;
         minimal = !minimal;
+        RefreshUpdateBanner();
         Header.IsVisible = Controls.IsVisible = !minimal;
     }
 

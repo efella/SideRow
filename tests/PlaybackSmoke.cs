@@ -168,6 +168,7 @@ public partial class MainWindow
                 guard.Defer(new("pause"));
                 if(guard.Finish(stale).Length!=0 || !guard.Busy || guard.Finish(active) is not [{Type:"pause"}])
                     throw new Exception("decoder operation generation isolation");
+                await PolishChecks.Run();
                 await CheckFingerprints();
                 CheckAss();
                 CheckEpisodes();

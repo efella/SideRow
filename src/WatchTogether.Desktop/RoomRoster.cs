@@ -66,8 +66,9 @@ public partial class MainWindow
     {
         if(guest.Media is not Frame m) return false;
         if(i==currentIndex && Matched(guest)) return true;
+        if(i==currentIndex+1 && queue[i].Hash.Length==64 && m.NextKey==queue[i].Hash) return true;
         if(queueId!="" && m.Package==queueId) return i<m.Available.Length && m.Available[i]=='1';
-        return queue[i].Hash.Length==64 && (i==currentIndex+1 && m.NextKey==queue[i].Hash || m.Available.Split(',').Contains(queue[i].Hash));
+        return queue[i].Hash.Length==64 && m.Available.Split(',').Contains(queue[i].Hash);
     }
     bool HasEpisode(Member m,int i)=>host && guests.TryGetValue(m.PeerId,out var g)?HasEpisode(g,i):
         i<m.Available.Length && m.Available[i]=='1';

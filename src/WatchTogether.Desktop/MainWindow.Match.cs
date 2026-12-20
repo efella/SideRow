@@ -16,8 +16,18 @@ public partial class MainWindow
     private readonly CancellationTokenSource indexCancel=new();
     private static string IndexPath=>Path.Combine(Path.GetDirectoryName(PreferencesFile)!,"library-index.json");
     private string? lastAvailability;
-    private string Manifest => preview?.Hash ?? (queueId!="" && currentIndex>=0 && currentIndex<queue.Length &&
-        queue[currentIndex].Files?.FirstOrDefault()==movie ? queue[currentIndex].Hash : singleManifest);
+    private string Manifest
+    {
+        get
+        {
+            if (preview != null) return preview.Hash;
+            if ((uint)currentIndex >= queue.Length) return singleManifest;
+            var item = queue[currentIndex];
+            if (item.Files?.FirstOrDefault() != movie) return singleManifest;
+            if (item.AdditionManifest != "") return item.AdditionManifest;
+            return queueId != "" ? item.Hash : singleManifest;
+        }
+    }
     private string Quick=>preview==null?identity:"";
     private string MatchKind=>MediaIdentity.Match(Quick,remoteQuick,Manifest,remoteManifest,Duration,remoteDuration,fps,remoteFps);
     private string MediaName=>preview!=null && currentIndex>=0 && currentIndex<queue.Length?queue[currentIndex].Name:

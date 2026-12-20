@@ -10,7 +10,10 @@ See ARCHITECTURE.md for the room, storage and replacement invariants.
 - artifacts/ contains the platform installer (Setup.exe or DMG), ZIP and SHA-256 files. Windows is unsigned. Mac uses ad hoc signing unless MAC_SIGN_IDENTITY and MAC_NOTARY_PROFILE are set for distribution.
 - Dispatch release.yml on main for a build-only dry run. Push v5.0.0 at the green commit to publish both platforms and checksums. Keep LICENSE and THIRD_PARTY_LICENSES.md in both bundles.
 
-## Transfers
+## Updates and transfers
+- Check stable GitHub releases at most every 12 hours on startup. Smoke and CI runs skip automatic checks. Manual checks ignore dismissal and throttling.
+- Custom selections use a sorted season manifest starting at index zero. A one-episode upNext manifest attaches to the following queue item without replacing the current decoder. Keep its queue key separate from its verified media hash.
+- See tests/README.md for the optional subset, next and next-early SeasonTest scenarios.
 - Never send media on the control stream. Direct-only bulk sockets probe simultaneously. An upgraded control path can supply a fresh public IP candidate.
 - After 2750 ms the relay gate opens while direct dialing continues. A direct connection dismisses the gate. Only bilateral approval permits relay-capable sockets.
 - AutoAllowRelayTransfers defaults to false. Former AskRelay=false users retain their opt-in. Always allow also updates the active peer. Reconnect clears one-time approvals.

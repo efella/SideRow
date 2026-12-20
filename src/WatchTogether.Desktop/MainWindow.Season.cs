@@ -13,10 +13,11 @@ public partial class MainWindow
         public string Hash { get; set; }=hash;
         public string[]? Files { get; set; }=files;
         public PreviewInfo? Early;
+        public string AdditionId = "", AdditionManifest = "";
         public bool Checking;
         public bool Available => Files is {Length:>0} || Early!=null;
     }
-    private sealed record Plan(string Id,int Start,QueueItem[] Episodes);
+    private sealed record Plan(string Id,int Start,QueueItem[] Episodes,string? UpNext=null);
     private sealed record Delivery(string Id,int Index,string[] Files,ReceivedStorage.Created[] Created);
     private Selection? pendingSeason;
     private readonly ReceivedStorage storage=new();
@@ -32,6 +33,13 @@ public partial class MainWindow
 
     private void SetupSeason()
     {
+        SendNext.Click += async (_, _) => await SendFollowing();
+        NextRelay.Click += (_, _) =>
+        {
+            if (Following is {} next && NeedsNextRelay(next))
+                peer?.Send(new { op="transfer", action="relay", id=transfer.Id });
+            RestoreFocus();
+        };
         NextNow.Click+=(_,_)=>RequestAdvance();
         NextCancel.Click+=(_,_)=>{
             if(!CanControl) return;
@@ -125,6 +133,11 @@ public partial class MainWindow
 
     private void SetSeason(Plan plan)
     {
+        if (plan.UpNext is { Length: 64 } key && plan.Episodes.Length == 1)
+        {
+            AttachFollowing(plan, key);
+            return;
+        }
         if(plan.Id==queueId || plan.Start<0 || plan.Start>=plan.Episodes.Length) return;
         ResetNext(preserveDismissal:plan.Episodes[plan.Start].Files?.FirstOrDefault()==movie);
         queueId=plan.Id;
@@ -142,12 +155,13 @@ public partial class MainWindow
             try { storage.Register(item.Files[0],item.Created); }
             catch(Exception) { Notice("Could not register received files for cleanup."); }
         }
-        if(item.Id!=queueId || (uint)item.Index>=queue.Length)
+        var addition = Addition(item.Id, item.Index);
+        if(addition == null && (item.Id!=queueId || (uint)item.Index>=queue.Length))
         {
             peer?.Send(new {op="transfer",action="release",id=item.Id,index=item.Index});
             return;
         }
-        var entry=queue[item.Index];
+        var entry=addition ?? queue[item.Index];
         var first=entry.Files==null;
         entry.Files=item.Files;
         scopes=null;
@@ -167,7 +181,7 @@ public partial class MainWindow
             return;
         }
         peer?.Send(new {op="transfer",action="release",id=item.Id,index=item.Index});
-        if(first && item.Index==currentIndex) OpenQueued(entry,false);
+        if(first && addition == null && item.Index==currentIndex) OpenQueued(entry,false);
     }
 
     private async Task CheckNext(QueueItem item)
@@ -202,7 +216,9 @@ public partial class MainWindow
         NextTitle.Text="Up next · "+info.Token+(info.Series==""?"":" — "+info.Series);
         NextNow.IsEnabled=CanControl && CanAdvance; NextCancel.IsEnabled=CanControl;
         var status=EpisodeStatus(currentIndex+1);
-        NextStatus.Text=peer==null?"Ready":status=="Send"?"Not sent":status;
+        SendNext.IsVisible = CanSendFollowing(next);
+        NextRelay.IsVisible = NeedsNextRelay(next);
+        NextStatus.Text = FollowingStatus(next, status);
         NextProgress.IsVisible=auto;
         if(!auto) return;
         if(countdown==0) countdown=Now+10000;
@@ -233,12 +249,12 @@ public partial class MainWindow
             ReleasePreview();
             if(item.Files is {} files)
             {
-                var subs=queueId=="" ? Sidecar.Find(files[0]).Select(s=>s.Path) : files.Skip(1);
+                var subs=queueId=="" && item.AdditionId=="" ? Sidecar.Find(files[0]).Select(s=>s.Path) : files.Skip(1);
                 LoadVideo(files[0],subs.ToArray());
             }
             else if(item.Early is {} data) PreviewChanged(data);
             if(play && peer==null) playOnLoad=true;
-            else if(play && host) startAfter=item.Hash;
+            else if(play && host) startAfter=item.AdditionManifest != "" ? item.AdditionManifest : item.Hash;
         }
         catch(Exception) { PauseRoom(); Notice("Unable to open the episode. Check the file and reopen it."); }
     }

@@ -21,9 +21,12 @@ public partial class MainWindow
             uri.Host!="127.0.0.1" || uri.IsDefaultPort) return;
         if(data.Index>=0)
         {
-            if(data.Id!=queueId || data.Index>=queue.Length || queue[data.Index].Files!=null) return;
-            queue[data.Index].Early=data;
-            if(data.Index!=currentIndex) return;
+            var entry = Addition(data.Id, data.Index) ??
+                (data.Id == queueId && data.Index < queue.Length ? queue[data.Index] : null);
+            if (entry == null || entry.Files != null) return;
+            if (entry.Early == null) nextBeat = 0;
+            entry.Early = data;
+            if (currentIndex < 0 || currentIndex >= queue.Length || queue[currentIndex] != entry) return;
         }
         if (preview?.Id == data.Id && preview.Index==data.Index)
         {

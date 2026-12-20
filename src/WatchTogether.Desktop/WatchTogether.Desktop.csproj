@@ -25,7 +25,7 @@
     <None Include="../../bin/subbs-core" Condition="$([MSBuild]::IsOSPlatform('OSX')) And Exists('../../bin/subbs-core')" Link="bin/subbs-core" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../bin/subbs-core.exe" Condition="Exists('../../bin/subbs-core.exe')" Link="bin/subbs-core.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="../../tests/HostedMacVideo.cs" Condition="'$(HostedMacTest)' == 'true'" />
-    <Compile Include="../../tests/PlaybackSmoke.cs" Condition="'$(SmokeTest)' == 'true'" />
+    <Compile Include="../../tests/PlaybackSmoke.cs;../../tests/PolishChecks.cs" Condition="'$(SmokeTest)' == 'true'" />
     <Compile Include="../../tests/EpisodeChecks.cs;../../tests/AssChecks.cs;../../tests/FingerprintChecks.cs;../../tests/FormatChecks.cs;../../tests/SubtitleCacheChecks.cs" Condition="'$(SmokeTest)' == 'true'" />
     <Compile Include="../../tests/mux/EmbedTransferSmoke.cs" Condition="'$(EmbedTest)' == 'true'" />
     <Compile Include="../../tests/GroupSmoke.cs" Condition="'$(GroupTest)' == 'true'" />

@@ -89,7 +89,7 @@
             <Setter Property="Background" Value="#2A2A2A"/><Setter Property="BorderBrush" Value="#4A4A4A"/>
         </Style>
     </Window.Styles>
-    <Grid RowDefinitions="Auto,*,Auto" Background="#1E1E1E">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Background="#1E1E1E">
       <Border x:Name="Header" BorderBrush="#383838" BorderThickness="0,0,0,1" Height="32">
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="5,0,0,0">
             <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center">
@@ -166,7 +166,14 @@
             </StackPanel>
         </Grid>
       </Border>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <Border x:Name="UpdateBanner" Grid.Row="1" IsVisible="False" Background="#292620" Padding="14,5">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock x:Name="UpdateMessage" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <Button Grid.Column="1" x:Name="DownloadUpdate" Content="Download" Classes="primary"/>
+          <Button Grid.Column="2" x:Name="DismissUpdate" Content="Dismiss" Classes="flat"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
         <Grid x:Name="PlayerFocus" Focusable="True" FocusAdorner="{x:Null}" Background="#0B0B0D">
             <vlc:VideoView x:Name="Video" IsVisible="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                 <Grid x:Name="Overlay" Background="Transparent">
@@ -180,12 +187,14 @@
                         </Border>
                     </StackPanel>
                     
-                    <Border x:Name="NextCard" IsVisible="False" Background="#EF1E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="5" Margin="14,0,14,100" Padding="14" VerticalAlignment="Bottom" HorizontalAlignment="Right" MaxWidth="330">
+                    <Border x:Name="NextCard" IsVisible="False" Background="#EF1E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="5" Margin="14,0,14,100" Padding="14" VerticalAlignment="Bottom" HorizontalAlignment="Right" MaxWidth="400">
                         <StackPanel Spacing="9">
                             <TextBlock x:Name="NextTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <ProgressBar x:Name="NextProgress" Height="2" Foreground="#E59A38" Maximum="100"/>
                             <TextBlock x:Name="NextStatus" Classes="mono" FontFamily="Consolas, Menlo, monospace" FontSize="12" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="SendNext" Content="Send next episode" Focusable="False" IsVisible="False"/>
+                                <Button x:Name="NextRelay" Content="Use relay once" Focusable="False" IsVisible="False"/>
                                 <Button x:Name="NextNow" Classes="primary" Content="Play next"/>
                                 <Button x:Name="NextCancel" Content="Cancel"/>
                             </StackPanel>
@@ -291,6 +300,22 @@
                         <TextBlock x:Name="TransferInfo" Classes="mono caption" TextWrapping="Wrap"/>
                         <StackPanel x:Name="ScopePanel" IsVisible="False" Spacing="4">
                             <ComboBox x:Name="Scope" HorizontalAlignment="Stretch"/>
+                            <StackPanel x:Name="EpisodePicker" IsVisible="False" Spacing="5">
+                                <Grid ColumnDefinitions="Auto,Auto,32,Auto,*,Auto" ColumnSpacing="4">
+                                    <TextBlock Text="Next" VerticalAlignment="Center"/>
+                                    <Button x:Name="FewerEpisodes" Grid.Column="1" Content="−" AutomationProperties.Name="Fewer episodes"/>
+                                    <TextBlock x:Name="EpisodeCount" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Button x:Name="MoreEpisodes" Grid.Column="3" Content="+" AutomationProperties.Name="More episodes"/>
+                                    <Button x:Name="NextFour" Grid.Column="4" Content="Next 4" Classes="flat"/>
+                                    <Button x:Name="ClearEpisodes" Grid.Column="5" Content="Clear" Classes="flat"/>
+                                </Grid>
+                                <Border Background="#191919" CornerRadius="4" Padding="6,2">
+                                    <ScrollViewer MaxHeight="154" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="EpisodeChoices"/>
+                                    </ScrollViewer>
+                                </Border>
+                                <TextBlock x:Name="SelectionSummary" Classes="caption"/>
+                            </StackPanel>
                             <Button x:Name="RangeButton" Classes="flat" Content="Select episodes…"/>
                             <Grid x:Name="RangePicker" IsVisible="False" ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
                                 <ComboBox x:Name="FirstEpisode" HorizontalAlignment="Stretch"/>
@@ -362,7 +387,7 @@
           </TabControl>
         </Border>
       </Grid>
-      <Border x:Name="Controls" Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#383838">
+      <Border x:Name="Controls" Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="#383838">
         <StackPanel>
             <TextBlock x:Name="StatusText" Classes="caption mono" HorizontalAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis"/>
             <local:TransportBar x:Name="Bar"/>

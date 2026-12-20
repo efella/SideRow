@@ -125,7 +125,9 @@ public partial class MainWindow
             Filters.NightMode.IsChecked=nightMode;
             style=updated.Style;
             toolDiscovery=DependencyManager.Discover(updated.ToolFolder);
-            SaveSettings(updated);
+            SaveSettings(updated with { LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
+                DismissedUpdateVersion = prefs.DismissedUpdateVersion });
+            RefreshUpdateBanner();
             ApplyOptions();
             SetupLanguages();
             chooseSubs=chooseAudio=true;

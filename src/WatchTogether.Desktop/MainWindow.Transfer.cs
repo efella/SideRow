@@ -167,6 +167,11 @@ public partial class MainWindow
             foreach(var entry in queue) entry.Early=null;
             if(transfer.State!="received" && transfer.State!="sent") queueId="";
         }
+        if (next.State == "idle" && Addition(transfer.Id, 0) is {} cancelled)
+        {
+            cancelled.Early = null;
+            nextBeat = 0;
+        }
         if(next.State is "idle" or "sent" or "incoming") EndUpload();
         transfer=next;
         BandwidthTip.IsVisible=next.Downloads>=4;

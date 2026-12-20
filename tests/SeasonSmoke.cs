@@ -42,6 +42,68 @@ public partial class MainWindow
                     File.Copy("tests/fixtures/sample" + Path.GetExtension(extension), target);
                     return target;
                 }
+                var scenario = Environment.GetEnvironmentVariable("WT_SEASON_SCENARIO");
+                if (scenario is "next" or "next-early")
+                {
+                    var firstPath = Copy("Show.S01E01", ".mkv");
+                    var library = owner ? new[] { firstPath, Copy("Show.S01E02", ".mp4") } : [firstPath];
+                    if (owner)
+                    {
+                        Copy("Show.S01E02", ".tur.srt");
+                        if (scenario == "next-early")
+                        {
+                            File.Copy("tests/fixtures/early.mp4", library[1], true);
+                            UploadLimit.Value = 3;
+                        }
+                    }
+                    LoadVideo(firstPath, []);
+                    SetLocalQueue(library, firstPath);
+                    await Wait(() => player.State == VLCState.Paused && player.IsSeekable, "loaded");
+                    if (owner)
+                    {
+                        StartRoom(true, true);
+                        await Wait(() => CopyInviteButton.IsVisible, "created");
+                        File.WriteAllText(FileName("invite.tmp"), InviteBox.Text);
+                        File.Move(FileName("invite.tmp"), FileName("invite"));
+                        await Wait(() => AcceptButton.IsVisible, "request");
+                        peer!.Send(new { op = "accept" });
+                    }
+                    else
+                    {
+                        await Wait(() => File.Exists(FileName("invite")), "invite");
+                        InviteBox.Text = File.ReadAllText(FileName("invite"));
+                        StartRoom(false, true);
+                    }
+                    await Wait(() => ready && BothReady && revision > 0, "matched");
+                    await Barrier("matched");
+                    if (owner)
+                    {
+                        Toggle();
+                        await Wait(() => NextCard.IsVisible && SendNext.IsVisible, "send next visible");
+                        SendNext.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                        if (SendNext.IsVisible || currentIndex != 0 || movie != firstPath)
+                            throw new Exception("Send next changed playback or stayed enabled");
+                    }
+                    else
+                    {
+                        await Wait(() => transfer.State == "incoming" && transfer.Count == 1, "single offer");
+                        if (SendNext.IsVisible || transfer.Subs != 1) throw new Exception("Receiver or subtitles");
+                        EarlyStart.IsChecked = scenario == "next-early";
+                        SaveMovie(dir);
+                    }
+                    await Wait(() => CanAdvance && NextNow.IsEnabled && NextCard.IsVisible && !SendNext.IsVisible, "next ready");
+                    if (currentIndex != 0 || movie != firstPath) throw new Exception("Premature advance");
+                    if (scenario == "next-early" && (transfer.Done >= transfer.Total || (!owner && Following?.Early == null)))
+                        throw new Exception("Early readiness did not precede completion");
+                    await Barrier("next-ready");
+                    if (owner) RequestAdvance();
+                    await Wait(() => currentIndex == 1 && ready && player.IsPlaying && sidecars.Count == 1, "next playing");
+                    await Barrier("next-playing");
+                    if (scenario == "next-early")
+                        await Wait(() => transfer.State is "sent" or "received", "next fully verified");
+                    Log("PASS");
+                    return;
+                }
                 if (owner)
                 {
                     var first = Copy("Show.S01E01", ".mkv");
@@ -61,8 +123,16 @@ public partial class MainWindow
                     await Wait(() => epoch != "", "connected");
                     SetLocalQueue([first,second,third],first);
                     ShowInspector(0);
-                    await Wait(()=>ScopePanel.IsVisible && Scope.ItemCount==2,"series inspector");
-                    Scope.SelectedIndex=1;
+                    await Wait(()=>ScopePanel.IsVisible && Scope.ItemCount==3,"series inspector");
+                    Scope.SelectedIndex=CustomScope;
+                    if (!EpisodePicker.IsVisible || choices.Length != 3 || selection.Indices.Length != 3)
+                        throw new Exception("Custom episode picker");
+                    ClearEpisodes.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                    if (OfferButton.IsEnabled) throw new Exception("Empty selection allowed");
+                    choices[2].IsChecked = choices[0].IsChecked = true;
+                    if (!selection.Indices.SequenceEqual([0,2]) || !OfferButton.IsEnabled)
+                        throw new Exception("Non-contiguous selection");
+                    if (scenario != "subset") Scope.SelectedIndex=WholeScope;
                     await Task.Delay(300);
                     void Capture(string name,Avalonia.Controls.Control view)
                     {
@@ -92,8 +162,18 @@ public partial class MainWindow
                     InviteBox.Text = File.ReadAllText(FileName("invite"));
                     File.Delete(FileName("invite"));
                     StartRoom(false, true);
-                    await Wait(() => transfer.State == "incoming" && transfer.Count == 3, "season offered");
+                    await Wait(() => transfer.State == "incoming" && transfer.Count == (scenario == "subset" ? 2 : 3), "season offered");
                     SaveMovie(dir);
+                }
+                if (scenario == "subset")
+                {
+                    await Wait(() => transfer.State is "sent" or "received", "subset complete");
+                    if (queue.Length != 2 || !queue.All(e => e.Files?.Length == 2) ||
+                        !queue.Select(e => Episode.Parse(e.Name).Number).SequenceEqual([1, 3]))
+                        throw new Exception("Wrong subset or missing sidecars");
+                    await Barrier("subset-complete");
+                    Log("PASS");
+                    return;
                 }
                 bool SubtitlesActive() => sidecars.Count == 1 && player.Spu >= 0;
                 await Wait(() => currentIndex == 0 && ready && !running && player.State == VLCState.Paused

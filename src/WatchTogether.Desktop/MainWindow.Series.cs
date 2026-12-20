@@ -11,6 +11,11 @@ public partial class MainWindow
     private QueueItem[]? scopes;
     private int scopeIndex=-1;
     private bool choosing;
+    private long[] episodeSizes = [];
+    private string[] episodeLabels = [];
+    private CheckBox[] choices = [];
+    private EpisodeSelection selection = new([], 0);
+    private const int CustomScope = 1, WholeScope = 2;
     private long indexAt;
     private string Availability()=>queueId!="" ? string.Concat(queue.Select(x=>x.Available?'1':'0')) :
         string.Join(",",queue.Where(x=>x.Available && x.Hash.Length==64).Take(120).Select(x=>x.Hash));
@@ -21,32 +26,99 @@ public partial class MainWindow
         Scope.SelectionChanged+=(_,_)=>{
             if(choosing) return;
             RangePicker.IsVisible=false;
+            if (Scope.SelectedIndex == CustomScope && choices.Length == 0) BuildChoices();
             ScopeLabel();
         };
+        NextFour.Click += (_, _) => SelectCount(4);
+        FewerEpisodes.Click += (_, _) => SelectCount(selection.Indices.Length - 1);
+        MoreEpisodes.Click += (_, _) => SelectCount(selection.Indices.Length + 1);
+        ClearEpisodes.Click += (_, _) => SelectCount(0);
         RangeButton.Click+=(_,_)=>{RangePicker.IsVisible=!RangePicker.IsVisible;ScopeLabel();};
         FirstEpisode.SelectionChanged+=(_,_)=>ScopeLabel();
         LastEpisode.SelectionChanged+=(_,_)=>ScopeLabel();
         OfferButton.Click+=async (_,_)=>{
-            if(IsSeries && ScopePanel.IsVisible && Scope.SelectedIndex==1)
+            if (!OfferButton.IsEnabled || (Group && !host)) return;
+            if (IsSeries && ScopePanel.IsVisible && Scope.SelectedIndex == CustomScope)
+            {
+                if (!selection.CanSend || selection.Indices.Any(i => queue[i].Files == null)) return;
+                var paths = selection.Indices.Select(i => queue[i].Files![0]).ToArray();
+                if (currentIndex != selection.Indices[0]) SwitchHere(selection.Indices[0], false);
+                pendingSeason = new(paths, 0, prefs.PreferredOnly);
+                await OfferSeason();
+            }
+            else if(IsSeries && ScopePanel.IsVisible && Scope.SelectedIndex==WholeScope)
             {
                 var (a,b)=SelectedRange();
                 if(a<0 || b<a || b>=queue.Length || queue[a..(b+1)].Any(item=>item.Files==null)) return;
                 int start=currentIndex>=a && currentIndex<=b?currentIndex:a;
-                var selection=new Selection(queue[a..(b+1)].Select(item=>item.Files![0]).ToArray(),start-a,prefs.PreferredOnly);
+                var range=new Selection(queue[a..(b+1)].Select(item=>item.Files![0]).ToArray(),start-a,prefs.PreferredOnly);
                 if(start!=currentIndex) SwitchHere(start,false);
-                pendingSeason=selection;
+                pendingSeason=range;
                 await OfferSeason();
             }
             else OfferMovie();
         };
     }
 
+    private void BuildChoices()
+    {
+        choices = new CheckBox[queue.Length];
+        for (int i = 0; i < choices.Length; i++)
+        {
+            var box = choices[i] = new CheckBox { IsEnabled = queue[i].Files != null && episodeSizes[i] > 0 };
+            ToolTip.SetTip(box, queue[i].Name);
+            box.Content = EpisodeChoiceLabel(i);
+            box.IsCheckedChanged += (_, _) => { if (!choosing) RefreshSelection(); };
+            EpisodeChoices.Children.Add(box);
+        }
+        SelectCount(4);
+    }
+
+    private string EpisodeChoiceLabel(int i) =>
+        $"{episodeLabels[i]}   ·   {Bytes(episodeSizes[i])}" +
+        (PartnerHas(i) ? "   ✓ Ready" : choices[i].IsEnabled ? "" : "   Unavailable");
+
+    private void SelectCount(int count)
+    {
+        choosing = true;
+        var indices = EpisodeSelection.Next(episodeSizes, currentIndex, count).Indices.ToHashSet();
+        for (int i = 0; i < choices.Length; i++)
+            choices[i].IsChecked = choices[i].IsEnabled && indices.Contains(i);
+        choosing = false;
+        RefreshSelection();
+    }
+
+    private void RefreshSelection()
+    {
+        selection = EpisodeSelection.From(episodeSizes,
+            Enumerable.Range(0, choices.Length).Where(i => choices[i].IsChecked == true));
+        var indices = selection.Indices;
+        int count = indices.Length;
+        EpisodeCount.Text = count.ToString();
+        FewerEpisodes.IsEnabled = count > 0;
+        MoreEpisodes.IsEnabled = count < Math.Min(128, queue.Length - currentIndex);
+        var span = selection.Contiguous && count > 1
+            ? $"{episodeLabels[indices[0]]}–{episodeLabels[indices[^1]]} · " : "";
+        SelectionSummary.Text = count == 0 ? "Choose at least one episode" :
+            !selection.CanSend ? "Choose up to 128 episodes and 512 GiB" :
+            $"{count} selected {(count == 1 ? "episode" : "episodes")} ({span}{Bytes(selection.Bytes)})";
+        ScopeLabel();
+    }
+
     private (int,int) SelectedRange()=>RangePicker.IsVisible?(FirstEpisode.SelectedIndex,LastEpisode.SelectedIndex):(0,queue.Length-1);
     private void ScopeLabel()
     {
         if(choosing) return;
-        bool whole=ScopePanel.IsVisible && Scope.SelectedIndex==1;
+        bool whole=ScopePanel.IsVisible && Scope.SelectedIndex==WholeScope;
+        EpisodePicker.IsVisible = ScopePanel.IsVisible && Scope.SelectedIndex == CustomScope;
         RangeButton.IsVisible=whole;
+        if (EpisodePicker.IsVisible)
+        {
+            int count = selection.Indices.Length;
+            OfferButton.Content = $"Send {count} {(count == 1 ? "episode" : "episodes")} · {Bytes(selection.Bytes)}";
+            OfferButton.IsEnabled = loaded && movie != "" && selection.CanSend;
+            return;
+        }
         var (a,b)=SelectedRange();
         OfferButton.Content=whole?$"Send season ({Math.Max(0,b-a+1)} eps)":IsSeries?"Send episode":"Send movie";
         OfferButton.IsEnabled=loaded && movie!="" && (!whole || a>=0 && b>=a && b<queue.Length && b-a<128 && queue[a..(b+1)].All(i=>i.Files!=null));
@@ -75,6 +147,9 @@ public partial class MainWindow
         {
             scopes=queue;
             scopeIndex=currentIndex;
+            choices = [];
+            EpisodeChoices.Children.Clear();
+            selection = new([], 0);
             choosing=true;
             RangePicker.IsVisible=false;
             if(series)
@@ -85,7 +160,10 @@ public partial class MainWindow
                     catch(IOException){return 0L;}
                     catch(UnauthorizedAccessException){return 0L;}
                 }).ToArray();
+                episodeSizes = sizes;
+                episodeLabels = labels;
                 Scope.ItemsSource=new[]{$"This episode ({labels[currentIndex]} · {Bytes(sizes[currentIndex])})",
+                    "Choose episodes…",
                     $"Whole season ({queue.Length} eps · {(sizes.Contains(0)?"partial":Bytes(sizes.Sum()))})"};
                 Scope.SelectedIndex=0;
                 FirstEpisode.ItemsSource=LastEpisode.ItemsSource=labels;
@@ -95,6 +173,14 @@ public partial class MainWindow
             choosing=false;
         }
         if(idle) {ScopeLabel(); OfferButton.IsVisible=!Group || host;}
+        if (EpisodePicker.IsVisible && Inspector.IsVisible)
+        {
+            for (int i = 0; i < choices.Length; i++)
+            {
+                string text = EpisodeChoiceLabel(i);
+                if (choices[i].Content as string != text) choices[i].Content = text;
+            }
+        }
         if(series && peer!=null && queueId=="" && Now>=indexAt)
         {
             indexAt=Now+250;
@@ -108,9 +194,9 @@ public partial class MainWindow
         if((uint)i>=queue.Length || epoch=="") return false;
         if(Group) return members.Where(m=>m.PeerId!=selfId).All(m=>HasEpisode(m,i));
         if(i==currentIndex && ready) return true;
+        if(i==currentIndex+1 && queue[i].Hash.Length==64 && remoteNext==queue[i].Hash) return true;
         if(queueId!="" && remotePackage==queueId) return i<remoteAvailable.Length && remoteAvailable[i]=='1';
-        return queue[i].Hash.Length==64 && (remoteAvailable.Split(',').Contains(queue[i].Hash) ||
-            i==currentIndex+1 && remoteNext==queue[i].Hash);
+        return queue[i].Hash.Length==64 && remoteAvailable.Split(',').Contains(queue[i].Hash);
     }
 
     private string EpisodeStatus(int i)
