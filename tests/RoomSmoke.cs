@@ -88,21 +88,26 @@ public partial class MainWindow
                 await Wait(()=>File.Exists(FileName((owner?"guest":"host")+"offset")),"offset confirmed");
                 if(owner) SetOffset(0);
                 await Wait(()=>offsetMs==0 && player.Time<140,"reset offset");
-                if (OperatingSystem.IsMacOS())
+                // A paused decoder at zero may have no frame. Start both viewers via
+                // the shared timeline and keep playing until each sees both JPEGs.
+                if (!owner) File.WriteAllText(FileName("guest-ready-for-frame"), "");
+                else
                 {
-                    // Cocoa's video output needs a live frame for VLC snapshots.
-                    player.SetPause(false);
-                    await Wait(()=>player.IsPlaying && player.Time>150,"snapshot playback");
+                    await Wait(()=>File.Exists(FileName("guest-ready-for-frame")),"both ready for snapshot");
+                    Toggle();
                 }
+                await Wait(()=>running && player.IsPlaying && player.Time>150 && player.VoutCount>0,"snapshot playback");
                 await ShareFrame();
-                if (OperatingSystem.IsMacOS())
-                {
-                    player.SetPause(true);
-                    await Wait(()=>player.State==VLCState.Paused,"pause after snapshot");
-                    SeekLocal(0);
-                    await Wait(()=>player.Time<100,"reset snapshot position");
-                }
                 await Wait(()=>LocalStill.Source!=null && RemoteStill.Source!=null,"JPEG frame exchange");
+                if (!owner) File.WriteAllText(FileName("guest-got-frame"), "");
+                else
+                {
+                    await Wait(()=>File.Exists(FileName("guest-got-frame")),"both frames confirmed");
+                    Toggle();
+                }
+                await Wait(()=>!running && player.State==VLCState.Paused,"pause after snapshot");
+                if (owner) Seek(0);
+                await Wait(()=>player.Time<100,"reset snapshot position");
                 if(!owner)
                 {
                     var match=Path.GetFullPath("tests/fixtures/sample.mkv");

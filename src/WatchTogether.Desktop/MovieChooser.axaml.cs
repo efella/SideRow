@@ -220,7 +220,7 @@ public partial class MovieChooser : UserControl
 
     internal static string CodecName(uint codec) => Encoding.ASCII.GetString(BitConverter.GetBytes(codec)).TrimEnd((char)0).Trim().ToUpperInvariant();
     private readonly SemaphoreSlim parseLock=new(1,1);
-    private readonly Lazy<LibVLC> parser=new(()=>new LibVLC("--no-metadata-network-access"));
+    private readonly Lazy<LibVLC> parser=new(()=>new LibVLC("--no-metadata-network-access", "--no-sub-autodetect-file"));
     internal async Task DrainMetadata()
     {
         // Finish() cancels the queue. Let the in-flight native parse return
@@ -331,7 +331,7 @@ public partial class MovieChooser : UserControl
                         using var media=new Media(engine,path,FromType.FromPath);
                         if(path.EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
 
-                        TraceProbe("Parsing");
+                        TraceProbe($"Parsing {Path.GetExtension(path)}");
                         if(parsed=await ParseLocal(media).ConfigureAwait(false))
                         {
                             TraceProbe("Reading tracks");

@@ -114,12 +114,17 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           if ($IsWindows) {
+            $dumpKey = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\WatchTogether.Desktop.exe'
+            New-Item $dumpKey -Force | Out-Null
+            New-ItemProperty $dumpKey -Name DumpFolder -Value $env:RUNNER_TEMP -PropertyType ExpandString | Out-Null
             $player = Start-Process ./artifacts/SmokeTest/WatchTogether.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
             if (Test-Path artifacts/smoke.log) { Get-Content artifacts/smoke.log }
             if ($player.ExitCode) {
               if (Test-Path artifacts/probe.log) { Get-Content artifacts/probe.log -Tail 12 }
               Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime','Application Error';StartTime=$player.StartTime} -ErrorAction SilentlyContinue |
                 Where-Object Message -Match 'WatchTogether.Desktop' | Select-Object -ExpandProperty Message
+              $dump = Get-ChildItem "$env:RUNNER_TEMP/WatchTogether.Desktop*.dmp" | Select-Object -First 1
+              if ($dump) { python tests/crash-stack.py $dump.FullName }
               throw "Windows playback exited with $($player.ExitCode)"
             }
             Write-Host 'Checking Windows editor and icons'
