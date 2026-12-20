@@ -304,6 +304,8 @@ public partial class MovieChooser : UserControl
         await parseLock.WaitAsync();
         try
         {
+            // Avoid starting native probes for a chooser immediately dismissed or reopened.
+            await Task.Delay(150, token);
             await Task.Run(async ()=>{
                 if(token.IsCancellationRequested) return;
 

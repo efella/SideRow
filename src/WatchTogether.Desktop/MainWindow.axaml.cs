@@ -188,13 +188,9 @@ public partial class MainWindow : Window
             if (movies.Length==0) { Notice("No supported videos in this folder."); return; }
             var selected = movies.Length==1 ? movies[0] : await BrowseMovies(directory,movies);
             if (closed || scan!=folderScan || selected==null) return;
-            if (OperatingSystem.IsMacOS())
-            {
-                // Coalesce clicks and let the last scan win. No await between
-                // the final generation check and the UI-thread Stop/Play pair.
-                await Task.WhenAll(Task.Delay(100), browser.DrainMetadata());
-                if (closed || scan != folderScan || replacing) return;
-            }
+            // Let any cancelled folder parse finish before switching the VLC decoder.
+            await Task.WhenAll(Task.Delay(100), browser.DrainMetadata());
+            if (closed || scan != folderScan || replacing) return;
             var file=await StorageProvider.TryGetFileFromPathAsync(selected);
             if (closed || scan!=folderScan) return;
             if (file==null || !File.Exists(selected)) { Notice("This movie is no longer available."); return; }

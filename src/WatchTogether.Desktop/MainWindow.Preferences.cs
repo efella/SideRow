@@ -26,6 +26,11 @@ public partial class MainWindow
         };
         if(!string.IsNullOrWhiteSpace(style.Font)) args.Add("--freetype-font="+style.Font);
         args.AddRange(NightOptions());
+#if HOSTED_MAC_TEST
+        // GitHub macOS VMs cannot create a CGL context. Decode to a headless
+        // video output for smoke tests only. Release builds use the native view.
+        args.Add("--vout=dummy");
+#endif
         var next=new LibVLC(args.ToArray());
         var instance=new MediaPlayer(next) {EnableHardwareDecoding=true};
         Video.MediaPlayer=null;

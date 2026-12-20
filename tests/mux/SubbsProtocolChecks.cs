@@ -92,7 +92,7 @@ internal static class SubbsProtocolChecks
         }
         job.OutputPath=stem+".cancel.mkv";
         var longInput=Path.Combine(root,"long.mkv");
-        await FF("-stream_loop","1999","-i",input,"-c","copy",longInput);
+        await FF("-stream_loop","9999","-i",input,"-c","copy",longInput);
         var longJob=await mux.Open(longInput,default);
         longJob.OutputPath=job.OutputPath;
         using var cts=new CancellationTokenSource();
@@ -100,7 +100,9 @@ internal static class SubbsProtocolChecks
         bool started=false;
         while(!run.IsCompleted)
         {
-            if(Directory.EnumerateFiles(root,"mux.mkv",SearchOption.AllDirectories).Any())
+            // The Rust muxer creates this private directory immediately before
+            // spawning FFmpeg. A fast stream copy can close mux.mkv between polls.
+            if(Directory.EnumerateDirectories(root,".subbs-*").Any())
             {
                 started=true;
                 cts.Cancel();

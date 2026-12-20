@@ -110,7 +110,7 @@ jobs:
           $rid = if ($IsWindows) { 'win-x64' } else { 'osx-arm64' }
           $bundle = if ($IsWindows) { "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64/WatchTogether.Desktop.exe" } else { 'artifacts/Watch Together.app' }
           foreach ($test in 'SmokeTest','MuxUiTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" --no-restore -o "artifacts/$test"
+            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" "-p:HostedMacTest=$IsMacOS" --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           if ($IsWindows) {
@@ -142,7 +142,7 @@ jobs:
           $rid = if ($IsWindows) { 'win-x64' } else { 'osx-arm64' }
           $bundle = if ($IsWindows) { "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64" } else { 'artifacts/Watch Together.app/Contents/MacOS' }
           foreach ($test in 'RoomTest','GroupTest','SeasonTest','EarlyTest','EmbedTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" --no-restore -o "artifacts/$test"
+            dotnet publish src/WatchTogether.Desktop -c Release -r $rid --self-contained true "-p:$test=true" "-p:HostedMacTest=$IsMacOS" --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             if ($IsWindows) {
               Copy-Item "$bundle/peer" "artifacts/$test/peer" -Recurse

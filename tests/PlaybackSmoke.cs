@@ -386,6 +386,9 @@ public partial class MainWindow
                         // Hosted Windows VMs can have no audio endpoint. Keep testing both
                         // controls, their readouts and the icon even without a native mixer.
                         var noOutput = OperatingSystem.IsWindows() && waveOutGetNumDevs() == 0;
+#if HOSTED_MAC_TEST
+                        noOutput = player.Volume < 0;
+#endif
                         if (noOutput) File.AppendAllText(log, $"No audio output device (VLC volume {player.Volume}), checking volume controls only\n");
                         Task CheckVolume(int expected) => Until(() => Volume.Value == expected &&
                             Hud.Volume.Value == expected && (noOutput || player.Volume == expected) &&
