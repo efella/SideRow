@@ -2,7 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { test } = require('node:test');
-const { CHUNK, validate, prepare, openStore, order } = require('../native/peer/storage.cjs');
+const {
+  CHUNK, MARKER_FILE, validate, prepare, openStore, order, sha,
+  resolveManagedRoot, isValidMarker, planTargetPaths, sanitizeSegment,
+} = require('../native/peer/storage.cjs');
 
 async function fixture(t) {
   const artifacts = path.resolve(__dirname, '../artifacts');
@@ -21,7 +24,7 @@ async function fixture(t) {
   await Promise.all([fs.writeFile(moviePath, movie), fs.writeFile(subtitlePath, subtitle)]);
   const directory = path.join(root, 'receive');
   await fs.mkdir(directory);
-  return { directory, manifest: await prepare([moviePath, subtitlePath]), movie, subtitle };
+  return { root, directory, manifest: await prepare([moviePath, subtitlePath]), movie, subtitle };
 }
 
 test('storage prioritizes subtitles and the ends of the movie', async (t) => {
@@ -37,7 +40,7 @@ test('storage validates manifest names, hashes, and chunk counts', async (t) => 
     files: [{ ...manifest.files[0], ...changes }, manifest.files[1]],
   });
   for (const name of ['../sample.mp4', '..\\sample.mp4', '/sample.mp4', 'C:\\sample.mp4',
-    'NUL.mp4','Com1.mkv','clip:stream.mp4','a.mp4.','movie.exe','movie\u202e.mp4']) {
+    'NUL.mp4', 'Com1.mkv', 'clip:stream.mp4', 'a.mp4.', 'movie.exe', 'movie\u202e.mp4']) {
     assert.throws(() => validate(changeMovie({ name })), name);
   }
   assert.throws(() => validate(changeMovie({ hash: 'z'.repeat(64) })));
@@ -47,38 +50,113 @@ test('storage validates manifest names, hashes, and chunk counts', async (t) => 
   })));
 });
 
-test('damaged checkpoints are excluded and unsafe links are refused',async t=>{
-  const { directory, manifest, movie }=await fixture(t);
-  const store=await openStore(directory,manifest);
-  await store.put(0,0,movie.subarray(0,CHUNK));
-  await store.close();
-  const [folder]=await fs.readdir(directory);
-  const part=path.join(directory,folder,'.0.part');
-  await fs.writeFile(part,'changed');
-  const recovered=await openStore(directory,manifest);
-  assert.equal(recovered.has(0,0),false);
-  await recovered.close();
-  const target=path.join(directory,'unrelated');
-  await fs.mkdir(target);
-  const link=path.join(directory,'other');
-  await fs.mkdir(link);
-  await fs.symlink(target,path.join(link,folder),process.platform === 'win32' ? 'junction' : 'dir');
-  await assert.rejects(openStore(link,manifest),/Unsafe/);
-  assert.deepEqual(await fs.readdir(target),[]);
+test('managed root marker creation, reuse, collision avoidance, and no double-nesting', async (t) => {
+  const { directory } = await fixture(t);
+  const managed = await resolveManagedRoot(directory, { create: true });
+  assert.equal(path.basename(managed), 'WatchTogether');
+  assert.equal(await isValidMarker(managed), true);
+
+  // Reuses existing managed folder cleanly.
+  assert.equal(await resolveManagedRoot(directory, { create: true }), managed);
+  // Does not double-nest when user picks the managed folder itself.
+  assert.equal(await resolveManagedRoot(managed, { create: true }), managed);
+
+  // Collision safety when an unrelated folder named WatchTogether already exists.
+  const other = path.join(path.dirname(directory), 'other-base');
+  await fs.mkdir(path.join(other, 'WatchTogether'), { recursive: true });
+  const fallback1 = await resolveManagedRoot(other, { create: true });
+  assert.equal(path.basename(fallback1), 'WatchTogether-Downloads');
+  assert.equal(await isValidMarker(fallback1), true);
+  assert.equal(await isValidMarker(path.join(other, 'WatchTogether')), false);
+
+  // Second unrelated collision picks WatchTogether-2.
+  const third = path.join(path.dirname(directory), 'third-base');
+  await fs.mkdir(path.join(third, 'WatchTogether'), { recursive: true });
+  await fs.mkdir(path.join(third, 'WatchTogether-Downloads'), { recursive: true });
+  const fallback2 = await resolveManagedRoot(third, { create: true });
+  assert.equal(path.basename(fallback2), 'WatchTogether-2');
+  assert.ok(MARKER_FILE.endsWith('.json'));
 });
 
-test('recovery at a chunk offset above 4 GiB',async t=>{
-  const {directory}=await fixture(t);
-  const {sha}=require('../native/peer/storage.cjs');
-  const i=1025, tail=Buffer.from('tail');
-  const chunks=Array(i).fill('0'.repeat(64)).concat(sha(tail));
-  const m={files:[{name:'large.mkv',size:i*CHUNK+tail.length,hash:'0'.repeat(64),chunks}]};
-  const store=await openStore(directory,m);
-  await store.put(0,i,tail);
+test('clean Movie and Series layouts sanitize illegal chars and organize subtitles/audio', async (t) => {
+  const { directory } = await fixture(t);
+  assert.equal(sanitizeSegment('CON'), 'Media');
+  assert.equal(sanitizeSegment('Sweet Tooth: 1080p WEB-DL x265'), 'Sweet_Tooth');
+
+  const moviePlan = planTargetPaths(directory, '[GRP] Dune.Part.Two.2024.1080p.BluRay.mkv', ['Dune.en.srt', 'Dune.tr.forced.srt', 'Dune.ru.mka']);
+  assert.equal(moviePlan.isSeries, false);
+  assert.equal(path.relative(directory, moviePlan.videoDest).replaceAll('\\', '/'), 'Movies/Dune_Part_Two_2024/Dune_Part_Two_2024.mkv');
+  assert.equal(path.relative(directory, moviePlan.companions[0].dest).replaceAll('\\', '/'), 'Movies/Dune_Part_Two_2024/Dune_Part_Two_2024.en.srt');
+  assert.equal(path.relative(directory, moviePlan.companions[1].dest).replaceAll('\\', '/'), 'Movies/Dune_Part_Two_2024/Dune_Part_Two_2024.tr.forced.srt');
+  assert.equal(path.relative(directory, moviePlan.companions[2].dest).replaceAll('\\', '/'), 'Movies/Dune_Part_Two_2024/Audio/Dune_Part_Two_2024.ru.mka');
+
+  const seriesPlan = planTargetPaths(directory, 'Sweet.Tooth.S01E04.1080p.WEB-DL.mkv', ['Sweet.Tooth.S01E04.tr.srt', 'Sweet.Tooth.S01E04.en.ac3']);
+  assert.equal(seriesPlan.isSeries, true);
+  assert.equal(path.relative(directory, seriesPlan.videoDest).replaceAll('\\', '/'), 'Series/Sweet_Tooth/Sweet_Tooth_Season_1/Sweet_Tooth_S01E04.mkv');
+  assert.equal(path.relative(directory, seriesPlan.companions[0].dest).replaceAll('\\', '/'), 'Series/Sweet_Tooth/Sweet_Tooth_Season_1/Sweet_Tooth_S01E04.tr.srt');
+  assert.equal(path.relative(directory, seriesPlan.companions[1].dest).replaceAll('\\', '/'), 'Series/Sweet_Tooth/Sweet_Tooth_Season_1/Audio/Sweet_Tooth_S01E04.en.ac3');
+});
+
+test('same-name different-content movie avoids overwriting via clean suffix', async (t) => {
+  const { root, directory, manifest, movie } = await fixture(t);
+  const first = await openStore(directory, manifest);
+  await first.put(1, 0, Buffer.from('1\n00:00:00,000 --> 00:00:01,000\nTest\n'));
+  for (let i = 0; i < manifest.files[0].chunks.length; i++)
+    await first.put(0, i, movie.subarray(i * CHUNK, (i + 1) * CHUNK));
+  const [firstDest] = await first.finish();
+  await first.close();
+
+  const altPath = path.join(root, 'sample.mp4');
+  const altBytes = Buffer.alloc(1024, 9);
+  await fs.writeFile(altPath, altBytes);
+  const altManifest = await prepare([altPath]);
+  const second = await openStore(directory, altManifest);
+  await second.put(0, 0, altBytes);
+  const [secondDest] = await second.finish();
+  await second.close();
+
+  assert.notEqual(firstDest, secondDest);
+  assert.equal(sha(await fs.readFile(firstDest)), sha(movie));
+  assert.equal(sha(await fs.readFile(secondDest)), sha(altBytes));
+});
+
+test('damaged checkpoints are excluded and unsafe links are refused', async (t) => {
+  const { directory, manifest, movie } = await fixture(t);
+  const store = await openStore(directory, manifest);
+  await store.put(0, 0, movie.subarray(0, CHUNK));
+  const folder = store.folder;
   await store.close();
-  const recovered=await openStore(directory,m);
-  assert(recovered.has(0,i));
-  assert(!recovered.has(0,1));
+
+  const files = await fs.readdir(folder);
+  const partName = files.find(f => f.endsWith('.0.part'));
+  assert.ok(partName, 'expected hash-scoped .0.part file');
+  await fs.writeFile(path.join(folder, partName), 'changed');
+  const recovered = await openStore(directory, manifest);
+  assert.equal(recovered.has(0, 0), false);
+  await recovered.close();
+
+  const target = path.join(directory, 'unrelated');
+  await fs.mkdir(target);
+  const link = path.join(directory, 'other');
+  await fs.mkdir(path.join(link, 'WatchTogether'), { recursive: true });
+  await fs.writeFile(path.join(link, 'WatchTogether', MARKER_FILE), JSON.stringify({ app: 'WatchTogether', version: 1 }));
+  await fs.mkdir(path.join(link, 'WatchTogether', 'Movies'), { recursive: true });
+  await fs.symlink(target, path.join(link, 'WatchTogether', 'Movies', 'sample'), process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(openStore(link, manifest), /Unsafe/);
+  assert.deepEqual(await fs.readdir(target), []);
+});
+
+test('recovery at a chunk offset above 4 GiB', async (t) => {
+  const { directory } = await fixture(t);
+  const i = 1025, tail = Buffer.from('tail');
+  const chunks = Array(i).fill('0'.repeat(64)).concat(sha(tail));
+  const m = { files: [{ name: 'large.mkv', size: i * CHUNK + tail.length, hash: '0'.repeat(64), chunks }] };
+  const store = await openStore(directory, m);
+  await store.put(0, i, tail);
+  await store.close();
+  const recovered = await openStore(directory, m);
+  assert(recovered.has(0, i));
+  assert(!recovered.has(0, 1));
   await recovered.close();
 });
 
@@ -103,11 +181,9 @@ test('storage resumes out-of-order verified chunks and rejects corrupt data', as
     }
     const completed = await resumed.finish();
     assert.equal(completed.length, 2);
-    for (const [fileIndex, contents] of [movie, subtitle].entries()) {
-      const completedPath = completed.find((item) => path.basename(item) === manifest.files[fileIndex].name);
-      assert.ok(completedPath && path.isAbsolute(completedPath));
-      assert.deepEqual(await fs.readFile(completedPath), contents);
-    }
+    assert.ok(completed[0].includes(path.join('WatchTogether', 'Movies', 'sample', 'sample.mp4')));
+    assert.deepEqual(await fs.readFile(completed[0]), movie);
+    assert.deepEqual(await fs.readFile(completed[1]), subtitle);
   } finally {
     await resumed.close();
   }

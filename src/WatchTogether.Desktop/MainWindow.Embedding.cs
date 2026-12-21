@@ -84,10 +84,14 @@ public partial class MainWindow
                 var files = season || video!=movie ? Sidecar.Find(video).Select(s => s.Path) : manual.AsEnumerable();
                 var subs = files.Where(p => include && (!preferred || filter.Contains(Sidecar.Describe(p).Language))
                     && !EmbeddedSubtitleRegistry.Suppressed(video, p)).ToArray();
+                var audios = !options.EmbedBeforeSend && include
+                    ? Sidecar.FindAudio(video).Select(a => a.Path).Where(File.Exists).ToArray()
+                    : [];
+                var companions = subs.Concat(audios).ToArray();
                 var name = ShareNames([video])[0];
                 if (options.EmbedBeforeSend)
                     name = Path.ChangeExtension(name, EpisodeEmbedQueue.Extension(video, options.ContainerRule, subs.Length != 0));
-                return new SendEpisode(video, subs, name);
+                return new SendEpisode(video, companions, name);
             }).ToArray(), pipeline.Token);
             pipeline.Token.ThrowIfCancellationRequested();
             sendEpisodes = selection;

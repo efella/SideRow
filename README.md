@@ -46,6 +46,8 @@ File transfers get a **2.75-second grace period** for a direct path. If that fai
 
 A relay forwards encrypted traffic and can observe connection metadata. It may be slower than a direct link. **Always allow** saves your preference (`AutoAllowRelayTransfers`, off by default). Reconnecting clears one-time approvals. Room members exchange display names and media details such as titles, timing and fingerprints. You choose which files to send.
 
+> **VPN tip (Windows):** If you use VPN split tunneling, exclude both `WatchTogether.Desktop.exe` and `peer\node.exe` so direct peer connections bypass the tunnel. Alternatively, forward a UDP port in your VPN client (e.g. Proton VPN P2P) and enter it under **Preferences → Network → Host UDP port**.
+
 ## Keyboard shortcuts
 
 | Action | Windows | macOS |

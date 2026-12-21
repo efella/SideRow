@@ -25,6 +25,6 @@ foreach ($p in @($a,$b)) {
 foreach ($name in 'host','guest') {
     $log = Get-Content "$env:WT_TEST_DIR/$name.log"
     $log | Where-Object { $_ -notmatch 'sample ' }
-    if ($log[-1] -notmatch 'PASS') { $failed = $true }
+    if ($log[-1] -cnotmatch '^(\d+\s+)?PASS$') { $failed = $true }
 }
 if ($failed) { throw 'Room playback failed' }

@@ -115,7 +115,7 @@ public partial class MainWindow
         catch(Exception) { Notice("Matching file unavailable."); }
     }
 
-    private readonly ILocalEpisodeLookup episodeLookup = new IndexedEpisodeLookup();
+    private readonly LibraryEpisodeLookup episodeLookup = new();
     private long nextLookup;
     private void TryOpenTarget()
     {
@@ -147,8 +147,17 @@ public partial class MainWindow
             PreviewChanged(pending, opening: true);
             return;
         }
-        if (remoteToken == "" || Now < nextLookup) return;
+        if (Now < nextLookup) return;
         nextLookup = Now + 500;
+        if (remoteToken == "")
+        {
+            // Auto-open matching movies from Library/Downloads only when nothing is loaded,
+            // so compatible local copies already open for comparison are never hijacked.
+            if (!loaded && matchingFile != "" && episodeLookup.Matches(matchingFile, remoteQuick) &&
+                Matches(matchingFile, remoteQuick, remoteQuick, true))
+                _ = LoadLocated(matchingFile, automatic: true);
+            return;
+        }
         if (transfer is { State: "received", Count: 0, Files.Length: > 0 } &&
             Matches(transfer.Title, transfer.VideoHash, remoteManifest, true))
         {
@@ -157,7 +166,9 @@ public partial class MainWindow
             try
             {
                 ReleasePreview();
-                LoadVideo(paths[0], paths[1..]);
+                var subs = paths.Skip(1).Where(p => SubtitleExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToArray();
+                var audios = paths.Skip(1).Where(p => Sidecar.IsAudio(p)).ToArray();
+                LoadVideo(paths[0], subs, audios: audios);
                 SetLocalQueue([], paths[0]);
                 singleManifest = transfer.VideoHash;
                 OpenTransferButton.IsVisible = false;
@@ -175,7 +186,7 @@ public partial class MainWindow
     {
         matchingFile="";
         if (remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
-        var found = episodeLookup.Find(remoteQuick, remoteToken);
+        var found = episodeLookup.Find(new LocalEpisodeQuery(remoteQuick, remoteToken, remoteTitle));
         if(found==null || found==movie) return;
         matchingFile=found;
         if(lastLocated==remoteQuick) return;

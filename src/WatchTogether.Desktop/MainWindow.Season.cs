@@ -22,6 +22,8 @@ public partial class MainWindow
     private Selection? pendingSeason;
     private readonly ReceivedStorage storage=new();
     private QueueItem[] queue=[];
+    private SeasonGroup[] detectedSeasons=[];
+    private int activeSeasonIndex=-1;
     private string queueId="",remoteNext="",startAfter="";
     private int currentIndex=-1;
     private bool cancelledNext,atEnd;
@@ -134,6 +136,12 @@ public partial class MainWindow
                 && Group(p)==Group(selected);
         }).Order(Comparer<string>.Create(Episode.Compare)).Select(p=>new QueueItem(Path.GetFileName(p),"",[p])).ToArray();
         currentIndex=Array.FindIndex(queue,e=>e.Files![0]==selected);
+        var seasonPool=paths.Length>0?paths:libraryKnownPaths;
+        detectedSeasons=SeasonScanner.DiscoverSeasons(selected,seasonPool.Length>0?seasonPool:null);
+        activeSeasonIndex=Array.FindIndex(detectedSeasons,s=>s.VideoPaths.Contains(Path.GetFullPath(selected),
+            OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal));
+        if(activeSeasonIndex<0 && info.Season is int sn)
+            activeSeasonIndex=Array.FindIndex(detectedSeasons,s=>s.SeasonNumber==sn);
         UpdateSeriesUi();
     }
 
@@ -176,6 +184,7 @@ public partial class MainWindow
         entry.Files=item.Files;
         scopes=null;
         IndexLibrary([item.Files[0]]);
+        if(useHistory) RefreshLibrary();
         entry.Early=null;
         nextBeat=0;
         if(preview?.Id==item.Id && preview.Index==item.Index)
@@ -276,8 +285,14 @@ public partial class MainWindow
             if (!host && peer != null) ForgetRemote();
             if(item.Files is {} files)
             {
-                var subs=queueId=="" && item.AdditionId=="" ? Sidecar.Find(files[0]).Select(s=>s.Path) : files.Skip(1);
-                LoadVideo(files[0],subs.ToArray());
+                var isLocal=queueId=="" && item.AdditionId=="";
+                var subs=isLocal
+                    ? Sidecar.Find(files[0]).Select(s=>s.Path).ToArray()
+                    : files.Skip(1).Where(p=>SubtitleExtensions.Contains(Path.GetExtension(p),StringComparer.OrdinalIgnoreCase)).ToArray();
+                var audios=isLocal
+                    ? Sidecar.FindAudio(files[0]).Select(a=>a.Path).ToArray()
+                    : files.Skip(1).Where(Sidecar.IsAudio).ToArray();
+                LoadVideo(files[0],subs,audios:audios);
             }
             else if(item.Early is {} data) PreviewChanged(data, opening: true);
             if(play && peer==null) playOnLoad=true;

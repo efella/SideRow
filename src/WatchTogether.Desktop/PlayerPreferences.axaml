@@ -109,10 +109,12 @@
                         </Grid>
                         <TextBlock Classes="hint" Text="An upload limit of 0 allows unlimited speed." />
                         <TextBlock Classes="section" Text="Download folder" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="FolderChoice" Watermark="Default folder" AutomationProperties.Name="Download folder" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="FolderChoice" Watermark="Ask each time" AutomationProperties.Name="Download folder" />
                             <Button Grid.Column="1" Content="Browse…" Click="Browse" />
+                            <Button Grid.Column="2" Content="Clear" Click="ClearFolder" />
                         </Grid>
+                        <TextBlock x:Name="FolderPreview" Classes="hint" />
                         <CheckBox x:Name="AutoRelayChoice" Content="Automatically allow relay fallback for file transfers" />
                         <TextBlock Classes="hint" Text="Used only when direct peer-to-peer fails (strict NAT, VPN, or mobile hotspot). Transfers stay end-to-end encrypted, just slower than direct." />
                         <TextBlock Classes="section" Text="One-file transfers"/>
@@ -127,12 +129,23 @@
                         <ComboBox x:Name="CleanupChoice" HorizontalAlignment="Stretch">
                             <ComboBoxItem>Keep (suppress embedded duplicates)</ComboBoxItem><ComboBoxItem>Move to Recycle Bin</ComboBoxItem><ComboBoxItem>Move to _original_subs/</ComboBoxItem>
                         </ComboBox>
-                        <Expander x:Name="AdvancedTransfer" Header="Advanced" HorizontalAlignment="Stretch">
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="Custom HTTPS relay URL" />
-                                <TextBox x:Name="RelayChoice" Watermark="Default relay" AutomationProperties.Name="Custom HTTPS relay URL" />
-                            </StackPanel>
-                        </Expander>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="NetworkTab" Header="Network">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,2,12,10" Spacing="8">
+                        <TextBlock Classes="section" Text="Direct connections &amp; VPN" />
+                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto" RowSpacing="6">
+                            <TextBlock Text="Host UDP port (0 = auto)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="HostPortChoice" Grid.Column="1" Minimum="0" Maximum="65535" Increment="1" FormatString="0" AutomationProperties.Name="Host UDP port" />
+                        </Grid>
+                        <TextBlock Classes="hint" Text="Use 0 for an automatic port, or enter 1024–65535 when forwarding a port through your router or VPN (for example, Proton VPN P2P port forwarding)." />
+                        <CheckBox x:Name="PortMappingChoice" Content="Automatic router port mapping (UPnP / NAT-PMP)" />
+                        <TextBlock Classes="hint" Text="Attempts a brief best-effort UDP mapping when hosting a room. Safely falls back if unavailable." />
+                        <TextBlock Classes="section" Text="Custom relay" />
+                        <TextBox x:Name="RelayChoice" Watermark="Default public n0 relays" AutomationProperties.Name="Custom iroh-relay URL" />
+                        <TextBlock Classes="hint" Text="Leave blank to use the default public n0 relays. Accepts https://… (or http://localhost:… for local testing). Included automatically in room invites." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -30,7 +30,10 @@ public partial class MainWindow
                     prefs=value with { Style=value.Style with {Percent=Math.Clamp(value.Style.Percent,50,200)},
                         Capacity=Math.Clamp(value.Capacity,2,16),UploadStreams=Math.Clamp(value.UploadStreams,1,15),
                         DisplayName=string.IsNullOrWhiteSpace(value.DisplayName)?prefs.DisplayName:value.DisplayName,
-                        Limit=Math.Clamp(value.Limit,0,1024),Threshold=Math.Clamp(value.Threshold,1,100)};
+                        Limit=Math.Clamp(value.Limit,0,1024),Threshold=Math.Clamp(value.Threshold,1,100),
+                        LibraryFolders=value.LibraryFolders??[],
+                        DownloadRoots=value.DownloadRoots??[],
+                        HostUdpPort=NetworkConfig.IsValidHostPort(value.HostUdpPort)?value.HostUdpPort:0};
                 else unsupportedVersion=true;
             }
             else
@@ -125,11 +128,13 @@ public partial class MainWindow
             Filters.NightMode.IsChecked=nightMode;
             style=updated.Style;
             toolDiscovery=DependencyManager.Discover(updated.ToolFolder);
+            var folderChanged = !string.Equals(prefs.Folder, updated.Folder, StringComparison.Ordinal);
             SaveSettings(updated with { LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
                 DismissedUpdateVersion = prefs.DismissedUpdateVersion });
             RefreshUpdateBanner();
             ApplyOptions();
             SetupLanguages();
+            if (folderChanged && useHistory) RefreshLibrary();
             chooseSubs=chooseAudio=true;
             if(!prefs.Remember) {pending=null;memoryFile=null;}
             else if(loaded && movie!="" && memoryFile==null && File.Exists(movie)) memoryFile=HistoryPath(movie);
@@ -167,11 +172,12 @@ public partial class MainWindow
         var oldReady=ready;
         var session=peer;
         var savedSidecars=sidecars.ToArray();
+        var savedAudios=audioSidecars.ToArray();
         var generation=operations.BeginReload();
         try
         {
             // Only replace the local decoder. No room command or transfer restart.
-            LoadVideo(oldPreview?.Url??oldMovie,savedSidecars,oldPreview,true);
+            LoadVideo(oldPreview?.Url??oldMovie,savedSidecars,oldPreview,true,savedAudios);
             movie=oldMovie;
             memoryFile=oldMemory;
             watched=oldWatched;

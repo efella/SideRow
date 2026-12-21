@@ -14,7 +14,7 @@ public partial class MainWindow
     private long? heard,seen,loopA,loopB;
     private long loopGate;
     private string? memoryFile;
-    private sealed record PlaybackMemory(long Position,int Audio,int Subtitle,long AudioUs,long SubtitleUs,bool Watched=false,long Updated=0);
+    private sealed record PlaybackMemory(long Position,int Audio,int Subtitle,long AudioUs,long SubtitleUs,bool Watched=false,long Updated=0,long Duration=0);
     private bool watched;
     private string HistoryPath(string source)
     {
@@ -25,11 +25,17 @@ public partial class MainWindow
 
     private (long Position,bool Watched,long Updated) ProgressOf(string path)
     {
+        var details=ProgressDetailsOf(path);
+        return (details.Position,details.Watched,details.Updated);
+    }
+
+    private (long Position,long Duration,bool Watched,long Updated) ProgressDetailsOf(string path)
+    {
         try
         {
             var file=HistoryPath(path);
             if(useHistory && prefs.Remember && File.Exists(file) && JsonSerializer.Deserialize<PlaybackMemory>(File.ReadAllText(file)) is {} item)
-                return (item.Position,item.Watched,item.Updated);
+                return (item.Position,item.Duration,item.Watched,item.Updated);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException) {}
         return default;
@@ -70,7 +76,7 @@ public partial class MainWindow
         if(!loaded || memoryFile==null || pending!=null || Duration<=0 || player.State==VLCState.Error) return;
         var time=player.Time;
         watched|=player.State==VLCState.Ended || time>=Duration*.95;
-        var data=new PlaybackMemory(time>3000 && Duration-time>5000?time:0,player.AudioTrack,player.Spu,player.AudioDelay,player.SpuDelay,watched,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var data=new PlaybackMemory(time>3000 && Duration-time>5000?time:0,player.AudioTrack,player.Spu,player.AudioDelay,player.SpuDelay,watched,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),Duration);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(memoryFile)!);

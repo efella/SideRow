@@ -126,10 +126,14 @@ public partial class PlayerPreferences : Window
         LimitChoice.Value = Math.Clamp(current.Limit, LimitChoice.Minimum, LimitChoice.Maximum);
         ThresholdChoice.Value = Math.Clamp(current.Threshold, 1, 100);
         FolderChoice.Text = current.Folder;
+        FolderChoice.TextChanged += (_, _) => UpdateFolderPreview();
+        UpdateFolderPreview();
         NameChoice.Text=current.DisplayName;
         CapacityChoice.Value=Math.Clamp(current.Capacity,2,16);
         StreamsChoice.Value=Math.Clamp(current.UploadStreams,1,15);
         ControlChoice.IsChecked=current.HostOnly;
+        HostPortChoice.Value = NetworkConfig.IsValidHostPort(current.HostUdpPort) ? current.HostUdpPort : 0;
+        PortMappingChoice.IsChecked = current.EnablePortMapping;
         RelayChoice.Text = current.Relay;
         UpNextChoice.IsChecked = current.UpNext;
         FollowChoice.IsChecked = current.AutoFollow;
@@ -194,6 +198,31 @@ public partial class PlayerPreferences : Window
         catch (Exception)
         {
             ErrorNotice.Text = "Unable to choose this folder. Try another location.";
+        }
+    }
+
+    private void ClearFolder(object? sender, RoutedEventArgs e)
+    {
+        FolderChoice.Text = "";
+        ErrorNotice.Text = "";
+    }
+
+    private void UpdateFolderPreview()
+    {
+        var raw = FolderChoice.Text?.Trim() ?? "";
+        if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
+        {
+            FolderPreview.Text = "No default folder set. You will be asked where to save each transfer.";
+            return;
+        }
+        try
+        {
+            var resolved = DownloadOrganizer.ResolveManagedRoot(raw);
+            FolderPreview.Text = $"Managed folder: {resolved}";
+        }
+        catch (Exception)
+        {
+            FolderPreview.Text = "Downloads are organized inside a WatchTogether subfolder.";
         }
     }
 
@@ -263,16 +292,26 @@ public partial class PlayerPreferences : Window
             return;
         }
 
-        var relay = RelayChoice.Text?.Trim() ?? "";
-        if (relay.Length > 0 && (!Uri.TryCreate(relay, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host) ||
-            uri.UserInfo.Length > 0 || uri.Fragment.Length > 0))
+        var hostPort = (int)Math.Round(HostPortChoice.Value ?? 0);
+        var networkTabIndex = Sections.Items.IndexOf(NetworkTab);
+        if (!NetworkConfig.IsValidHostPort(hostPort))
         {
-            AdvancedTransfer.IsExpanded = true;
-            ShowError(1, RelayChoice, "Enter an HTTPS relay URL without credentials or a fragment.");
+            ShowError(networkTabIndex, HostPortChoice, "Enter 0 for automatic port selection, or a UDP port from 1024 to 65535.");
             return;
         }
 
+        if (!NetworkConfig.TryNormalizeRelayUrl(RelayChoice.Text, out var relay, out var relayError))
+        {
+            ShowError(networkTabIndex, RelayChoice, relayError);
+            return;
+        }
+
+        var updatedDownloadRoots = _current.DownloadRoots ?? [];
+        if (folder.Length > 0)
+        {
+            try { updatedDownloadRoots = DownloadOrganizer.MergeRoot(updatedDownloadRoots, DownloadOrganizer.ResolveManagedRoot(folder)); }
+            catch (Exception) { }
+        }
         Close(_current with
         {
             Style = new()
@@ -308,6 +347,9 @@ public partial class PlayerPreferences : Window
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,
             Relay = relay,
+            HostUdpPort = hostPort,
+            EnablePortMapping = PortMappingChoice.IsChecked == true,
+            DownloadRoots = updatedDownloadRoots,
             UpNext = UpNextChoice.IsChecked == true,
             AutoFollow = FollowChoice.IsChecked == true,
             LongSeconds = (int)Math.Round(LongChoice.Value ?? 90),

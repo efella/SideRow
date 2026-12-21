@@ -211,6 +211,7 @@ public partial class MainWindow
                 await CheckFingerprints();
                 CheckAss();
                 CheckEpisodes();
+                CheckPass2();
                 CheckSubtitleCache();
                 if(OperatingSystem.IsWindows())
                 {

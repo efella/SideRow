@@ -1,0 +1,75 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+
+namespace WatchTogether.Desktop;
+
+internal sealed record DownloadDestinationResult(string ChosenPath, bool SetAsDefault);
+
+public partial class DownloadDestinationDialog : Window
+{
+    private readonly string _fileName;
+    private readonly bool _isSeason;
+
+    public DownloadDestinationDialog() : this("", "", false, "", false) { }
+
+    internal DownloadDestinationDialog(string title, string sizeText, bool isSeason, string initialFolder, bool defaultChecked)
+    {
+        InitializeComponent();
+        DesktopKeys.ConfigureDialog(this);
+        _fileName = title;
+        _isSeason = isSeason;
+        ItemSummary.Text = string.IsNullOrEmpty(sizeText) ? title : $"{title}  ·  {sizeText}";
+        PathBox.Text = initialFolder;
+        DefaultFolderCheck.IsChecked = defaultChecked;
+        UpdatePreview();
+
+        PathBox.TextChanged += (_, _) =>
+        {
+            ErrorText.Text = "";
+            UpdatePreview();
+        };
+        BrowseButton.Click += async (_, _) =>
+        {
+            try
+            {
+                var folders = await StorageProvider.OpenFolderPickerAsync(new()
+                {
+                    Title = "Choose download directory",
+                    AllowMultiple = false
+                });
+                if (folders.FirstOrDefault()?.TryGetLocalPath() is string dir)
+                {
+                    PathBox.Text = dir;
+                    ErrorText.Text = "";
+                }
+            }
+            catch (Exception) { ErrorText.Text = "Unable to open folder picker."; }
+        };
+        CancelButton.Click += (_, _) => Close(null);
+        ConfirmButton.Click += (_, _) =>
+        {
+            var raw = PathBox.Text?.Trim() ?? "";
+            if (raw.Length == 0 || !Path.IsPathFullyQualified(raw) || raw.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            {
+                ErrorText.Text = "Choose an absolute folder path.";
+                PathBox.Focus();
+                return;
+            }
+            Close(new DownloadDestinationResult(raw, DefaultFolderCheck.IsChecked == true));
+        };
+    }
+
+    private void UpdatePreview()
+    {
+        var raw = PathBox.Text?.Trim() ?? "";
+        if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
+        {
+            PreviewText.Text = "Downloads are organized inside a WatchTogether folder (Movies/ and Series/).";
+            return;
+        }
+        var target = DownloadOrganizer.PreviewTargetDirectory(raw, _fileName, _isSeason);
+        PreviewText.Text = target.Length > 0
+            ? $"Saves to: {target}"
+            : "Downloads are organized inside a WatchTogether folder (Movies/ and Series/).";
+    }
+}

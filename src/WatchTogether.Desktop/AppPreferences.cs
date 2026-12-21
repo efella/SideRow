@@ -43,6 +43,10 @@ internal sealed record AppPreferences
     public int LongSeconds { get; init; } = 90;
     public int ShortSeconds { get; init; } = 45;
     public string Folder { get; init; } = "";
+    public string[] LibraryFolders { get; init; } = [];
+    public string[] DownloadRoots { get; init; } = [];
     public string? ToolFolder { get; init; }
     public string Relay { get; init; } = "";
+    public int HostUdpPort { get; init; }
+    public bool EnablePortMapping { get; init; }
 }

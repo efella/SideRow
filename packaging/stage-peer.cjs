@@ -26,7 +26,7 @@ copyFileSync(process.execPath, executable);
 if (process.platform === 'darwin') {
   chmodSync(executable, 0o755);
 }
-for (const file of ['peer.cjs','bulk.cjs','scheduler.cjs','storage.cjs','preview.cjs','season.cjs'])
+for (const file of ['peer.cjs','bulk.cjs','scheduler.cjs','storage.cjs','preview.cjs','season.cjs','portmap.cjs'])
   copyFileSync(path.join(source, file), path.join(destination, file));
 
 for (const [name, files] of [

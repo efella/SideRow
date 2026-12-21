@@ -2,7 +2,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
-const {videoType,isSubtitle,prepare,validate,openStore,order,CHUNK,readAt,sha,requireOk:check}=require('./storage.cjs');
+const {videoType,isSubtitle,isAudio,prepare,validate,openStore,order,CHUNK,readAt,sha,requireOk:check,parseVideoMeta,resolveManagedRoot}=require('./storage.cjs');
 
 const LIMIT=128;
 function summary(manifest) {
@@ -63,7 +63,7 @@ async function indexLocal(directory,files,alive) {
       if(/\.subbs_(tmp\.|bak$)|^_original_subs$/i.test(child.name) || child.isSymbolicLink() || child.name.startsWith('.')) continue;
       const file=path.join(dir,child.name);
       if(child.isDirectory()) {stack.push(file);continue;}
-      if(!child.isFile() || (!videoType(file) && !isSubtitle(file))) continue;
+      if(!child.isFile() || (!videoType(file) && !isSubtitle(file) && !isAudio(file))) continue;
       let h;
       try {
         const stat=await fs.lstat(file);
@@ -76,9 +76,10 @@ async function indexLocal(directory,files,alive) {
           hash.update(await readAt(h,pos,Math.min(CHUNK,stat.size-pos)));
         }
         const key=hash.digest('hex');
-        const video=name=>!!videoType(name);
-        if(hashes.has(key) && files.some(f=>f.hash===key && video(f.name)===video(file))) {
-          found.set((video(file)?"video:":"sub:")+key,file); hashes.delete(key);
+        const kindOf=name=>videoType(name)?'video':isAudio(name)?'audio':'sub';
+        const kind=kindOf(file);
+        if(hashes.has(key) && files.some(f=>f.hash===key && kindOf(f.name)===kind)) {
+          found.set(kind+':'+key,file); hashes.delete(key);
         }
       } catch(e) {if(!e.code) throw e;}
       finally {await h?.close();}
@@ -98,20 +99,21 @@ async function receiveSeason(j,m,io) {
   const sequence=indexes.slice(j.start).concat(indexes.slice(0,j.start));
   const groups=m.season.map(entry=>({files:j.include?entry.files:entry.files.slice(0,1)}));
   const reuse=await indexLocal(j.directory,groups.flatMap(g=>g.files.slice(1)),io.alive);
-  const base=await fs.realpath(j.directory);
-  const dest=path.join(base,'Watch Together Season '+j.id.slice(0,16));
-  try {await fs.mkdir(dest,{mode:0o700});} catch(e) {if(e.code!=='EEXIST') throw e;}
-  check((await fs.lstat(dest)).isDirectory() && await fs.realpath(dest)===dest,'Unsafe season folder');
+  const managedRoot=await resolveManagedRoot(j.directory,{create:true});
+  const metas=m.season.map(entry=>parseVideoMeta(entry.files[0].name));
+  const seriesHint=metas.find(x=>x.series)?.series??metas.find(x=>x.cleanTitle)?.cleanTitle??'Series';
+  const seasonHint=metas.find(x=>x.season!=null)?.season??1;
   const completed=j.completed??=new Map();
   const subs=[],created=[];
   const folderKey=n=>({listing:m.season[n],index:n});
+  const storeOpts=n=>({managedRoot,isSeason:true,seriesHint,seasonHint,videoName:groups[n].files[0].name,episodeIndex:n});
   j.done=0;
   // Small sidecars keep their priority. The listing never authorizes video writes.
   for(const n of sequence) {
     const group=groups[n];
     subs[n]=[]; created[n]=[];
     if(group.files.length===1) continue;
-    const store=await openStore(dest,group,io.alive,reuse,true,folderKey(n));
+    const store=await openStore(managedRoot,group,io.alive,reuse,true,folderKey(n),storeOpts(n));
     try {
       for(let f=1;f<group.files.length;f++) {
         const file=group.files[f];
@@ -137,7 +139,7 @@ async function receiveSeason(j,m,io) {
     if(completed.has(n)) {j.done+=file.size;continue;}
     io.manifest(n,file.hash.toUpperCase());
     const local=await indexLocal(j.directory,[file],io.alive);
-    const store=await openStore(dest,{files:[file]},io.alive,local,false,folderKey(n));
+    const store=await openStore(managedRoot,{files:[file]},io.alive,local,false,folderKey(n),storeOpts(n));
     try {
       const todo=order({files:[file]}).map(([,i])=>i).filter(i=>!store.has(0,i));
       j.videoDone=file.size-todo.reduce((sum,i)=>sum+Math.min(CHUNK,file.size-i*CHUNK),0);

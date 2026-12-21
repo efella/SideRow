@@ -1,0 +1,49 @@
+<Window Icon="avares://WatchTogether.Desktop/Assets/WatchTogether.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WatchTogether.Desktop.DownloadDestinationDialog"
+        Title="Save Download" Width="540" Height="270" MinWidth="440" MinHeight="240"
+        WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
+        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
+    <Window.Resources>
+        <Color x:Key="SystemAccentColor">#E59A38</Color>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="CornerRadius" Value="3"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#B4BAC2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" Margin="20,16" RowSpacing="12">
+        <StackPanel Spacing="3">
+            <TextBlock Text="Choose download directory" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock x:Name="ItemSummary" Classes="hint"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Spacing="8" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox x:Name="PathBox" Watermark="Choose a folder (e.g. D:\Media)" AutomationProperties.Name="Download destination directory"/>
+                <Button Grid.Column="1" x:Name="BrowseButton" Content="Browse…"/>
+            </Grid>
+            <TextBlock x:Name="PreviewText" Classes="hint"/>
+            <TextBlock x:Name="ErrorText" Foreground="#FFB29E" FontSize="12" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <CheckBox x:Name="DefaultFolderCheck" Content="Set as default directory" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button Content="Cancel" IsCancel="True" x:Name="CancelButton"/>
+                <Button Content="Save here" Classes="primary" IsDefault="True" x:Name="ConfirmButton"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

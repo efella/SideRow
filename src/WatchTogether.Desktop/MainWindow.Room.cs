@@ -37,7 +37,8 @@ public partial class MainWindow
         Pages.SelectionChanged+=(_,_)=>UpdateRoomPill();
         CreateRoomButton.Click += (_, _) => StartRoom(true);
         JoinRoomButton.Click += (_, _) => StartRoom(false);
-        LeaveRoomButton.Click += (_, _) => LeaveRoom("Room closed.");
+        AutoPortButton.Click += (_, _) => StartRoom(true, overrideAutoPort: true);
+        LeaveRoomButton.Click += (_, _) => { AutoPortButton.IsVisible = false; LeaveRoom("Room closed."); };
         AcceptButton.Click += (_, _) => Decide("accept");
         DeclineButton.Click+=(_,_)=>Decide("decline");
         Permissions.Click+=(_,_)=>{
@@ -57,24 +58,26 @@ public partial class MainWindow
         pulse.Tick += (_, _) => Pulse();
     }
 
-    private void StartRoom(bool hosting, bool local = false)
+    private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false)
     {
         if (peer != null) return;
+        AutoPortButton.IsVisible = false;
         var code = InviteBox.Text?.Trim() ?? "";
-        var relay = prefs.Relay.Trim();
         if (!hosting && (!code.StartsWith("WT1-", StringComparison.Ordinal) || code.Length > 2048))
         { RoomHelp.Text = "Paste a valid WT1 invite first."; return; }
-        if (relay != "" && (!Uri.TryCreate(relay, UriKind.Absolute, out var url) ||
-            url.Scheme != "https" || url.UserInfo.Length != 0))
-        { RoomHelp.Text = "Use an HTTPS relay address or leave it blank."; return; }
+        if (!NetworkConfig.TryNormalizeRelayUrl(prefs.Relay, out var relay, out var relayError))
+        { RoomHelp.Text = relayError; return; }
+        if (hosting && !overrideAutoPort && !NetworkConfig.IsValidHostPort(prefs.HostUdpPort))
+        { RoomHelp.Text = "Host UDP port must be 0 (automatic) or between 1024 and 65535."; return; }
         host = hosting;
-        try { peer = new RoomPeer(host, code, relay, local, prefs, Receive); }
+        try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
         catch (Exception) { RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
         RoomStatus.Text = hosting ? "Creating room…" : "Joining…";
         RoomHelp.Text = "Connecting securely…";
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible = true;
         CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = false;
+        HomeMenu.IsEnabled = false;
         PauseRoom();
         Identify();
         pulse.Start();
@@ -105,6 +108,7 @@ public partial class MainWindow
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible =
             CopyInviteButton.IsVisible = AcceptButton.IsVisible = false;
         CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = true;
+        HomeMenu.IsEnabled = loaded;
         RoomHelp.Text = message;
         RoomPanel.IsVisible = true;
         ShowInspector(0);
@@ -166,6 +170,9 @@ public partial class MainWindow
                 ShowAction("offline");
                 LeaveRoom(text);
                 break;
+            case "portInUse":
+                AutoPortButton.IsVisible = true;
+                break;
             case "invite":
                 InviteBox.Text = text;
                 CopyInviteButton.IsVisible = true;
@@ -201,6 +208,7 @@ public partial class MainWindow
                 break;
             case "dismiss": approvalId=""; DeclineButton.IsVisible=AcceptButton.IsVisible=false; RoomPanel.IsVisible=epoch==""; break;
             case "connected":
+                AutoPortButton.IsVisible = false;
                 TransferButton.IsVisible = true;
                 TransferPanel.IsVisible=true;
                 ShowTransfer(transfer);
@@ -221,6 +229,7 @@ public partial class MainWindow
                     try {storage.Register(value.GetProperty("files")[0].GetString()!,value.GetProperty("created").Deserialize<ReceivedStorage.Created[]>(JsonSerializerOptions.Web)!);}
                     catch(Exception) {Notice("Saved files could not be registered for cleanup.");}
                 }
+                if (useHistory) RefreshLibrary();
                 break;
             case "manifest":
                 _=AssociateManifest(value.GetProperty("source").GetString()!,value.GetProperty("hash").GetString()!);

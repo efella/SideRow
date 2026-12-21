@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         SetupRooms();
         SetupLanguages();
         SetupSeason();
+        SetupLibrary();
         UpdateSeriesUi();
         SetLoaded(false);
         QuitMenu.Click += (_, _) => Close();
@@ -272,7 +273,8 @@ public partial class MainWindow : Window
         playbackMedia = null;
     }
 
-    private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null,bool reloading=false)
+    private readonly List<string> audioSidecars = [];
+    private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null, bool reloading = false, IReadOnlyList<string>? audios = null)
     {
         if(replacing && !reloading) throw new IOException("Replacement in progress.");
         reloadAt=0;
@@ -327,6 +329,14 @@ public partial class MainWindow : Window
             media.AddOption(":start-paused");
             foreach (var path in subs)
                 media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(PlaybackPath(path)));
+            var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var attachedAudios = (audios ?? [])
+                .Concat(early == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
+                .Where(File.Exists)
+                .Distinct(pathComparer)
+                .ToArray();
+            foreach (var audioPath in attachedAudios)
+                media.AddSlave(MediaSlaveType.Audio, 4, new Uri(PlaybackPath(audioPath)));
             Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
             SetLoaded(player.Play(media));
             if (!loaded) throw new IOException("VLC could not start playback.");
@@ -344,6 +354,10 @@ public partial class MainWindow : Window
         OfferButton.IsEnabled = early==null;
         sidecars.Clear();
         sidecars.AddRange(subs);
+        audioSidecars.Clear();
+        audioSidecars.AddRange((audios ?? []).Concat(early == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
+            .Where(File.Exists)
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
         if(reloading) {ticks=0; return;}
         if(early==null) Identify();
         else
@@ -490,6 +504,7 @@ public partial class MainWindow : Window
             SubButton.IsEnabled = SubTracks.IsEnabled = SubtitleTiming.IsEnabled =
             AspectMenu.IsEnabled = CropMenu.IsEnabled = ZoomMenu.IsEnabled =
             FullMenu.IsEnabled = CompactMenu.IsEnabled = value;
+        HomeMenu.IsEnabled = value && peer == null;
     }
 
     private Geometry PlayerIcon(string name) => (Geometry)this.FindResource(name)!;

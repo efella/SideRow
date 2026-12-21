@@ -20,12 +20,20 @@ public partial class MainWindow
             var target = peer;
             try
             {
-                if(Directory.Exists(prefs.Folder)) {SaveMovie(prefs.Folder);return;}
-                var folders = await StorageProvider.OpenFolderPickerAsync(new()
-                    { Title = "Save in a separate Watch Together folder", AllowMultiple = false });
-                if (peer == target && id == transfer.Id && folders.FirstOrDefault()?.TryGetLocalPath() is string dir)
-                    SaveMovie(dir);
+                if (Directory.Exists(prefs.Folder))
+                {
+                    var root = DownloadOrganizer.EnsureManagedRoot(prefs.Folder);
+                    RegisterDownloadRoot(root, setAsDefault: false);
+                    SaveMovie(root);
+                    return;
+                }
+                await PickDownloadDestinationAsync(target, id);
             }
+            catch (Exception) { TransferInfo.Text = "Unable to choose this folder. Try another location."; }
+        };
+        ChangeFolderButton.Click += async (_, _) =>
+        {
+            try { await PickDownloadDestinationAsync(peer, transfer.Id); }
             catch (Exception) { TransferInfo.Text = "Unable to choose this folder. Try another location."; }
         };
         CancelTransferButton.Click += (_, _) =>
@@ -107,6 +115,35 @@ public partial class MainWindow
             return;
         }
         _=StartUpload([movie],0,false,prefs.PreferredOnly,host && Group?guests.Where(x=>!Matched(x.Value)).Select(x=>x.Key).ToArray():null);
+    }
+
+    private void RegisterDownloadRoot(string managedRoot, bool setAsDefault)
+    {
+        var updatedRoots = DownloadOrganizer.MergeRoot(prefs.DownloadRoots, managedRoot);
+        var updated = setAsDefault
+            ? prefs with { Folder = managedRoot, DownloadRoots = updatedRoots }
+            : prefs with { DownloadRoots = updatedRoots };
+        if (setAsDefault || !Enumerable.SequenceEqual(prefs.DownloadRoots ?? [], updatedRoots))
+            SaveSettings(updated);
+    }
+
+    private async Task PickDownloadDestinationAsync(RoomPeer? target, string id)
+    {
+        var initial = Directory.Exists(prefs.Folder)
+            ? prefs.Folder
+            : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        var dialog = new DownloadDestinationDialog(
+            transfer.Title,
+            Bytes(transfer.Total),
+            transfer.Count > 0,
+            initial,
+            defaultChecked: string.IsNullOrWhiteSpace(prefs.Folder));
+        if (await dialog.ShowDialog<DownloadDestinationResult?>(this) is not { } result)
+            return;
+        if (closed || peer != target || id != transfer.Id) return;
+        var managedRoot = DownloadOrganizer.EnsureManagedRoot(result.ChosenPath);
+        RegisterDownloadRoot(managedRoot, result.SetAsDefault);
+        SaveMovie(managedRoot);
     }
 
     private void SaveMovie(string directory)
@@ -206,8 +243,9 @@ public partial class MainWindow
         OfferButton.IsVisible=idle && (!Group || host);
         OfferButton.IsEnabled=loaded && movie.Length>0;
         DownloadButton.IsVisible=incoming;
+        ChangeFolderButton.IsVisible=incoming && Directory.Exists(prefs.Folder);
         DownloadButton.Content=Directory.Exists(prefs.Folder)?"Save here":"Save to…";
-        ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?prefs.Folder:"Choose download folder");
+        ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?DownloadOrganizer.ResolveManagedRoot(prefs.Folder):"Choose download folder");
         PreferredSubs.IsVisible=idle;
         Options.IsVisible=idle || incoming || (next.Sender && !next.CanRelay);
         PauseTransferButton.IsVisible=state is "moving" or "paused";

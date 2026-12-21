@@ -4,13 +4,44 @@ const { randomBytes, createHmac, timingSafeEqual } = require('node:crypto');
 const { createInterface } = require('node:readline');
 const { setTimeout: sleep } = require('node:timers/promises');
 const {createBulk}=require('./bulk.cjs');
+const {mapUdpPort}=require('./portmap.cjs');
 const alpn = [...Buffer.from('watch-together/1')];
 process.stdout.on('error',error=>{if(error.code==='EPIPE') process.exit(0);else throw error;});
 const emit = (event, value = '') => process.stdout.write(JSON.stringify({event, value}) + '\n');
 const nonce = () => randomBytes(16).toString('hex');
 const close = conn => conn?.close(0n, []);
 const {Scheduler,SharedOffer}=require('./scheduler.cjs');
-let endpoint, host, secret, room, expires, pinned, started=false;
+let endpoint, host, secret, room, expires, pinned, started=false, portMapping=null;
+function parseRelayUrl(raw) {
+  if(!raw) return '';
+  const url=new URL(String(raw).trim());
+  const isLoopback=url.hostname==='localhost' || url.hostname==='127.0.0.1' || url.hostname==='[::1]' || url.hostname==='::1';
+  const ok=(url.protocol==='https:' || (url.protocol==='http:' && isLoopback)) && !url.username && !url.password && !url.hash;
+  check(ok);
+  return url.href;
+}
+function parseHostPort(raw) {
+  if(raw===undefined || raw===null || raw==='' || raw===0) return 0;
+  const n=Number(raw);
+  check(Number.isInteger(n) && n>=1024 && n<=65535);
+  return n;
+}
+function parseBoundPort(sockets) {
+  if(!Array.isArray(sockets)) return 0;
+  for(const s of sockets) {
+    const m=String(s).match(/:(\d+)$/);
+    if(m) return Number(m[1]);
+  }
+  return 0;
+}
+function cleanupMapping() {
+  const m=portMapping;
+  portMapping=null;
+  if(m?.cleanup) m.cleanup().catch(()=>{});
+}
+process.on('exit',cleanupMapping);
+process.on('SIGINT',()=>{cleanupMapping();process.exit(0);});
+process.on('SIGTERM',()=>{cleanupMapping();process.exit(0);});
 let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch;
 const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map();
 const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext']);
@@ -255,42 +286,72 @@ async function start(opts) {
   hostOnly=opts.hostOnly===true;
   autoAllowRelayTransfers=opts.autoAllowRelayTransfers===true;
   local = opts.local === true;
-  relay = opts.relay || '';
+  const hostPort = host ? parseHostPort(opts.hostPort) : 0;
+  const enablePortMapping = host && !local && opts.portMapping === true;
+  let configuredRelay = local ? '' : parseRelayUrl(opts.relay || '');
+  let code = null;
+  if (!host) {
+    check(typeof opts.code === 'string' && opts.code.startsWith('WT1-') && opts.code.length <= 2048);
+    code = JSON.parse(Buffer.from(opts.code.slice(4),'base64url').toString());
+    check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
+    check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
+    check(Array.isArray(code.addrs) && code.addrs.length <= 10);
+    room = code.room; expires = code.expires; secret = Buffer.from(code.key,'hex');
+    if (!local && !configuredRelay && typeof code.relay === 'string' && code.relay) {
+      configuredRelay = parseRelayUrl(code.relay);
+    }
+  }
+  relay = configuredRelay;
   const builder = Endpoint.builder();
   if (local || relay) {
     builder.applyMinimal();
     if (local) builder.relayMode(RelayMode.disabled());
-    else {
-      const url = new URL(relay);
-      check(url.protocol === 'https:' && !url.username && !url.password);
-      builder.relayMode(RelayMode.customFromUrls([url.href]));
-    }
+    else builder.relayMode(RelayMode.customFromUrls([relay]));
   } else builder.applyN0();
   builder.alpns([alpn]);
-  endpoint = await builder.bind();
+  if (host && hostPort > 0) builder.bindAddr(`0.0.0.0:${hostPort}`);
+  try {
+    endpoint = await builder.bind();
+  } catch (err) {
+    if (host && hostPort > 0) {
+      emit('portInUse', { port: hostPort });
+      fatal(`UDP port ${hostPort} is already in use. Choose another port in Settings → Network or retry with an automatic port.`);
+      return;
+    }
+    throw err;
+  }
   emit("self",endpoint.id().toString());
   if (host) {
-    if (!local) await limit(endpoint.online(), 4000).catch(() => {});
+    const boundPort = hostPort || parseBoundPort(endpoint.boundSockets?.() ?? []);
+    if (!local) {
+      const onlineTask = limit(endpoint.online(), 4000).catch(() => {});
+      const mapTask = enablePortMapping && boundPort > 0
+        ? mapUdpPort(boundPort, { timeoutMs: 1200 }).catch(() => null)
+        : Promise.resolve(null);
+      const [, mapped] = await Promise.all([onlineTask, mapTask]);
+      if (mapped) {
+        portMapping = mapped;
+        await endpoint.addExternalAddr?.(`${mapped.externalIp}:${mapped.externalPort}`).catch(() => {});
+      }
+    }
     secret = randomBytes(32);
     room = endpoint.id().toString();
     expires = Date.now() + 600000;
-    const hint = endpoint.addr().relayUrl();
-    const code = {room, key:secret.toString('hex'), expires,
-      addrs:endpoint.addr().directAddresses().slice(0,10), hint};
-    emit('invite', 'WT1-' + Buffer.from(JSON.stringify(code)).toString('base64url'));
+    const hint = endpoint.addr().relayUrl() || (relay ? relay : null);
+    let addrs = endpoint.addr().directAddresses().slice(0, 10);
+    if (portMapping) {
+      const extAddr = `${portMapping.externalIp}:${portMapping.externalPort}`;
+      addrs = [extAddr, ...addrs.filter(a => a !== extAddr)].slice(0, 10);
+    }
+    const invite = {room, key:secret.toString('hex'), expires, addrs, hint};
+    if (!local && relay) invite.relay = relay;
+    emit('invite', 'WT1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
     if (!local && !hint) emit('offline');
     setTimeout(() => { if (!approved.size) fatal('Invite expired. Create a fresh room.'); },600000);
     return listen();
   }
-  check(opts.code.startsWith('WT1-') && opts.code.length <= 2048);
-  const code = JSON.parse(Buffer.from(opts.code.slice(4),'base64url').toString());
-  check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
-  check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
-  check(Array.isArray(code.addrs) && code.addrs.length <= 10);
-  room = code.room; expires = code.expires; secret = Buffer.from(code.key,'hex');
-  // Never take a custom relay from an invitation.
   let hint = null;
-  if (!local && relay) hint = new URL(relay).href;
+  if (!local && relay) hint = relay;
   else if (!local && code.hint && RelayMode.defaultMode().relayMap().contains(code.hint)) hint = code.hint;
   address = new EndpointAddr(EndpointId.fromString(room), hint, code.addrs);
   return dial();

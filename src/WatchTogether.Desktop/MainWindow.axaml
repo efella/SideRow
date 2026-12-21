@@ -96,6 +96,7 @@
                 <MenuItem Header="_Media">
                     <MenuItem x:Name="OpenButton" Header="_Open file…" InputGesture="Ctrl+O"/>
                     <MenuItem x:Name="OpenFolderButton" Header="Open _folder…" InputGesture="Ctrl+Shift+O"/>
+                    <MenuItem x:Name="HomeMenu" Header="Return to _Library" IsEnabled="False"/>
                     <Separator/>
                     <MenuItem x:Name="QuitMenu" Header="E_xit" InputGesture="Alt+F4"/>
                 </MenuItem>
@@ -219,13 +220,16 @@
                     </Border>
                     <Grid x:Name="EpisodeDrawer" IsVisible="False">
                         <Border x:Name="DrawerShade" Background="#30000000"/>
-                        <Border x:Name="DrawerPanel" VerticalAlignment="Bottom" Background="#FA1E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="5" Margin="12" Width="446" HorizontalAlignment="Right" Padding="14">
-                            <Grid RowDefinitions="Auto,*">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <Border x:Name="DrawerPanel" VerticalAlignment="Bottom" Background="#FA1E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="5" Margin="12" Width="472" HorizontalAlignment="Right" Padding="14">
+                            <Grid RowDefinitions="Auto,Auto,*">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                     <TextBlock x:Name="DrawerTitle" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     <Button Grid.Column="1" x:Name="CloseDrawer" Content="Close" Classes="flat"/>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1"><StackPanel x:Name="EpisodeRows" Spacing="4"/></ScrollViewer>
+                                <ScrollViewer Grid.Row="1" x:Name="SeasonTabsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="False" Margin="0,0,0,8">
+                                    <StackPanel x:Name="SeasonTabs" Orientation="Horizontal" Spacing="6"/>
+                                </ScrollViewer>
+                                <ScrollViewer Grid.Row="2"><StackPanel x:Name="EpisodeRows" Spacing="4"/></ScrollViewer>
                             </Grid>
                         </Border>
                     </Grid>
@@ -246,7 +250,7 @@
                 </Grid>
             </vlc:VideoView>
             <Grid x:Name="EmptyState" Background="#0B0B0D">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+                <StackPanel x:Name="EmptyHero" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
                     <Path Fill="#E59A38" Width="31" Height="35" Stretch="Uniform" HorizontalAlignment="Center" Data="{StaticResource PlayIcon}"/>
                     <TextBlock HorizontalAlignment="Center" Text="Watch Together" FontWeight="SemiBold" FontSize="21"/>
                     <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
@@ -254,8 +258,52 @@
                         <Button x:Name="LibraryButton" Content="Open folder" ToolTip.Tip="Ctrl+Shift+O"/>
                         <Button x:Name="LandingRoom" Content="Create or join room" Classes="primary"/>
                     </StackPanel>
+                    <Button x:Name="AddLibraryEmptyButton" Content="+ Add library folder" Classes="flat" Foreground="#ADADAD" FontSize="12" HorizontalAlignment="Center"/>
                     <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Drop a movie or folder here"/>
                 </StackPanel>
+                <Grid x:Name="LibraryView" IsVisible="False" RowDefinitions="Auto,*">
+                    <Border Background="#141416" BorderBrush="#2C2C30" BorderThickness="0,0,0,1" Padding="18,10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                <Path Fill="#E59A38" Width="17" Height="19" Stretch="Uniform" VerticalAlignment="Center" Data="{StaticResource PlayIcon}"/>
+                                <TextBlock Text="Watch Together" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <Button x:Name="LibOpenFileButton" Content="Open file" ToolTip.Tip="Ctrl+O"/>
+                                <Button x:Name="LibOpenFolderButton" Content="Open folder" ToolTip.Tip="Ctrl+Shift+O"/>
+                                <Button x:Name="LibAddFolderButton" Content="+ Add folder"/>
+                                <Button x:Name="LibRoomButton" Content="Create or join room" Classes="primary"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel Spacing="6">
+                            <StackPanel x:Name="ContinueSection" IsVisible="False" Margin="20,16,20,2" Spacing="10">
+                                <TextBlock Text="Continue Watching" FontSize="15" FontWeight="SemiBold"/>
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="ContinueRow" Orientation="Horizontal" Spacing="12"/>
+                                </ScrollViewer>
+                            </StackPanel>
+                            <StackPanel Margin="20,16,20,24" Spacing="12">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <TextBlock Text="Your Library" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button x:Name="FilterAll" Content="All" CornerRadius="12" Padding="10,3" FontSize="12"/>
+                                        <Button x:Name="FilterSeries" Content="Series" CornerRadius="12" Padding="10,3" FontSize="12"/>
+                                        <Button x:Name="FilterMovies" Content="Movies" CornerRadius="12" Padding="10,3" FontSize="12"/>
+                                        <Button x:Name="FilterDownloads" Content="Downloads" CornerRadius="12" Padding="10,3" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button x:Name="LibRefreshButton" Content="Refresh" Classes="flat" FontSize="12"/>
+                                        <Button x:Name="LibFoldersButton" Content="Folders…" Classes="flat" FontSize="12"/>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel x:Name="LibraryGrid" Orientation="Horizontal"/>
+                                <TextBlock x:Name="LibraryEmptyFilter" IsVisible="False" Classes="caption" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
         <Border Grid.Column="1" x:Name="Inspector" IsVisible="False" Width="354" BorderThickness="1,0,0,0" BorderBrush="#383838" Background="#1E1E1E">
@@ -287,6 +335,7 @@
                             <Button x:Name="JoinRoomButton" Content="Join room"/>
                             <Button x:Name="DeclineButton" Content="Decline" IsVisible="False"/>
                             <Button x:Name="AcceptButton" Content="Accept" IsVisible="False" Classes="primary"/>
+                            <Button x:Name="AutoPortButton" Content="Retry with automatic port" IsVisible="False" Classes="primary" Margin="0,6,0,0"/>
                         </WrapPanel>
                         <TextBlock x:Name="RoomHelp" Classes="caption"/>
                     </StackPanel>
@@ -369,6 +418,7 @@
                         <WrapPanel>
                             <Button x:Name="OfferButton" Classes="primary" Content="Send movie" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="DownloadButton" Content="Save to…" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="ChangeFolderButton" Content="Change folder…" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="PauseTransferButton" Content="Pause" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="OpenTransferButton" Content="Open movie" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="RelayButton" Classes="primary" Content="Use relay" IsVisible="False" Margin="0,0,5,5"/>

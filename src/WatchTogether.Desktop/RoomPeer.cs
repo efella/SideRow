@@ -13,7 +13,7 @@ internal sealed class RoomPeer : IDisposable
     private bool disposed;
     private readonly Action<string, JsonElement> callback;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    public RoomPeer(bool host, string code, string relay, bool local, AppPreferences prefs, Action<string, JsonElement> receive)
+    public RoomPeer(bool host, string code, string relay, bool local, AppPreferences prefs, Action<string, JsonElement> receive, bool overrideAutoPort = false)
     {
         callback = receive;
         string dir = Path.Combine(AppContext.BaseDirectory, "peer");
@@ -30,7 +30,21 @@ internal sealed class RoomPeer : IDisposable
         process = Process.Start(start) ?? throw new IOException("Cannot start the room service.");
         _ = Pump();
         _ = WriteLoop();
-        Send(new { op = "start", host, code, relay, local, prefs.AutoAllowRelayTransfers, name=prefs.DisplayName, prefs.Capacity, streams=prefs.UploadStreams, prefs.HostOnly });
+        Send(new
+        {
+            op = "start",
+            host,
+            code,
+            relay,
+            local,
+            prefs.AutoAllowRelayTransfers,
+            name = prefs.DisplayName,
+            prefs.Capacity,
+            streams = prefs.UploadStreams,
+            prefs.HostOnly,
+            hostPort = overrideAutoPort ? 0 : prefs.HostUdpPort,
+            portMapping = prefs.EnablePortMapping
+        });
     }
 
     public void Send(object message)

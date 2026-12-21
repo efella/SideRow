@@ -9,12 +9,17 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
-    private sealed class DrawerRow(QueueItem item, Button open, Button send, TextBlock detail)
+    private sealed class DrawerRow(QueueItem item, Button open, Button send, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
     {
         public readonly QueueItem Item = item;
         public readonly Button Open = open, Send = send;
         public readonly TextBlock Detail = detail;
+        public readonly Image Thumb = thumb;
+        public readonly Control Placeholder = placeholder;
+        public readonly int SeasonIndex = seasonIndex;
+        public readonly int EpisodeIndex = episodeIndex;
         public string? Path;
+        public string? ThumbPath;
         public string[] SidecarLanguages = [], EmbeddedLanguages = [];
         public long Duration, Position;
         public bool Watched, Parsed;
@@ -22,28 +27,33 @@ public partial class MainWindow
 
     private static readonly IBrush currentEpisodeBrush = Brush.Parse("#403737");
     private static readonly IBrush episodeBrush = Brush.Parse("#282828");
+    private static readonly IBrush drawerThumbBg = Brush.Parse("#141417");
     private readonly List<DrawerRow> drawerRows = [];
     private QueueItem[]? drawerQueue;
+    private int viewedSeasonIndex = -1;
+    private int renderedSeasonIndex = int.MinValue;
+    private SeasonGroup[]? renderedSeasonsRef;
     private CancellationTokenSource? drawerParse;
+    private CancellationTokenSource? drawerThumbCts;
     private long drawerHistoryAt;
-    OverlayMotion drawerMotion=null!;
+    OverlayMotion drawerMotion = null!;
     bool drawerOpen;
 
     void PlaceDrawer()
     {
-        var bottom=FloatingBar.IsVisible?FloatingBar.Bounds.Height+32:10;
-        var right=FloatingBar.IsVisible?Math.Max(12,Overlay.Bounds.Width-FloatingBar.Bounds.Right):12;
-        DrawerPanel.Width=Math.Clamp(Overlay.Bounds.Width-24,1,446);
-        DrawerPanel.MaxHeight=Math.Clamp(Overlay.Bounds.Height-bottom-12,1,520);
-        DrawerPanel.Margin=new Thickness(10,8,right,bottom);
+        var bottom = FloatingBar.IsVisible ? FloatingBar.Bounds.Height + 32 : 10;
+        var right = FloatingBar.IsVisible ? Math.Max(12, Overlay.Bounds.Width - FloatingBar.Bounds.Right) : 12;
+        DrawerPanel.Width = Math.Clamp(Overlay.Bounds.Width - 24, 1, 472);
+        DrawerPanel.MaxHeight = Math.Clamp(Overlay.Bounds.Height - bottom - 12, 1, 560);
+        DrawerPanel.Margin = new Thickness(10, 8, right, bottom);
     }
 
     private void SetupDrawer()
     {
-        EpisodeDrawer.ClipToBounds=true;
-        drawerMotion=new(DrawerPanel,true);
-        FloatingBar.PropertyChanged+=(_,e)=>{if(drawerOpen && (e.Property==IsVisibleProperty || e.Property==BoundsProperty)) PlaceDrawer();};
-        Overlay.SizeChanged+=(_,_)=>{if(drawerOpen) PlaceDrawer();};
+        EpisodeDrawer.ClipToBounds = true;
+        drawerMotion = new(DrawerPanel, true);
+        FloatingBar.PropertyChanged += (_, e) => { if (drawerOpen && (e.Property == IsVisibleProperty || e.Property == BoundsProperty)) PlaceDrawer(); };
+        Overlay.SizeChanged += (_, _) => { if (drawerOpen) PlaceDrawer(); };
         CloseDrawer.Click += (_, _) => HideDrawer();
         DrawerShade.PointerPressed += (_, e) =>
         {
@@ -59,36 +69,79 @@ public partial class MainWindow
             HideDrawer();
         else if (IsSeries && queue.Length > 0)
         {
-            drawerOpen=true;
-            EpisodeDrawer.IsVisible=true;
-            EpisodeDrawer.IsHitTestVisible=true;
+            drawerOpen = true;
+            viewedSeasonIndex = activeSeasonIndex;
+            renderedSeasonIndex = int.MinValue;
+            EpisodeDrawer.IsVisible = true;
+            EpisodeDrawer.IsHitTestVisible = true;
             PlaceDrawer();
             drawerMotion.Show();
             drawerHistoryAt = 0;
             RefreshDrawer();
-            if ((uint)currentIndex < drawerRows.Count)
+            if (viewedSeasonIndex == activeSeasonIndex && (uint)currentIndex < drawerRows.Count)
                 drawerRows[currentIndex].Open.BringIntoView();
-
         }
     }
 
     private async void HideDrawer()
     {
-        if(!drawerOpen) return;
-        drawerOpen=false;
-        EpisodeDrawer.IsHitTestVisible=false;
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        EpisodeDrawer.IsHitTestVisible = false;
         drawerMotion.Hide();
         drawerParse?.Cancel();
+        drawerThumbCts?.Cancel();
         RestoreFocus();
         await Task.Delay(200);
-        if(drawerOpen) return;
-        EpisodeDrawer.IsVisible=false;
+        if (drawerOpen) return;
+        EpisodeDrawer.IsVisible = false;
         if (drawerQueue != queue || !IsSeries)
         {
             drawerQueue = null;
+            renderedSeasonIndex = int.MinValue;
             drawerRows.Clear();
             EpisodeRows.Children.Clear();
+            SeasonTabs.Children.Clear();
+            SeasonTabsScroll.IsVisible = false;
             DrawerTitle.Text = "";
+        }
+    }
+
+    private void RenderSeasonTabs()
+    {
+        var showTabs = detectedSeasons.Length >= 2;
+        SeasonTabsScroll.IsVisible = showTabs;
+        if (!showTabs)
+        {
+            SeasonTabs.Children.Clear();
+            return;
+        }
+        SeasonTabs.Children.Clear();
+        for (int i = 0; i < detectedSeasons.Length; i++)
+        {
+            var season = detectedSeasons[i];
+            var selected = i == viewedSeasonIndex;
+            var pill = new Button
+            {
+                Content = season.Label,
+                FontSize = 12,
+                Padding = new Thickness(10, 4),
+                CornerRadius = new CornerRadius(12),
+                Background = selected ? amberTintBrush : cardBrush,
+                BorderBrush = selected ? amberBrush : cardBorderBrush,
+                BorderThickness = new Thickness(1),
+                Foreground = selected ? amberBrush : Brushes.LightGray
+            };
+            var capturedIndex = i;
+            pill.Click += (_, _) =>
+            {
+                if (viewedSeasonIndex == capturedIndex) return;
+                viewedSeasonIndex = capturedIndex;
+                renderedSeasonIndex = int.MinValue;
+                drawerHistoryAt = 0;
+                RefreshDrawer();
+            };
+            SeasonTabs.Children.Add(pill);
         }
     }
 
@@ -101,22 +154,50 @@ public partial class MainWindow
             return;
         }
 
-        if (drawerQueue != queue)
+        if (viewedSeasonIndex >= detectedSeasons.Length)
+            viewedSeasonIndex = activeSeasonIndex;
+
+        var viewingOtherSeason = detectedSeasons.Length >= 2 &&
+            viewedSeasonIndex >= 0 && viewedSeasonIndex != activeSeasonIndex;
+
+        if (drawerQueue != queue || renderedSeasonIndex != viewedSeasonIndex || renderedSeasonsRef != detectedSeasons)
         {
             drawerParse?.Cancel();
+            drawerThumbCts?.Cancel();
+            drawerThumbCts = new CancellationTokenSource();
             drawerQueue = queue;
+            renderedSeasonIndex = viewedSeasonIndex;
+            renderedSeasonsRef = detectedSeasons;
             drawerRows.Clear();
             EpisodeRows.Children.Clear();
+
             var series = Episode.Parse(queue[Math.Clamp(currentIndex, 0, queue.Length - 1)].Name).Series;
             DrawerTitle.Text = series.Length == 0 ? "Episodes" : series;
-            for (int index = 0; index < queue.Length; index++)
-                AddDrawerRow(queue[index], index);
+            RenderSeasonTabs();
+
+            if (viewingOtherSeason)
+            {
+                var season = detectedSeasons[viewedSeasonIndex];
+                for (int index = 0; index < season.VideoPaths.Length; index++)
+                {
+                    var path = season.VideoPaths[index];
+                    var item = new QueueItem(Path.GetFileName(path), "", [path]);
+                    AddDrawerRow(item, index, viewedSeasonIndex);
+                }
+            }
+            else
+            {
+                for (int index = 0; index < queue.Length; index++)
+                    AddDrawerRow(queue[index], index, activeSeasonIndex);
+            }
             drawerHistoryAt = 0;
         }
 
         var refreshHistory = Now >= drawerHistoryAt;
         if (refreshHistory) drawerHistoryAt = Now + 1500;
         DrawerRow? pendingParse = null;
+        var thumbToken = drawerThumbCts?.Token ?? CancellationToken.None;
+
         for (int index = 0; index < drawerRows.Count; index++)
         {
             var row = drawerRows[index];
@@ -131,15 +212,20 @@ public partial class MainWindow
                 row.SidecarLanguages = path == null ? [] : Sidecar.Find(path)
                     .Select(subtitle => subtitle.Language).Distinct().ToArray();
             }
+            if (path != null && path != row.ThumbPath)
+            {
+                row.ThumbPath = path;
+                _ = LoadImageAsync(row.Thumb, row.Placeholder, path, preferFolderArtwork: false, showRoot: null, thumbToken);
+            }
             if (path != null && (newPath || refreshHistory))
                 (row.Position, row.Watched, _) = ProgressOf(path);
 
-            var current = index == currentIndex;
+            var current = !viewingOtherSeason && index == currentIndex;
             if (current && Duration > 0) row.Duration = Duration;
             if (path != null && !row.Parsed) pendingParse ??= row;
             var duration = row.Duration;
             var position = current ? player.Time : row.Position;
-            var status = EpisodeStatus(index);
+            var status = viewingOtherSeason ? "" : EpisodeStatus(index);
             var canSend = status.Equals("Send", StringComparison.OrdinalIgnoreCase);
             var badges = new List<string>();
             if (current) badges.Add("Now playing");
@@ -159,17 +245,18 @@ public partial class MainWindow
             var detail = string.Join("  ·  ", badges);
             if (row.Detail.Text != detail) row.Detail.Text = detail;
             row.Open.Background = current ? currentEpisodeBrush : episodeBrush;
-            row.Send.IsVisible = epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
+            row.Send.IsVisible = !viewingOtherSeason && epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
                 transfer.State is "idle" or "sent" or "received";
-            row.Send.Content=Group?"Send to missing":"Send";
-            if(Group) ToolTip.SetTip(row.Open,string.Join("\n",members.Where(m=>m.PeerId!=selfId).Select(m=>$"{m.Name} · {(HasEpisode(m,index)?"Ready":"Missing")}")));
+            row.Send.Content = Group ? "Send to missing" : "Send";
+            if (Group && !viewingOtherSeason)
+                ToolTip.SetTip(row.Open, string.Join("\n", members.Where(m => m.PeerId != selfId).Select(m => $"{m.Name} · {(HasEpisode(m, index) ? "Ready" : "Missing")}")));
         }
 
         if (drawerParse == null && pendingParse?.Path is string pendingPath)
             _ = ParseDrawerRow(pendingParse, pendingPath);
     }
 
-    private void AddDrawerRow(QueueItem item, int index)
+    private void AddDrawerRow(QueueItem item, int index, int seasonIndex)
     {
         var episode = Episode.Parse(item.Name);
         var title = episode.Title.Length == 0 ? item.Name : episode.Title;
@@ -177,7 +264,8 @@ public partial class MainWindow
         {
             Text = episode.Token.Length == 0 || episode.Token == title ? title : $"{episode.Token}  {title}",
             TextTrimming = TextTrimming.CharacterEllipsis,
-            FontWeight = FontWeight.SemiBold
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 13
         };
         var detail = new TextBlock
         {
@@ -185,15 +273,53 @@ public partial class MainWindow
             Foreground = Brushes.LightGray,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var content = new StackPanel { Spacing = 3 };
-        content.Children.Add(label);
-        content.Children.Add(detail);
+
+        var thumbImage = new Image { Stretch = Stretch.UniformToFill };
+        var playGlyph = new Avalonia.Controls.Shapes.Path
+        {
+            Data = (Geometry)this.FindResource("PlayIcon")!,
+            Fill = amberBrush,
+            Width = 12,
+            Height = 14,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.6
+        };
+        var thumbHost = new Grid { Width = 96, Height = 54, Background = drawerThumbBg };
+        thumbHost.Children.Add(playGlyph);
+        thumbHost.Children.Add(thumbImage);
+        var thumbBorder = new Border
+        {
+            Width = 96,
+            Height = 54,
+            CornerRadius = new CornerRadius(4),
+            ClipToBounds = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = thumbHost
+        };
+
+        var textStack = new StackPanel
+        {
+            Spacing = 3,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { label, detail }
+        };
+
+        var rowContent = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 10,
+            Children = { thumbBorder, textStack }
+        };
+        Grid.SetColumn(textStack, 1);
+
         var open = new Button
         {
-            Padding = new Thickness(10, 7),
+            Padding = new Thickness(6, 6, 10, 6),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = content
+            Content = rowContent
         };
         var send = new Button
         {
@@ -204,21 +330,49 @@ public partial class MainWindow
         };
         send.Classes.Add("flat");
         ToolTip.SetTip(open, item.Name);
-        open.Click += (_, _) => SelectEpisode(index);
+        open.Click += (_, _) =>
+        {
+            if (seasonIndex >= 0 && seasonIndex != activeSeasonIndex && seasonIndex < detectedSeasons.Length)
+                SwitchToSeasonEpisode(seasonIndex, index);
+            else
+                SelectEpisode(index);
+        };
         send.Click += (_, _) =>
         {
-            if(!Group) {SelectEpisode(index);return;}
-            if(!host || item.Files is not {Length:>0} paths) return;
-            var missing=guests.Where(x=>!HasEpisode(x.Value,index)).Select(x=>x.Key).ToArray();
-            HideDrawer(); ShowInspector(0);
-            _=StartUpload([paths[0]],0,false,prefs.PreferredOnly,missing);
+            if (seasonIndex != activeSeasonIndex) return;
+            if (!Group) { SelectEpisode(index); return; }
+            if (!host || item.Files is not { Length: > 0 } paths) return;
+            var missing = guests.Where(x => !HasEpisode(x.Value, index)).Select(x => x.Key).ToArray();
+            HideDrawer();
+            ShowInspector(0);
+            _ = StartUpload([paths[0]], 0, false, prefs.PreferredOnly, missing);
         };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         Grid.SetColumn(send, 1);
         grid.Children.Add(open);
         grid.Children.Add(send);
         EpisodeRows.Children.Add(grid);
-        drawerRows.Add(new DrawerRow(item, open, send, detail));
+        drawerRows.Add(new DrawerRow(item, open, send, detail, thumbImage, playGlyph, seasonIndex, index));
+    }
+
+    private void SwitchToSeasonEpisode(int seasonIdx, int episodeIdx)
+    {
+        if (seasonIdx < 0 || seasonIdx >= detectedSeasons.Length) return;
+        var season = detectedSeasons[seasonIdx];
+        if (episodeIdx < 0 || episodeIdx >= season.VideoPaths.Length) return;
+        var selected = season.VideoPaths[episodeIdx];
+        if (!File.Exists(selected)) { Notice("This episode is no longer available."); return; }
+
+        var allKnown = detectedSeasons.SelectMany(s => s.VideoPaths).ToArray();
+        HideDrawer();
+        var subs = Sidecar.Find(selected).Select(s => s.Path).ToArray();
+        var audios = Sidecar.FindAudio(selected).Select(a => a.Path).ToArray();
+        LoadVideo(selected, subs, audios: audios);
+        if (loaded && movie == selected)
+        {
+            SetLocalQueue(allKnown, selected);
+            if (peer == null) playOnLoad = true;
+        }
     }
 
     private async Task ParseDrawerRow(DrawerRow row, string path)

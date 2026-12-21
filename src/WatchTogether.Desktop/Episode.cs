@@ -8,7 +8,11 @@ public sealed record Episode(string Title, string Series, int? Season, int? Numb
     static readonly Regex Numbering = new(
         @"(?<![\p{L}\p{N}])(?:(?:s(?<season>[0-9]{1,3})[ ._-]*e|(?<season>[0-9]{1,3})x|e(?:p(?:isode)?[ ._-]*)?)(?<number>[0-9]{1,4}))(?:(?:[ ._]*e|[ ._]*-[ ._]*e?)(?<last>[0-9]{1,4}))?(?![\p{L}\p{N}])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    static readonly Regex SeasonFolder = new(@"^(?:season|series|s)[ ._-]*([0-9]{1,3})$",
+    static readonly Regex SeasonFolder = new(@"^(?:season|sezon|series|s)[ ._-]*([0-9]{1,3})$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex PrefixedSeasonFolder = new(@"^(?<stem>.+?)[ ._-]+(?:season|sezon|series|s)[ ._-]*0*(?<num>[0-9]{1,3})$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex CompactSeasonFolder = new(@"^(?<stem>[\p{L}][\p{L}\p{N}_ .-]{1,}?)(?:season|sezon|s)0*(?<num>[0-9]{1,2})$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex ReleaseTag = new(
         @"(?<![\p{L}\p{N}])(?:[0-9]{3,4}[pi]|4k|uhd|hdr10\+?|hdr|dolby[ ._-]?vision|dv|web[ ._-]?(?:dl|rip)|blu[ ._-]?ray|bdrip|brrip|hdtv|dvd(?:rip)?|remux|(?:[xh][ ._-]?)26[45]|hevc|avc|av1|aac|dts(?:[ ._-]?hd)?|truehd|(?:e?ac3|ddp?|atmos)|10[ ._-]?bit|proper|repack|multi|dual[ ._-]?audio)(?![\p{L}\p{N}])",
@@ -26,12 +30,24 @@ public sealed record Episode(string Title, string Series, int? Season, int? Numb
         var parent = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(parent))
         {
-            var folder = SeasonFolder.Match(Path.GetFileName(parent));
+            var parentName = Path.GetFileName(parent);
+            var folder = SeasonFolder.Match(parentName);
             if (folder.Success)
             {
                 season ??= Read(folder.Groups[1]);
                 if (series.Length == 0)
                     series = Clean(Path.GetFileName(Path.GetDirectoryName(parent) ?? ""));
+            }
+            else
+            {
+                var prefixed = PrefixedSeasonFolder.Match(parentName);
+                var compact = prefixed.Success ? prefixed : CompactSeasonFolder.Match(parentName);
+                if (compact.Success && Read(compact.Groups["num"]) is int num and > 0)
+                {
+                    season ??= num;
+                    if (series.Length == 0)
+                        series = Clean(compact.Groups["stem"].Value);
+                }
             }
         }
 
@@ -169,8 +185,10 @@ public sealed record Sidecar(string Path, string Language, bool Forced, bool Sdh
         ".ogg", ".opus", ".wav", ".wma", ".aiff", ".aif", ".alac"
     };
 
+    internal static bool IsAudio(string file) => AudioExtensions.Contains(System.IO.Path.GetExtension(file));
+
     internal static Sidecar[] FindAudio(string movie) =>
-        FindCompanions(movie, file => AudioExtensions.Contains(System.IO.Path.GetExtension(file)), ["Audio", "Dubs"]).ToArray();
+        FindCompanions(movie, IsAudio, ["Audio", "Dubs"]).ToArray();
 
     static List<Sidecar> FindCompanions(string movie, Func<string,bool> accepts, string[] folders)
     {

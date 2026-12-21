@@ -107,8 +107,12 @@ public sealed class ReceivedStorage
             count++;
             bytes += candidate.Owned.File.Size;
             var folder=Path.GetDirectoryName(candidate.Owned.File.Path)!;
+            var folderName=Path.GetFileName(folder);
             var parent=Path.GetDirectoryName(folder);
-            if(parent!=null && SeasonPattern.IsMatch(Path.GetFileName(parent))) folder=parent;
+            if(parent!=null && (SeasonPattern.IsMatch(Path.GetFileName(parent)) ||
+                folderName.Equals("Audio",StringComparison.OrdinalIgnoreCase) ||
+                folderName.Equals("Subs",StringComparison.OrdinalIgnoreCase)))
+                folder=parent;
             folders[folder]=folders.GetValueOrDefault(folder)+candidate.Owned.File.Size;
         }
 
@@ -256,8 +260,9 @@ public sealed class ReceivedStorage
 
             var episode = Path.GetDirectoryName(path);
             var season = Path.GetDirectoryName(episode);
-            return episode is not null && season is not null &&
-                EpisodePattern.IsMatch(Path.GetFileName(episode));
+            if (episode is not null && season is not null && EpisodePattern.IsMatch(Path.GetFileName(episode)))
+                return true;
+            return DownloadOrganizer.FindManagedRootAncestor(path) is not null;
         }
         catch (ArgumentException)
         {

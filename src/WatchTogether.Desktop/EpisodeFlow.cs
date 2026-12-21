@@ -32,9 +32,16 @@ internal readonly record struct EpisodeFlow(EpisodeStage Stage, int Percent = 0)
         !host && isEpisode && playing;
 }
 
+internal readonly record struct LocalEpisodeQuery(
+    string Fingerprint,
+    string EpisodeToken = "",
+    string Title = "",
+    long Size = 0);
+
 internal interface ILocalEpisodeLookup
 {
     string? Find(string fingerprint, string episodeToken = "");
+    string? Find(LocalEpisodeQuery query) => Find(query.Fingerprint, query.EpisodeToken);
     bool Matches(string path, string fingerprint);
 }
 
@@ -45,4 +52,90 @@ internal sealed class IndexedEpisodeLookup : ILocalEpisodeLookup
 
     public bool Matches(string path, string fingerprint) =>
         fingerprint.Length == 64 && MediaIdentity.Cached(path) == fingerprint;
+}
+
+internal sealed class LibraryEpisodeLookup : ILocalEpisodeLookup
+{
+    private readonly object _gate = new();
+    private LibraryEntry[] _entries = [];
+
+    public void UpdateEntries(LibraryEntry[] entries)
+    {
+        lock (_gate) _entries = entries;
+    }
+
+    public LibraryEntry[] Snapshot()
+    {
+        lock (_gate) return _entries;
+    }
+
+    public string? Find(string fingerprint, string episodeToken = "") =>
+        Find(new LocalEpisodeQuery(fingerprint, episodeToken));
+
+    public string? Find(LocalEpisodeQuery query)
+    {
+        // 1. Content fingerprint / quick hash first (with episodeToken disambiguation).
+        if (query.Fingerprint.Length == 64)
+        {
+            var indexed = MediaIdentity.Locate(query.Fingerprint, query.EpisodeToken);
+            if (indexed != null) return indexed;
+        }
+
+        // 2. Search indexed user Library + managed Downloads entries.
+        var entries = Snapshot();
+        if (entries.Length == 0) return null;
+
+        var targetTitle = NormalizeTitle(query.Title);
+        var hasToken = !string.IsNullOrEmpty(query.EpisodeToken);
+        var hasSize = query.Size > 0;
+
+        foreach (var entry in entries)
+        {
+            if (hasToken && entry.Parsed.Token != query.EpisodeToken) continue;
+            if (hasSize && entry.Size != query.Size) continue;
+            if (!File.Exists(entry.Path)) continue;
+
+            if (query.Fingerprint.Length == 64)
+            {
+                var fp = MediaIdentity.Cached(entry.Path);
+                if (fp.Length == 0)
+                {
+                    try { fp = MediaIdentity.ComputeAsync(entry.Path, CancellationToken.None).GetAwaiter().GetResult(); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                }
+                if (fp == query.Fingerprint) return entry.Path;
+            }
+            else if (hasSize && targetTitle.Length > 0 && MatchesTitle(entry, targetTitle))
+            {
+                return entry.Path;
+            }
+        }
+        return null;
+    }
+
+    public bool Matches(string path, string fingerprint)
+    {
+        if (fingerprint.Length != 64) return false;
+        var cached = MediaIdentity.Cached(path);
+        if (cached.Length == 64) return cached == fingerprint;
+        if (!File.Exists(path)) return false;
+        try { return MediaIdentity.ComputeAsync(path, CancellationToken.None).GetAwaiter().GetResult() == fingerprint; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static string NormalizeTitle(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        var ep = Episode.Parse(raw);
+        var text = ep.Series.Length > 0 ? ep.Series : ep.Title.Length > 0 ? ep.Title : raw;
+        return SeasonScanner.NormalizeStem(text);
+    }
+
+    private static bool MatchesTitle(LibraryEntry entry, string normalizedTarget)
+    {
+        var series = SeasonScanner.NormalizeStem(entry.Parsed.Series);
+        var title = SeasonScanner.NormalizeStem(entry.Parsed.Title);
+        return (series.Length > 0 && series == normalizedTarget) ||
+            (title.Length > 0 && title == normalizedTarget);
+    }
 }
