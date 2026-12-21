@@ -245,14 +245,14 @@ jobs:
             test -s "$file"
             sha256sum "$file" >> SHA256SUMS
             diff -u <(tail -1 SHA256SUMS) <(tr -d '\r' < "$file.sha256")
-            files+=("$file" "$file.sha256")
+            files+=("$file")
           done
           cat > notes.md <<'EOF'
           Both Windows packages now include the Microsoft Visual C++ runtime required by Iroh networking and the subtitle helper. FFmpeg and ffprobe remain optional downloads for editing and embedding subtitles.
 
           Run the per-user Windows installer or extract the portable ZIP. On Apple Silicon, open the DMG or extract the ZIP.
 
-          Check downloads against SHA256SUMS or the matching .sha256 file.
+          Check your download against the matching filename in SHA256SUMS.
 
           > [!NOTE]
           > **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.

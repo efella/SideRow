@@ -9,7 +9,7 @@ Watch Together is a serverless peer-to-peer video player for Windows x64 and App
 
 ## Download and install v5.0.1
 
-Use the same version on every computer. The [release page](https://github.com/efella/WatchTogether/releases/tag/v5.0.1) includes a matching `.sha256` for each download and [SHA256SUMS](https://github.com/efella/WatchTogether/releases/download/v5.0.1/SHA256SUMS). Compare the SHA-256 digest with `Get-FileHash` in PowerShell or `shasum -a 256` on macOS before opening a download.
+Use the same version on every computer. The [release page](https://github.com/efella/WatchTogether/releases/tag/v5.0.1) lists the checksum for each download in [SHA256SUMS](https://github.com/efella/WatchTogether/releases/download/v5.0.1/SHA256SUMS). Compare the SHA-256 digest with `Get-FileHash` in PowerShell or `shasum -a 256` on macOS before opening a download.
 
 | Platform | Installer | Portable |
 | --- | --- | --- |
