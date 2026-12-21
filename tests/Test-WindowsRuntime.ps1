@@ -23,7 +23,8 @@ function Assert-Loaded([Diagnostics.Process]$child, [string]$relative) {
     $file = Join-Path $Root $relative
     $child.Refresh()
     if ($child.HasExited -or $file -notin $child.Modules.FileName) {
-        throw "Process $($child.Id) did not load $file"
+        $loaded = $child.Modules.FileName | Where-Object { (Split-Path $_ -Leaf) -eq (Split-Path $file -Leaf) }
+        throw "Process $($child.Id) expected $file, found [$loaded]"
     }
     Write-Host "Loaded $file"
 }
@@ -34,7 +35,7 @@ try {
     if (!$reply.Wait(15000) -or !$reply.Result) { throw 'No response from packaged Iroh/subbs-core probe' }
     $helper = Get-Process -Id ([int]$reply.Result)
     Assert-Loaded $helper 'bin\vcruntime140.dll'
-    Assert-Loaded $node 'peer\vcruntime140.dll'
+    Assert-Loaded $node 'peer\node_modules\@number0\iroh-win32-x64-msvc\vcruntime140.dll'
     Assert-Loaded $node 'peer\node_modules\@number0\iroh-win32-x64-msvc\iroh.win32-x64-msvc.node'
     $node.StandardInput.Close()
     if (!$node.WaitForExit(10000) -or $node.ExitCode) { throw 'Runtime probe failed to exit cleanly' }

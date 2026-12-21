@@ -30,7 +30,8 @@ function Find-InnoCompiler {
 }
 
 # Use only the release CRT from the installed Visual Studio redistribution tree.
-# Each executable has its own DLL search directory, separate from the player.
+# libuv loads Iroh with LOAD_WITH_ALTERED_SEARCH_PATH, so its imports
+# resolve beside the native addon. Subbs resolves imports beside its EXE.
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $crt = & $vswhere -products '*' -prerelease -find 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140.dll' |
     ForEach-Object { Get-Item -LiteralPath $_ } |
@@ -94,7 +95,7 @@ try {
     }
     Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
     Invoke-BuildStep $node @('packaging/stage-peer.cjs', $publishDirectory)
-    foreach ($folder in 'bin','peer') {
+    foreach ($folder in 'bin','peer/node_modules/@number0/iroh-win32-x64-msvc') {
         Copy-Item -LiteralPath $crt.FullName -Destination (Join-Path $publishDirectory "$folder/vcruntime140.dll")
     }
     Copy-Item -LiteralPath 'README.md', 'LICENSE', 'THIRD_PARTY_LICENSES.md', 'packaging/licenses' -Destination $publishDirectory -Recurse
@@ -113,7 +114,7 @@ try {
             'WatchTogether.Desktop.exe'
             'bin/subbs-core.exe'
             'bin/vcruntime140.dll'
-            'peer/vcruntime140.dll'
+            'peer/node_modules/@number0/iroh-win32-x64-msvc/vcruntime140.dll'
             'licenses/Subbs-LICENSE.txt'
             'licenses/Subbs-UPSTREAM.md'
             'libvlc/win-x64/libvlc.dll'
