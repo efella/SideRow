@@ -13,11 +13,12 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
-    private sealed class DrawerRow(QueueItem item, Button open, Button send, Border activeBar, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
+    private sealed class DrawerRow(QueueItem item, Button open, Button send, Border activeBar, Border watchedBadge, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
     {
         public readonly QueueItem Item = item;
         public readonly Button Open = open, Send = send;
         public readonly Border ActiveBar = activeBar;
+        public readonly Border WatchedBadge = watchedBadge;
         public readonly TextBlock Detail = detail;
         public readonly Image Thumb = thumb;
         public readonly Control Placeholder = placeholder;
@@ -253,7 +254,6 @@ public partial class MainWindow
             var canSend = status.Equals("Send", StringComparison.OrdinalIgnoreCase);
             var badges = new List<string>();
             if (current) badges.Add("Now playing");
-            if (row.Watched) badges.Add("Watched");
             if (duration > 0)
                 badges.Add(position > 0
                     ? $"{Clock(position, duration >= 3600000)} / {Clock(duration, duration >= 3600000)}"
@@ -269,6 +269,7 @@ public partial class MainWindow
             var detail = string.Join("  ·  ", badges);
             if (row.Detail.Text != detail) row.Detail.Text = detail;
             row.ActiveBar.IsVisible = current;
+            row.WatchedBadge.IsVisible = row.Watched;
             row.Open.Background = current ? currentEpisodeBrush : episodeBrush;
             row.Open.BorderBrush = current ? currentEpisodeBorderBrush : episodeBorderBrush;
             row.Send.IsVisible = !viewingOtherSeason && epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
@@ -325,11 +326,22 @@ public partial class MainWindow
             Child = thumbHost
         };
 
+        var watchedBadge = BuildWatchedBadge(fontSize: 10, padding: new Thickness(6, 1));
+        watchedBadge.IsVisible = false;
+        var labelRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 6,
+            Children = { label }
+        };
+        Grid.SetColumn(watchedBadge, 1);
+        labelRow.Children.Add(watchedBadge);
+
         var textStack = new StackPanel
         {
             Spacing = 3,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { label, detail }
+            Children = { labelRow, detail }
         };
 
         var rowContent = new Grid
@@ -396,7 +408,7 @@ public partial class MainWindow
         grid.Children.Add(open);
         grid.Children.Add(send);
         EpisodeRows.Children.Add(grid);
-        drawerRows.Add(new DrawerRow(item, open, send, activeBar, detail, thumbImage, playGlyph, seasonIndex, index));
+        drawerRows.Add(new DrawerRow(item, open, send, activeBar, watchedBadge, detail, thumbImage, playGlyph, seasonIndex, index));
     }
 
     private void SwitchToSeasonEpisode(int seasonIdx, int episodeIdx)

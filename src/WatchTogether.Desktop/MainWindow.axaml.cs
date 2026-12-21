@@ -563,6 +563,7 @@ public partial class MainWindow : Window
             topUntil = 0;
             ((TranslateTransform)TopHud.RenderTransform!).Y = -TopHud.Height;
         }
+        UpdateSeriesDetailChrome();
         Header.IsVisible = !enter;
         UpdateControlsVisibility();
         FloatingBar.IsVisible = enter;
@@ -598,6 +599,7 @@ public partial class MainWindow : Window
         minimal = !minimal;
         RefreshUpdateBanner();
         Header.IsVisible = !minimal;
+        UpdateSeriesDetailChrome();
         UpdateControlsVisibility();
     }
 
@@ -730,7 +732,11 @@ public partial class MainWindow : Window
         updating = true;
         try
         {
-            if (peer==null && wasPlaying && player.State==VLCState.Ended) ShowAction("end");
+            if (wasPlaying && player.State == VLCState.Ended)
+            {
+                SavePlayback();
+                if (peer == null) ShowAction("end");
+            }
             wasPlaying=player.IsPlaying;
             if (player.State == VLCState.Error) Banner("Playback failed. Try opening another file.");
             if (ticks++ % 5 == 0)

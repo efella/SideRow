@@ -26,7 +26,11 @@ internal sealed record LibraryCard(
     string[] AllVideoPaths,
     long LatestUpdated,
     long ResumePosition,
-    long ResumeDuration);
+    long ResumeDuration,
+    int WatchedCount = 0)
+{
+    public bool IsFullyWatched => EpisodeCount > 0 && WatchedCount >= EpisodeCount;
+}
 
 internal sealed record ContinueWatchingItem(
     string Path,
@@ -35,7 +39,8 @@ internal sealed record ContinueWatchingItem(
     long Position,
     long Duration,
     long Updated,
-    bool IsSeries);
+    bool IsSeries,
+    string? SeriesCardId = null);
 
 internal sealed record LibrarySnapshot(
     LibraryCard[] Cards,
@@ -115,23 +120,9 @@ internal static class LibraryService
             progressByPath[entry.Path] = progressLookup(entry.Path);
         }
 
-        var continueWatching = entries
-            .Select(e => (Entry: e, Progress: progressByPath[e.Path]))
-            .Where(x => !x.Progress.Watched && x.Progress.Position > 0)
-            .OrderByDescending(x => x.Progress.Updated)
-            .Take(10)
-            .Select(x =>
-            {
-                var ep = x.Entry.Parsed;
-                var isSeries = ep.Number != null;
-                var title = isSeries && ep.Series.Length > 0 ? ep.Series : ep.Title.Length > 0 ? ep.Title : Path.GetFileNameWithoutExtension(x.Entry.Path);
-                var badge = isSeries && ep.Token.Length > 0 ? ep.Token : "Movie";
-                return new ContinueWatchingItem(x.Entry.Path, title, badge, x.Progress.Position, x.Progress.Duration, x.Progress.Updated, isSeries);
-            })
-            .ToArray();
-
         var cards = new List<LibraryCard>();
         var seriesGroups = new Dictionary<string, List<LibraryEntry>>(StringComparer.OrdinalIgnoreCase);
+        var seriesCardIdByPath = new Dictionary<string, string>(Paths);
 
         foreach (var entry in entries)
         {
@@ -144,10 +135,12 @@ internal static class LibraryService
                 if (!seriesGroups.TryGetValue(key, out var list))
                     seriesGroups[key] = list = [];
                 list.Add(entry);
+                seriesCardIdByPath[entry.Path] = "series:" + key;
             }
             else
             {
                 var p = progressByPath[entry.Path];
+                var inProgress = PlaybackHistory.IsInProgress(p.Position, p.Duration);
                 var title = entry.Parsed.Title.Length > 0
                     ? entry.Parsed.Title
                     : Path.GetFileNameWithoutExtension(entry.Path);
@@ -165,10 +158,27 @@ internal static class LibraryService
                     1,
                     [entry.Path],
                     p.Updated,
-                    p.Watched ? 0 : p.Position,
-                    p.Duration));
+                    inProgress ? p.Position : 0,
+                    p.Duration,
+                    p.Watched ? 1 : 0));
             }
         }
+
+        var continueWatching = entries
+            .Select(e => (Entry: e, Progress: progressByPath[e.Path]))
+            .Where(x => PlaybackHistory.IsInProgress(x.Progress.Position, x.Progress.Duration))
+            .OrderByDescending(x => x.Progress.Updated)
+            .Take(10)
+            .Select(x =>
+            {
+                var ep = x.Entry.Parsed;
+                var isSeries = ep.Number != null;
+                var title = isSeries && ep.Series.Length > 0 ? ep.Series : ep.Title.Length > 0 ? ep.Title : Path.GetFileNameWithoutExtension(x.Entry.Path);
+                var badge = isSeries && ep.Token.Length > 0 ? ep.Token : "Movie";
+                seriesCardIdByPath.TryGetValue(x.Entry.Path, out var seriesCardId);
+                return new ContinueWatchingItem(x.Entry.Path, title, badge, x.Progress.Position, x.Progress.Duration, x.Progress.Updated, isSeries, seriesCardId);
+            })
+            .ToArray();
 
         foreach (var (key, list) in seriesGroups)
         {
@@ -177,22 +187,40 @@ internal static class LibraryService
                 ?? InferSeriesNameFromFolder(ordered[0].Path, ordered[0].Root);
             var seasons = ordered.Select(e => e.Parsed.Season ?? 1).Distinct().Count();
             var epCount = ordered.Length;
-            var latestEntry = ordered
-                .Select(e => (Entry: e, Progress: progressByPath[e.Path]))
-                .Where(x => !x.Progress.Watched && x.Progress.Position > 0)
-                .OrderByDescending(x => x.Progress.Updated)
-                .FirstOrDefault();
-            var primary = latestEntry.Entry ?? ordered[0];
-            var primaryProg = latestEntry.Entry != null ? latestEntry.Progress : progressByPath[primary.Path];
+            var episodeInfos = ordered.Select(e =>
+            {
+                var pr = progressByPath[e.Path];
+                return new SeriesEpisodeInfo(
+                    e.Path,
+                    e.Parsed.Token,
+                    e.Parsed.Title,
+                    SeriesDetailLogic.FormatEpisodeDisplayTitle(e.Parsed, e.Path),
+                    e.Parsed.Season ?? 1,
+                    e.Parsed.Number,
+                    e.IsDownload,
+                    pr.Position,
+                    pr.Duration,
+                    pr.Watched,
+                    pr.Updated);
+            }).ToArray();
+            var action = SeriesDetailLogic.SelectPrimaryAction(episodeInfos);
+            var primary = ordered.First(e => Paths.Equals(e.Path, action.Target.Path));
+            var primaryProg = progressByPath[primary.Path];
             var artworkRoot = FindShowRoot(primary.Path, primary.Root);
             var isDownload = ordered.Any(e => e.IsDownload);
+            var watchedCount = episodeInfos.Count(e => e.Watched);
             var seasonLabel = seasons == 1 ? "1 Season" : $"{seasons} Seasons";
             var epLabel = epCount == 1 ? "1 Episode" : $"{epCount} Episodes";
+            var subtitle = watchedCount == 0
+                ? $"{seasonLabel} · {epLabel}"
+                : watchedCount >= epCount
+                    ? $"{seasonLabel} · {epLabel} · Watched"
+                    : $"{seasonLabel} · {epLabel} · {watchedCount}/{epCount} Watched";
             cards.Add(new LibraryCard(
                 "series:" + key,
                 LibraryKind.Series,
                 title,
-                $"{seasonLabel} · {epLabel}",
+                subtitle,
                 primary.Path,
                 artworkRoot,
                 isDownload,
@@ -200,8 +228,9 @@ internal static class LibraryService
                 epCount,
                 ordered.Select(e => e.Path).ToArray(),
                 ordered.Max(e => progressByPath[e.Path].Updated),
-                primaryProg.Watched ? 0 : primaryProg.Position,
-                primaryProg.Duration));
+                PlaybackHistory.IsInProgress(primaryProg.Position, primaryProg.Duration) ? primaryProg.Position : 0,
+                primaryProg.Duration,
+                watchedCount));
         }
 
         var sortedCards = cards

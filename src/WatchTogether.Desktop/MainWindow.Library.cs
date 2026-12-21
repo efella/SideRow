@@ -84,6 +84,7 @@ public partial class MainWindow
         }
 
         UpdateFilterTabs();
+        SetupSeriesDetail();
         if (useHistory)
             RefreshLibrary();
     }
@@ -234,12 +235,31 @@ public partial class MainWindow
                     librarySnapshot = snapshot;
                     episodeLookup.UpdateEntries(snapshot.AllEntries);
                     var populated = hasUserFolders || snapshot.Cards.Length > 0;
-                    EmptyHero.IsVisible = !populated;
-                    LibraryView.IsVisible = populated;
+                    if (activeSeriesCardId != null)
+                    {
+                        var activeCard = snapshot.Cards.FirstOrDefault(c => c.Id == activeSeriesCardId);
+                        if (activeCard != null)
+                        {
+                            EmptyHero.IsVisible = false;
+                            LibraryView.IsVisible = false;
+                            SeriesDetailView.IsVisible = true;
+                            OpenSeriesDetail(activeCard, preserveSeasonNumber: activeSeriesSeasonNumber);
+                        }
+                        else
+                        {
+                            CloseSeriesDetail(refreshLibrary: false);
+                        }
+                    }
+                    else
+                    {
+                        SeriesDetailView.IsVisible = false;
+                        EmptyHero.IsVisible = !populated;
+                        LibraryView.IsVisible = populated;
+                    }
                     LibrarySearchBox.IsVisible = snapshot.Cards.Length >= 8;
                     if (snapshot.Cards.Length < 8 && librarySearch.Length > 0)
                         LibrarySearchBox.Text = "";
-                    if (populated)
+                    if (populated && !SeriesDetailView.IsVisible)
                         RenderLibraryGrid();
                     if (snapshot.AllEntries.Length > 0)
                         IndexLibrary(snapshot.AllEntries.Select(e => e.Path).ToArray());
@@ -269,18 +289,68 @@ public partial class MainWindow
         libraryThumbCts = new CancellationTokenSource();
     }
 
-    private MenuItem[] BuildCardMenuItems(string path, string[]? knownPaths, bool hasResume, bool allowRemoveContinue)
+    private MenuItem[] BuildCardMenuItems(
+        string path,
+        string[]? knownPaths,
+        bool hasResume,
+        bool allowRemoveContinue,
+        LibraryCard? seriesCard = null,
+        bool isWatched = false,
+        string[]? watchedTargets = null,
+        bool canMarkWatched = true,
+        bool canMarkUnwatched = false)
     {
         var items = new List<MenuItem>();
-        var primary = new MenuItem { Header = hasResume ? "Resume" : "Play" };
-        primary.Click += async (_, _) => await OpenLibraryPathAsync(path, knownPaths, startFromBeginning: false);
+        if (seriesCard != null)
+        {
+            var view = new MenuItem { Header = "View series" };
+            view.Click += (_, _) => OpenSeriesDetail(seriesCard);
+            items.Add(view);
+        }
+
+        var primaryLabel = seriesCard != null && !allowRemoveContinue
+            ? SeriesPlayActionLabel(seriesCard)
+            : (hasResume ? "Resume" : "Play");
+        var primary = new MenuItem { Header = primaryLabel };
+        primary.Click += async (_, _) => await OpenLibraryPathAsync(
+            path,
+            knownPaths ?? seriesCard?.AllVideoPaths,
+            startFromBeginning: false,
+            autoPlay: true);
         items.Add(primary);
 
         if (hasResume)
         {
             var restart = new MenuItem { Header = "Start from beginning" };
-            restart.Click += async (_, _) => await OpenLibraryPathAsync(path, knownPaths, startFromBeginning: true);
+            restart.Click += async (_, _) => await OpenLibraryPathAsync(
+                path,
+                knownPaths ?? seriesCard?.AllVideoPaths,
+                startFromBeginning: true,
+                autoPlay: true);
             items.Add(restart);
+        }
+
+        var targets = watchedTargets ?? knownPaths ?? [path];
+        if (seriesCard != null && !allowRemoveContinue)
+        {
+            if (canMarkWatched)
+            {
+                var markAll = new MenuItem { Header = "Mark as watched" };
+                markAll.Click += (_, _) => SetWatchedStatus(targets, true);
+                items.Add(markAll);
+            }
+            if (canMarkUnwatched)
+            {
+                var unmarkAll = new MenuItem { Header = "Mark as unwatched" };
+                unmarkAll.Click += (_, _) => SetWatchedStatus(targets, false);
+                items.Add(unmarkAll);
+            }
+        }
+        else
+        {
+            var toggle = new MenuItem { Header = isWatched ? "Mark as unwatched" : "Mark as watched" };
+            toggle.Click += (_, _) => SetWatchedStatus(targets, !isWatched);
+            items.Add(toggle);
         }
 
         var reveal = new MenuItem { Header = OperatingSystem.IsMacOS() ? "Reveal in Finder" : "Open folder" };
@@ -295,6 +365,23 @@ public partial class MainWindow
         }
 
         return items.ToArray();
+    }
+
+    private string SeriesPlayActionLabel(LibraryCard seriesCard)
+    {
+        try
+        {
+            var state = SeriesDetailLogic.Build(seriesCard, null, path =>
+            {
+                var d = ProgressDetailsOf(path);
+                return new PlaybackProgress(d.Position, d.Duration, d.Watched, d.Updated);
+            });
+            return state.PrimaryAction.Label;
+        }
+        catch (Exception)
+        {
+            return "Play";
+        }
     }
 
     private Border BuildMediaCard(
@@ -312,7 +399,14 @@ public partial class MainWindow
         bool showProgressAlways,
         bool allowRemoveContinue,
         Thickness? margin,
-        CancellationToken token)
+        CancellationToken token,
+        Action? onClickOverride = null,
+        LibraryCard? seriesCard = null,
+        bool showWatchedBadge = false,
+        bool isWatched = false,
+        string[]? watchedTargets = null,
+        bool canMarkWatched = true,
+        bool canMarkUnwatched = false)
     {
         var image = new Image { Stretch = Stretch.UniformToFill };
         var playGlyph = new Avalonia.Controls.Shapes.Path
@@ -388,6 +482,15 @@ public partial class MainWindow
             });
         }
 
+        if (showWatchedBadge)
+        {
+            var watchedBadge = BuildWatchedBadge(fontSize: 10, padding: new Thickness(6, 2));
+            watchedBadge.HorizontalAlignment = HorizontalAlignment.Left;
+            watchedBadge.VerticalAlignment = VerticalAlignment.Top;
+            watchedBadge.Margin = new Thickness(8);
+            thumbBox.Children.Add(watchedBadge);
+        }
+
         var hasResume = resumePosition > 0;
         if (showProgressAlways || (resumePosition > 0 && resumeDuration > 0))
         {
@@ -439,7 +542,11 @@ public partial class MainWindow
             Cursor = new Cursor(StandardCursorType.Hand),
             Content = new StackPanel { Children = { thumbBorder, info } }
         };
-        openBtn.Click += async (_, _) => await OpenLibraryPathAsync(primaryPath, knownPaths);
+        openBtn.Click += async (_, _) =>
+        {
+            if (onClickOverride != null) onClickOverride();
+            else await OpenLibraryPathAsync(primaryPath, knownPaths, startFromBeginning: false, autoPlay: true);
+        };
 
         var moreBtn = new Button
         {
@@ -474,7 +581,7 @@ public partial class MainWindow
             e.Handled = true;
             var flyout = new MenuFlyout
             {
-                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue),
+                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched),
                 Placement = PlacementMode.BottomEdgeAlignedRight
             };
             flyout.ShowAt(moreBtn);
@@ -492,7 +599,7 @@ public partial class MainWindow
             Child = new Grid { Children = { openBtn, moreBtn } },
             ContextMenu = new ContextMenu
             {
-                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue)
+                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched)
             }
         };
         outer.PointerEntered += (_, _) =>
@@ -528,13 +635,17 @@ public partial class MainWindow
                 ? $"{Clock(item.Position, item.Duration >= 3600000)} / {Clock(item.Duration, item.Duration >= 3600000)}"
                 : Clock(item.Position, item.Position >= 3600000);
             var badge = item.IsSeries && !string.IsNullOrEmpty(item.Badge) ? item.Badge : null;
+            var seriesCard = item.SeriesCardId != null
+                ? librarySnapshot.Cards.FirstOrDefault(c => c.Id == item.SeriesCardId)
+                : null;
+            var prog = ProgressDetailsOf(item.Path);
             ContinueRow.Children.Add(BuildMediaCard(
                 thumbWidth: 248,
                 thumbHeight: 140,
                 title: item.Title,
                 subtitle: timeText,
                 primaryPath: item.Path,
-                knownPaths: null,
+                knownPaths: seriesCard?.AllVideoPaths,
                 showRoot: null,
                 badgeText: badge,
                 badgeAlign: HorizontalAlignment.Left,
@@ -543,7 +654,10 @@ public partial class MainWindow
                 showProgressAlways: true,
                 allowRemoveContinue: true,
                 margin: null,
-                token: token));
+                token: token,
+                seriesCard: seriesCard,
+                isWatched: prog.Watched,
+                watchedTargets: [item.Path]));
         }
     }
 
@@ -580,6 +694,7 @@ public partial class MainWindow
         var token = libraryThumbCts?.Token ?? CancellationToken.None;
         foreach (var item in filtered)
         {
+            var isSeriesCard = item.Kind == LibraryKind.Series;
             LibraryGrid.Children.Add(BuildMediaCard(
                 thumbWidth: 236,
                 thumbHeight: 133,
@@ -593,9 +708,16 @@ public partial class MainWindow
                 resumePosition: item.ResumePosition,
                 resumeDuration: item.ResumeDuration,
                 showProgressAlways: false,
-                allowRemoveContinue: item.ResumePosition > 0,
+                allowRemoveContinue: !isSeriesCard && item.ResumePosition > 0,
                 margin: new Thickness(0, 0, 12, 12),
-                token: token));
+                token: token,
+                onClickOverride: isSeriesCard ? () => OpenSeriesDetail(item) : null,
+                seriesCard: isSeriesCard ? item : null,
+                showWatchedBadge: item.IsFullyWatched,
+                isWatched: item.IsFullyWatched,
+                watchedTargets: item.AllVideoPaths,
+                canMarkWatched: !item.IsFullyWatched,
+                canMarkUnwatched: item.WatchedCount > 0));
         }
     }
 
@@ -616,7 +738,7 @@ public partial class MainWindow
         catch (Exception) { }
     }
 
-    private async Task OpenLibraryPathAsync(string path, string[]? knownPaths, bool startFromBeginning = false)
+    private async Task OpenLibraryPathAsync(string path, string[]? knownPaths, bool startFromBeginning = false, bool autoPlay = false)
     {
         if (closed || !File.Exists(path))
         {
@@ -626,13 +748,19 @@ public partial class MainWindow
         }
         try
         {
+            CancelSeriesDetailWork();
             var file = await StorageProvider.TryGetFileFromPathAsync(path);
             if (closed || file == null) return;
             libraryKnownPaths = knownPaths ?? librarySnapshot.AllEntries.Select(e => e.Path).ToArray();
             if (startFromBeginning) skipNextResume = true;
             OpenFiles([file]);
-            if (loaded && movie == path && knownPaths is { Length: > 0 })
-                SetLocalQueue(knownPaths, path);
+            if (loaded && movie == path)
+            {
+                if (knownPaths is { Length: > 0 })
+                    SetLocalQueue(knownPaths, path);
+                if (autoPlay && peer == null)
+                    playOnLoad = true;
+            }
         }
         catch (Exception) { Notice("Unable to open this file."); }
     }
@@ -653,6 +781,7 @@ public partial class MainWindow
         sidecars.Clear();
         audioSidecars.Clear();
         Video.IsVisible = false;
+        CloseSeriesDetail(refreshLibrary: false);
         EmptyState.IsVisible = true;
         SetLoaded(false);
         Title = "Watch Together";

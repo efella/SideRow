@@ -2,8 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using LibVLCSharp.Shared;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using static WatchTogether.Desktop.TimelineSync;
 
@@ -14,14 +12,8 @@ public partial class MainWindow
     private long? heard,seen,loopA,loopB;
     private long loopGate;
     private string? memoryFile;
-    private sealed record PlaybackMemory(long Position,int Audio,int Subtitle,long AudioUs,long SubtitleUs,bool Watched=false,long Updated=0,long Duration=0);
-    private bool watched;
-    private string HistoryPath(string source)
-    {
-        var info=new FileInfo(source);
-        var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}")));
-        return Path.Combine(testStorage??Path.GetDirectoryName(PreferencesFile)!,"playback",key+".json");
-    }
+    private string HistoryRoot => testStorage ?? Path.GetDirectoryName(PreferencesFile)!;
+    private string HistoryPath(string source) => PlaybackHistory.HistoryFilePath(HistoryRoot, source);
 
     private (long Position,bool Watched,long Updated) ProgressOf(string path)
     {
@@ -31,14 +23,9 @@ public partial class MainWindow
 
     private (long Position,long Duration,bool Watched,long Updated) ProgressDetailsOf(string path)
     {
-        try
-        {
-            var file=HistoryPath(path);
-            if(useHistory && prefs.Remember && File.Exists(file) && JsonSerializer.Deserialize<PlaybackMemory>(File.ReadAllText(file)) is {} item)
-                return (item.Position,item.Duration,item.Watched,item.Updated);
-        }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException) {}
-        return default;
+        if(!useHistory) return default;
+        var p=PlaybackHistory.ReadProgress(HistoryRoot,path);
+        return (prefs.Remember?p.Position:0,p.Duration,p.Watched,p.Updated);
     }
     private PlaybackMemory? pending;
     private bool resumePosition;
@@ -61,20 +48,34 @@ public partial class MainWindow
         resumeAttempt=0;
         memoryFile=null;
         saveAt=Now+15000;
-        if(early || !useHistory || !prefs.Remember) return;
+        if(early || !useHistory) return;
         try
         {
-            memoryFile=HistoryPath(source);
-            if(skipNextResume)
+            var priorProgress=PlaybackHistory.ReadProgress(HistoryRoot,source);
+            watched=priorProgress.Watched;
+            if(!prefs.Remember)
             {
                 skipNextResume=false;
-                pending=null;
                 resumePosition=false;
                 return;
             }
-            if(File.Exists(memoryFile)) pending=JsonSerializer.Deserialize<PlaybackMemory>(File.ReadAllText(memoryFile));
-            watched=pending?.Watched==true;
-            resumePosition=pending!=null && peer==null;
+            memoryFile=HistoryPath(source);
+            var existing=PlaybackHistory.ReadMemory(HistoryRoot,source);
+            if(skipNextResume)
+            {
+                skipNextResume=false;
+                resumePosition=false;
+                if(existing!=null) pending=existing with { Position=0 };
+                return;
+            }
+            if(existing!=null)
+            {
+                pending=PlaybackHistory.IsNearEnd(existing.Position,existing.Duration)
+                    ? existing with { Position=0 }
+                    : existing;
+                watched|=existing.Watched;
+            }
+            resumePosition=pending!=null && pending.Position>0 && peer==null;
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException) { pending=null; }
     }
@@ -82,31 +83,49 @@ public partial class MainWindow
     private void ClearResumeProgress(string path)
     {
         if(!useHistory) return;
-        try
-        {
-            var file=HistoryPath(path);
-            if(File.Exists(file)) File.Delete(file);
-        }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
+        PlaybackHistory.ClearResumePosition(HistoryRoot,path);
         RefreshLibrary();
+    }
+
+    private void SetWatchedStatus(IEnumerable<string> paths,bool isWatched)
+    {
+        var targets=paths.Where(p=>!string.IsNullOrWhiteSpace(p))
+            .Distinct(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal)
+            .ToArray();
+        if(targets.Length==0) return;
+        if(useHistory) PlaybackHistory.SetWatchedBatch(HistoryRoot,targets,isWatched);
+        if(loaded && !string.IsNullOrEmpty(movie))
+        {
+            var comparer=OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal;
+            var fullMovie=Path.GetFullPath(movie);
+            if(targets.Any(p=>comparer.Equals(Path.GetFullPath(p),fullMovie)))
+                watched=isWatched;
+        }
+        drawerHistoryAt=0;
+        if(drawerOpen) RefreshDrawer();
+        if(SeriesDetailView.IsVisible && activeSeriesCardId!=null)
+            RefreshActiveSeriesDetailInPlace();
+        if(useHistory) RefreshLibrary();
     }
 
     private void SavePlayback()
     {
-        if(!loaded || memoryFile==null || pending!=null || Duration<=0 || player.State==VLCState.Error) return;
+        if(!loaded || string.IsNullOrEmpty(movie) || !useHistory || !prefs.Remember || memoryFile==null || pending!=null || Duration<=0 || player.State==VLCState.Error) return;
         var time=player.Time;
-        watched|=player.State==VLCState.Ended || time>=Duration*.95;
-        var data=new PlaybackMemory(time>3000 && Duration-time>5000?time:0,player.AudioTrack,player.Spu,player.AudioDelay,player.SpuDelay,watched,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),Duration);
+        var completedNow=PlaybackHistory.ShouldAutoMarkWatched(time,Duration,player.State==VLCState.Ended);
+        var wasWatched=watched;
+        watched|=completedNow;
+        var savedPos=PlaybackHistory.ComputeSavedPosition(time,Duration,completedNow);
+        var data=new PlaybackMemory(savedPos,player.AudioTrack,player.Spu,player.AudioDelay,player.SpuDelay,watched,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),Duration);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(memoryFile)!);
-            var tmp=memoryFile+"."+Environment.ProcessId+".tmp";
-            File.WriteAllText(tmp,JsonSerializer.Serialize(data));
-            File.Move(tmp,memoryFile,true);
+            PlaybackHistory.SavePlayback(HistoryRoot,movie,data);
+            if(!wasWatched && watched) drawerHistoryAt=0;
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException) { memoryFile=null; Notice("Could not save playback history."); }
     }
 
+    private bool watched;
     private void RememberTick()
     {
         if(pending is {} saved && Duration>0 &&
@@ -140,6 +159,11 @@ public partial class MainWindow
             player.SetSpuDelay(saved.SubtitleUs);
             pending=null;
         }
+        if(pending==null && !watched && Duration>0 && PlaybackHistory.ShouldAutoMarkWatched(player.Time,Duration,player.State==VLCState.Ended))
+        {
+            SavePlayback();
+            saveAt=Now+15000;
+        }
         if(Now>=saveAt) { SavePlayback();saveAt=Now+15000; }
         if (loopA is long a && loopB is long b && player.IsPlaying && player.Time>=b && Now>=loopGate)
         {
@@ -160,6 +184,7 @@ public partial class MainWindow
         if(browser.IsVisible) return false;
         if(e.KeyModifiers==(DesktopKeys.Primary|KeyModifiers.Shift) && e.Key==Key.O) return Handle(()=>_ = PickFolder());
         if(e.Key==Key.Escape && Inspector.IsVisible) return Handle(ToggleInspector);
+        if(e.Key==Key.Escape && !loaded && !browser.IsVisible && SeriesDetailView.IsVisible) return Handle(()=>CloseSeriesDetail());
         if(e.KeyModifiers==KeyModifiers.None && e.Key==Key.T) return Handle(Pin);
         if(!loaded) return false;
         if(e.Key is Key.Left or Key.Right && (e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == DesktopKeys.Primary))

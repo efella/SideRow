@@ -315,6 +315,137 @@ public partial class MainWindow
             var hinted = DownloadOrganizer.InsertPathWrapHints(@"C:\A\B");
             Check(hinted == "C:\\\u200BA\\\u200BB" && DownloadOrganizer.InsertPathWrapHints("/a/b") == "/\u200Ba/\u200Bb",
                 "InsertPathWrapHints must insert zero-width space only after path separators.");
+
+            // 8. Persistent watched status (90% threshold, EOF, manual toggle, bulk mark, re-watch) & Series Detail CTA/season logic
+            Check(!PlaybackHistory.ShouldAutoMarkWatched(89_999, 100_000, false),
+                "89.999% must NOT auto-mark as watched.");
+            Check(PlaybackHistory.ShouldAutoMarkWatched(90_000, 100_000, false),
+                "90% must auto-mark as watched.");
+            Check(PlaybackHistory.ShouldAutoMarkWatched(10_000, 100_000, true),
+                "EOF must auto-mark as watched regardless of position.");
+            Check(PlaybackHistory.ComputeSavedPosition(40_000, 100_000, false) == 40_000,
+                "In-progress position below 90% must be saved.");
+            Check(PlaybackHistory.ComputeSavedPosition(90_000, 100_000, true) == 0,
+                "Completed position must clear saved resume timestamp.");
+            Check(PlaybackHistory.ComputeSavedPosition(96_000, 100_000, false) == 0,
+                "Near-EOF position within 5 s must clear saved resume timestamp.");
+
+            var histStore = Directory.CreateDirectory(Path.Combine(root, "hist-store")).FullName;
+            var watchSeriesRoot = Directory.CreateDirectory(Path.Combine(root, "watch-lib", "Show")).FullName;
+            var ws1 = Directory.CreateDirectory(Path.Combine(watchSeriesRoot, "Season 1")).FullName;
+            var ws2 = Directory.CreateDirectory(Path.Combine(watchSeriesRoot, "Season 2")).FullName;
+            var wEp1 = Path.Combine(ws1, "Show.S01E01.Pilot.mkv");
+            var wEp2 = Path.Combine(ws1, "Show.S01E02.Second.mkv");
+            var wEp3 = Path.Combine(ws1, "Show.S01E03.Third.mkv");
+            var wEp4 = Path.Combine(ws2, "Show.S02E01.Return.mkv");
+            foreach (var f in new[] { wEp1, wEp2, wEp3, wEp4 })
+                File.WriteAllBytes(f, [1, 2, 3, 4, 5, 6, 7, 8]);
+
+            PlaybackHistory.ResetCache();
+            PlaybackHistory.SavePlayback(histStore, wEp1, new PlaybackMemory(40_000, 1, 2, 0, 0, false, 100, 100_000));
+            var p1 = PlaybackHistory.ReadProgress(histStore, wEp1);
+            Check(p1.Position == 40_000 && !p1.Watched && p1.IsInProgress && p1.Duration == 100_000,
+                "Partial playback must persist as in-progress and unwatched.");
+
+            PlaybackHistory.SetWatchedBatch(histStore, [wEp1], true, timestampMs: 200);
+            var p1Watched = PlaybackHistory.ReadProgress(histStore, wEp1);
+            Check(p1Watched.Watched && p1Watched.Position == 0 && !p1Watched.IsInProgress && p1Watched.Duration == 100_000,
+                "Manual mark-as-watched must set Watched=true and clear stale resume position while keeping duration.");
+
+            // Re-watching a watched episode partway through tracks new position while preserving Watched=true.
+            PlaybackHistory.SavePlayback(histStore, wEp1, new PlaybackMemory(30_000, 1, 2, 0, 0, true, 300, 100_000));
+            var p1Rewatch = PlaybackHistory.ReadProgress(histStore, wEp1);
+            Check(p1Rewatch.Watched && p1Rewatch.Position == 30_000 && p1Rewatch.IsInProgress,
+                "Re-watching a watched episode partway through must track new in-progress position.");
+
+            // Legacy near-EOF watched file -> Mark as unwatched clears near-EOF resume position.
+            PlaybackHistory.SavePlayback(histStore, wEp2, new PlaybackMemory(96_000, 1, 2, 0, 0, true, 400, 100_000));
+            PlaybackHistory.SetWatchedBatch(histStore, [wEp2], false, timestampMs: 500);
+            var p2Unwatched = PlaybackHistory.ReadProgress(histStore, wEp2);
+            Check(!p2Unwatched.Watched && p2Unwatched.Position == 0 && !p2Unwatched.IsInProgress,
+                "Marking near-EOF episode unwatched must clear resume position so it starts at 00:00.");
+
+            // Bulk mark Season 1 watched & verify persistence across cache reset (app restart simulation).
+            PlaybackHistory.SetWatchedBatch(histStore, [wEp1, wEp2, wEp3], true, timestampMs: 600);
+            PlaybackHistory.ResetCache();
+            Check(PlaybackHistory.ReadProgress(histStore, wEp1).Watched &&
+                  PlaybackHistory.ReadProgress(histStore, wEp2).Watched &&
+                  PlaybackHistory.ReadProgress(histStore, wEp3).Watched &&
+                  !PlaybackHistory.ReadProgress(histStore, wEp4).Watched,
+                "Bulk season mark-watched must persist across restart without affecting Season 2.");
+            Check(!File.Exists(PlaybackHistory.HistoryFilePath(histStore, wEp3)),
+                "Marking an unplayed episode watched must NOT create a synthetic playback/<hash>.json with dummy track IDs.");
+
+            // LibraryService reflects watched count, excludes completed episodes from Continue Watching, and populates SeriesCardId.
+            PlaybackHistory.SavePlayback(histStore, wEp4, new PlaybackMemory(25_000, 1, 2, 0, 0, false, 700, 100_000));
+            var watchSnap = LibraryService.Scan([Path.Combine(root, "watch-lib")], [], path =>
+            {
+                var pr = PlaybackHistory.ReadProgress(histStore, path);
+                return (pr.Position, pr.Duration, pr.Watched, pr.Updated);
+            });
+            var showCard = watchSnap.Cards.Single(c => c.Kind == LibraryKind.Series);
+            Check(showCard.WatchedCount == 3 && showCard.EpisodeCount == 4 && showCard.Subtitle.Contains("3/4 Watched"),
+                $"Expected 3/4 Watched on series card, got: {showCard.Subtitle}");
+            Check(watchSnap.ContinueWatching.Length == 1 &&
+                  watchSnap.ContinueWatching[0].Path == wEp4 &&
+                  watchSnap.ContinueWatching[0].SeriesCardId == showCard.Id,
+                "Continue Watching must exclude watched episodes and attach SeriesCardId to active episodes.");
+
+            // Bulk mark show unwatched & verify persistence across restart.
+            PlaybackHistory.SetWatchedBatch(histStore, [wEp1, wEp2, wEp3, wEp4], false, timestampMs: 800);
+            PlaybackHistory.ResetCache();
+            Check(new[] { wEp1, wEp2, wEp3, wEp4 }.All(f => !PlaybackHistory.ReadProgress(histStore, f).Watched),
+                "Bulk show mark-unwatched must persist across restart.");
+
+            // Series Detail CTA & default active season selection
+            static SeriesEpisodeInfo Ep(int s, int e, bool watched, long pos = 0, long dur = 100_000, long upd = 0) =>
+                new($"/show/S{s:00}/Show.S{s:00}E{e:00}.mkv", $"S{s:00}E{e:00}", $"Episode {e}", $"S{s:00}E{e:00} · Episode {e}", s, e, false, pos, dur, watched, upd);
+
+            // Case A: in-progress S01E05
+            var caseA = SeriesDetailLogic.BuildFromEpisodes("s:a", "Show", null, false,
+            [
+                Ep(1, 1, true), Ep(1, 2, true), Ep(1, 3, true), Ep(1, 4, true),
+                Ep(1, 5, false, pos: 45_000, dur: 100_000, upd: 500), Ep(1, 6, false),
+                Ep(2, 1, false)
+            ]);
+            Check(caseA.PrimaryAction.Label == "Continue S01E05" && caseA.PrimaryAction.IsResume && caseA.DefaultSeasonIndex == 0,
+                $"Case A expected Continue S01E05 on Season 1, got {caseA.PrimaryAction.Label} (season idx {caseA.DefaultSeasonIndex}).");
+
+            // Case B: S01E01..S01E05 watched, S01E06 unwatched
+            var caseB = SeriesDetailLogic.BuildFromEpisodes("s:b", "Show", null, false,
+            [
+                Ep(1, 1, true), Ep(1, 2, true), Ep(1, 3, true), Ep(1, 4, true), Ep(1, 5, true),
+                Ep(1, 6, false), Ep(2, 1, false)
+            ]);
+            Check(caseB.PrimaryAction.Label == "Play next · S01E06" && !caseB.PrimaryAction.IsResume && caseB.DefaultSeasonIndex == 0,
+                $"Case B expected Play next · S01E06 on Season 1, got {caseB.PrimaryAction.Label} (season idx {caseB.DefaultSeasonIndex}).");
+
+            // Case C: all Season 1 watched, Season 2 unwatched
+            var caseC = SeriesDetailLogic.BuildFromEpisodes("s:c", "Show", null, false,
+            [
+                Ep(1, 1, true), Ep(1, 2, true), Ep(2, 1, false), Ep(2, 2, false)
+            ]);
+            Check(caseC.PrimaryAction.Label == "Play next · S02E01" && !caseC.PrimaryAction.IsResume && caseC.DefaultSeasonIndex == 1,
+                $"Case C expected Play next · S02E01 on Season 2 (idx 1), got {caseC.PrimaryAction.Label} (season idx {caseC.DefaultSeasonIndex}).");
+
+            // Case D: none watched
+            var caseD = SeriesDetailLogic.BuildFromEpisodes("s:d", "Show", null, false,
+            [
+                Ep(1, 1, false), Ep(1, 2, false), Ep(2, 1, false)
+            ]);
+            Check(caseD.PrimaryAction.Label == "Play S01E01" && !caseD.PrimaryAction.IsResume && caseD.DefaultSeasonIndex == 0,
+                $"Case D expected Play S01E01 on Season 1, got {caseD.PrimaryAction.Label}.");
+
+            // Case E: all watched
+            var caseE = SeriesDetailLogic.BuildFromEpisodes("s:e", "Show", null, false,
+            [
+                Ep(1, 1, true), Ep(1, 2, true), Ep(2, 1, true)
+            ]);
+            Check(caseE.PrimaryAction.Label == "Play S01E01" && !caseE.PrimaryAction.IsResume && caseE.DefaultSeasonIndex == 0,
+                $"Case E expected Play S01E01 when all watched, got {caseE.PrimaryAction.Label}.");
+
+            Check(SeriesDetailLogic.FormatHeaderMetadata(3, 24, 6) == "3 Seasons · 24 Episodes · 6/24 Watched",
+                "Unexpected Series Detail header metadata format.");
         }
         finally
         {

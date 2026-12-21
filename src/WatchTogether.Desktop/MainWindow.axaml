@@ -378,6 +378,79 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+                <Grid x:Name="SeriesDetailView" IsVisible="False" RowDefinitions="Auto,*" Background="#0B0B0D">
+                    <Border x:Name="SeriesDetailTopBar" Background="#141416" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,0,18,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="46">
+                            <Button x:Name="SeriesBackButton" Classes="ghost" VerticalAlignment="Center" Padding="10,5" Content="← Back to Library"/>
+                            <Button Grid.Column="2" x:Name="SeriesRefreshButton" Classes="ghost" VerticalAlignment="Center" ToolTip.Tip="Refresh series">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource SyncIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
+                                    <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <ScrollViewer x:Name="SeriesDetailScroll" Grid.Row="1">
+                        <StackPanel Margin="24,20,24,28" Spacing="18">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                                <Border Width="248" Height="140" CornerRadius="6" ClipToBounds="True"
+                                        Background="#121215" BorderBrush="#2D2D32" BorderThickness="1">
+                                    <Grid>
+                                        <Path x:Name="SeriesArtworkPlaceholder" Data="{StaticResource PlayIcon}" Fill="#E59A38"
+                                              Width="24" Height="26" Stretch="Uniform" Opacity="0.55"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Image x:Name="SeriesArtworkImage" Stretch="UniformToFill"/>
+                                        <Border IsHitTestVisible="False">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0%,45%" EndPoint="0%,100%">
+                                                    <GradientStop Color="#00000000" Offset="0"/>
+                                                    <GradientStop Color="#8C000000" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Border x:Name="SeriesDownloadedBadge" IsVisible="False"
+                                                Background="#88101014" BorderBrush="#2BFFFFFF" BorderThickness="1"
+                                                CornerRadius="4" Padding="6,2" Margin="8"
+                                                HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False">
+                                            <TextBlock Text="Downloaded" FontSize="10" FontWeight="Medium" Foreground="#E6E9EE"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                    <TextBlock x:Name="SeriesTitleText" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="SeriesMetaText" FontSize="13" Foreground="#9A9FA8" TextTrimming="CharacterEllipsis"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                                        <Button x:Name="SeriesPrimaryButton" Classes="primary" Padding="14,7">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <Path Data="{StaticResource PlayIcon}" Fill="#111111" Width="11" Height="13"
+                                                      Stretch="Uniform" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="SeriesPrimaryLabel" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="SeriesOpenFolderButton" Classes="ghost" Padding="10,7">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <PathIcon Data="{StaticResource FolderIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
+                                                <TextBlock x:Name="SeriesOpenFolderLabel" Text="Open folder" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="SeriesMoreButton" Classes="ghost" Content="⋯" Width="34" Padding="0,5"
+                                                FontSize="14" ToolTip.Tip="More show actions"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <Border BorderBrush="#2A2A2E" BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <ScrollViewer x:Name="SeriesSeasonTabsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="SeriesSeasonTabs" Orientation="Horizontal" Spacing="16" VerticalAlignment="Bottom"/>
+                                    </ScrollViewer>
+                                    <Button Grid.Column="1" x:Name="SeriesMarkSeasonButton" Classes="ghost"
+                                            VerticalAlignment="Center" Margin="0,0,0,6" Padding="9,4" FontSize="12"/>
+                                </Grid>
+                            </Border>
+                            <StackPanel x:Name="SeriesEpisodeRows" Spacing="8"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
         <Border Grid.Column="1" x:Name="Inspector" IsVisible="False" Width="354" BorderThickness="1,0,0,0" BorderBrush="#383838" Background="#1E1E1E">
