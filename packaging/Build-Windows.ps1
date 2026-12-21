@@ -37,7 +37,9 @@ $crt = & $vswhere -products '*' -prerelease -find 'VC\Redist\MSVC\*\x64\Microsof
     Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending | Select-Object -First 1
 if (!$crt) { throw 'Install the Visual Studio MSVC x64 redistributable files.' }
 $signature = Get-AuthenticodeSignature -FilePath $crt.FullName
-if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+# Windows may report the catalog publisher instead of the embedded signer's common name.
+Write-Host "CRT signature: $($signature.Status) $($signature.SignatureType) $($signature.SignerCertificate.Subject)"
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(?:^|, )O=Microsoft Corporation(?:,|$)') {
     throw "Invalid Microsoft signature on $($crt.FullName)"
 }
 Write-Host "Bundling $($crt.FullName) ($($crt.VersionInfo.FileVersion))"
