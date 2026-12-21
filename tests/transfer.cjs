@@ -8,14 +8,22 @@ const {randomBytes}=require('node:crypto');
 const {setTimeout:sleep}=require('node:timers/promises');
 const {CHUNK,sha}=require('../native/peer/storage.cjs');
 const children=[];
-const timeout=setTimeout(()=>{children.forEach(p=>p.kill());throw Error('timeout');},60000);
+function stopPeers() {
+  for (const {p,timer} of children) {
+    clearInterval(timer);
+    p.kill();
+  }
+}
+const timeout=setTimeout(()=>{stopPeers();throw Error('timeout');},60000);
 function peer(label) {
   const p=spawn(process.execPath,['native/peer/peer.cjs'],{stdio:['pipe','pipe','inherit']});
-  children.push(p);
   const input=readline.createInterface({input:p.stdout})[Symbol.asyncIterator]();
   const send=msg=>{if(p.stdin.writable)p.stdin.write(JSON.stringify(msg)+'\n');};
   const timer=setInterval(()=>{if(epoch)send({op:'send',value:{epoch}});},600);
+  children.push({p,timer});
   p.on('exit',()=>clearInterval(timer));
+  // An already queued heartbeat can finish after the child was terminated.
+  p.stdin.on('error',error=>{if (!p.killed || error.code!=='EPIPE') throw error;});
   let epoch;
   return {send,transfer:(action,more)=>send({op:'transfer',action,...more}),
     async wait(type,filter=()=>true) {
@@ -74,4 +82,4 @@ function peer(label) {
   assert.equal(only.files.length,1);
   assert.equal(sha(await fs.readFile(only.files[0])),sha(data));
   console.log('PASS guest upload and subtitle opt-out');
-})().finally(()=>{children.forEach(p=>p.kill());clearTimeout(timeout);});
+})().finally(()=>{stopPeers();clearTimeout(timeout);});
