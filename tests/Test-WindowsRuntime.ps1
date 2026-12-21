@@ -28,31 +28,19 @@ function Assert-Loaded([Diagnostics.Process]$child, [string]$relative) {
     Write-Host "Loaded $file"
 }
 
-foreach ($tool in 'bin','peer') {
-    if ($tool -eq 'bin') {
-        $child = Start-PackagedProcess 'bin\subbs-core.exe' ''
-    } else {
-        $child = Start-PackagedProcess 'peer\node.exe' @'
--e "const i=require('./peer/node_modules/@number0/iroh'); if(!i.Endpoint) process.exit(1); console.log('ready'); process.stdin.resume()"
-'@
-    }
-    try {
-        if ($tool -eq 'bin') {
-            $child.StandardInput.WriteLine('{"version":1,"command":"hello","jobId":"runtime"}')
-        }
-        $reply = $child.StandardOutput.ReadLineAsync()
-        if (!$reply.Wait(15000) -or !$reply.Result) { throw "No response from $tool" }
-        if ($tool -eq 'bin') {
-            $message = $reply.Result | ConvertFrom-Json
-            if ($message.data.name -ne 'subbs-core') { throw $reply.Result }
-        } elseif ($reply.Result -ne 'ready') { throw $reply.Result }
-        Assert-Loaded $child "$tool\vcruntime140.dll"
-        $child.StandardInput.Close()
-        if (!$child.WaitForExit(10000) -or $child.ExitCode) { throw "$tool failed to exit cleanly" }
-    } finally {
-        if (!$child.HasExited) { $child.Kill() }
-        $child.Dispose()
-    }
+$node = Start-PackagedProcess 'peer\node.exe' ('"' + $PSScriptRoot + '\windows-runtime.cjs"')
+try {
+    $reply = $node.StandardOutput.ReadLineAsync()
+    if (!$reply.Wait(15000) -or !$reply.Result) { throw 'No response from packaged Iroh/subbs-core probe' }
+    $helper = Get-Process -Id ([int]$reply.Result)
+    Assert-Loaded $helper 'bin\vcruntime140.dll'
+    Assert-Loaded $node 'peer\vcruntime140.dll'
+    Assert-Loaded $node 'peer\node_modules\@number0\iroh-win32-x64-msvc\iroh.win32-x64-msvc.node'
+    $node.StandardInput.Close()
+    if (!$node.WaitForExit(10000) -or $node.ExitCode) { throw 'Runtime probe failed to exit cleanly' }
+} finally {
+    if (!$node.HasExited) { $node.Kill() }
+    $node.Dispose()
 }
 
 if (!$Headless) {

@@ -156,7 +156,14 @@ public partial class MainWindow
                 await Wait(()=>!running && !player.IsPlaying,"host pause");
                 if (ActionText.Text!=(owner?"You paused":members.Single(m=>m.PeerId!=selfId).Name+" paused") || !Feedback.IsVisible)
                     throw new Exception("host pause feedback");
-                if (!owner) Seek(3000);
+                // The guest seek replaces the pause notification on both screens.
+                // Wait until the host has checked it before issuing that command.
+                if (owner) File.WriteAllText(FileName("host-checked-pause"), "");
+                else
+                {
+                    await Wait(()=>File.Exists(FileName("host-checked-pause")), "host checked pause feedback");
+                    Seek(3000);
+                }
                 await Wait(()=>Math.Abs(player.Time-3000)<150,"guest seek");
                 // Both native players must have observed the paused seek before
                 // changing rate. Otherwise the faster host may resume past the test window.
