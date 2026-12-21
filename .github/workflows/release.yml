@@ -100,6 +100,19 @@ jobs:
       - name: Apple Silicon bundle
         if: runner.os == 'macOS'
         run: ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-${{ runner.os }}
+          path: |
+            artifacts/WatchTogether-*-Setup.exe
+            artifacts/WatchTogether-*.zip
+            artifacts/WatchTogether-*.dmg
+            artifacts/WatchTogether-*.sha256
+          if-no-files-found: error
+      - id: windows_ready
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Install FFmpeg for playback fixtures
         shell: bash
         run: |
@@ -174,21 +187,8 @@ jobs:
             ./tests/Run-RoomSmoke.ps1 -Fixture $fixture
           }
           ./tests/Run-RoomSmoke.ps1 -Fixture early.mp4 -EarlySeason
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: release-${{ runner.os }}
-          path: |
-            artifacts/WatchTogether-*-Setup.exe
-            artifacts/WatchTogether-*.zip
-            artifacts/WatchTogether-*.dmg
-            artifacts/WatchTogether-*.sha256
-          if-no-files-found: error
-      - id: windows_ready
-        if: runner.os == 'Windows'
-        shell: bash
-        run: echo "ready=true" >> "$GITHUB_OUTPUT"
   windows-runtime:
-    # Still inspect the Windows artifacts if the macOS matrix leg fails.
+    # Still inspect the Windows artifacts if a subsequent playback test fails.
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.outputs.windows_ready == 'true') }}
     needs: build
     runs-on: windows-2025

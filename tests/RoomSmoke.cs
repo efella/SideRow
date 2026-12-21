@@ -219,7 +219,8 @@ public partial class MainWindow
                     Log($"host {target}, guest {player.Time}");
                     SeekLocal(target - 2500);
                     await Wait(()=>player.Time < target - 1800,"forced drift");
-                    await Wait(()=>Math.Abs(player.Time-target)<100,"direct correction");
+                    // Correct() seeks a paused player only when the error exceeds 100 ms.
+                    await Wait(()=>Math.Abs(player.Time-target)<=100,"direct correction");
                     File.WriteAllText(FileName("corrected"),"");
                 }
                 if(owner) await Wait(()=>File.Exists(FileName("corrected")),"correction done");
