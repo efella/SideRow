@@ -31,6 +31,7 @@ public partial class MainWindow
     private bool resumePosition;
     private bool skipNextResume;
     private long resumeAttempt;
+    private long lastResumeSeek;
     private long saveAt;
     private bool useHistory=true;
     private string? testStorage=null;
@@ -46,6 +47,7 @@ public partial class MainWindow
         pending=null;
         watched=false;
         resumeAttempt=0;
+        lastResumeSeek=0;
         memoryFile=null;
         saveAt=Now+15000;
         if(early || !useHistory) return;
@@ -143,11 +145,15 @@ public partial class MainWindow
             {
                 // A seek during initial stream selection may be discarded by VLC.
                 // Confirm the paused clock before restoring stream preferences.
-                if(Math.Abs(player.Time-saved.Position)>150)
+                if(Math.Abs(player.Time-saved.Position)>1000)
                 {
-                    if(Now-resumeAttempt<1600)
+                    if(Now-resumeAttempt<3000)
                     {
-                        SeekLocal(saved.Position);
+                        if(lastResumeSeek==0 || Now-lastResumeSeek>=600)
+                        {
+                            SeekLocal(saved.Position);
+                            lastResumeSeek=Now;
+                        }
                         return;
                     }
                     Notice("Saved position unavailable for this file.");

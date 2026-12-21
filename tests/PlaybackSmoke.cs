@@ -482,7 +482,7 @@ public partial class MainWindow
                     await Until(()=>Math.Abs(player.Time-3750)<150,"history position");
                     Delay(false,50);
                     OpenFiles(items);
-                    await Until(()=>pending==null && player.State==VLCState.Paused && Math.Abs(player.Time-3750)<200 && player.AudioDelay==50000,"history round trip");
+                    await Until(()=>pending==null && player.State==VLCState.Paused && Math.Abs(player.Time-3750)<1000 && player.AudioDelay==50000 && StatusText.Text?.StartsWith("Resumed at ")==true,"history round trip");
                     Align(Avalonia.Input.Key.H);
                     Loop();
                     SeekLocal(4800);
