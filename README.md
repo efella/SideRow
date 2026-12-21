@@ -7,16 +7,16 @@ Watch Together is a serverless peer-to-peer video player for Windows x64 and App
 - **Track & Mux Editor.** Add audio, edit chapters or batch embed a season’s subtitles. Save a copy or opt into validated replacement with backup and rollback. Move embedded sidecars to the native Trash or Recycle Bin after a successful replacement.
 - **Desktop integration.** Windows uses an in-window menu and custom title bar. macOS uses native menus, Command shortcuts and fullscreen transitions.
 
-## Download and install v5.0.0
+## Download and install v5.0.1
 
-Use the same version on every computer. The [release page](https://github.com/efella/WatchTogether/releases/tag/v5.0.0) includes a matching `.sha256` for each download and [SHA256SUMS](https://github.com/efella/WatchTogether/releases/download/v5.0.0/SHA256SUMS). Compare the SHA-256 digest with `Get-FileHash` in PowerShell or `shasum -a 256` on macOS before opening a download.
+Use the same version on every computer. The [release page](https://github.com/efella/WatchTogether/releases/tag/v5.0.1) includes a matching `.sha256` for each download and [SHA256SUMS](https://github.com/efella/WatchTogether/releases/download/v5.0.1/SHA256SUMS). Compare the SHA-256 digest with `Get-FileHash` in PowerShell or `shasum -a 256` on macOS before opening a download.
 
 | Platform | Installer | Portable |
 | --- | --- | --- |
-| Windows x64 | [WatchTogether-5.0.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-win-x64-Setup.exe) | [Windows ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-win-x64.zip) |
-| macOS arm64 | [WatchTogether-5.0.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-macos-arm64.dmg) | [Mac ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.0/WatchTogether-5.0.0-macos-arm64.zip) |
+| Windows x64 | [WatchTogether-5.0.1-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.0.1/WatchTogether-5.0.1-win-x64-Setup.exe) | [Windows ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.1/WatchTogether-5.0.1-win-x64.zip) |
+| macOS arm64 | [WatchTogether-5.0.1-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.0.1/WatchTogether-5.0.1-macos-arm64.dmg) | [Mac ZIP](https://github.com/efella/WatchTogether/releases/download/v5.0.1/WatchTogether-5.0.1-macos-arm64.zip) |
 
-On Windows, run Setup for your user account. For portable use, extract the entire ZIP and open `WatchTogether.Desktop.exe`. On Apple Silicon, open the DMG or extract the ZIP. Only proceed after verifying the download.
+Both Windows packages include the Visual C++ runtime used by Iroh and subbs-core. On Windows, run Setup for your user account. For portable use, extract the entire ZIP and open `WatchTogether.Desktop.exe`. On Apple Silicon, open the DMG or extract the ZIP. Only proceed after verifying the download.
 
 > [!NOTE]
 > **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
@@ -65,17 +65,17 @@ A relay forwards encrypted traffic and can observe connection metadata. It may b
 
 Use the .NET 10 SDK, Node.js 24 and stable Rust. Run from the repository root. Packages and checksums go into `artifacts/`. Move previous Windows outputs aside before rebuilding the same version.
 
-**Windows x64** requires PowerShell, MSVC x64 build tools, the Rust MSVC toolchain and Inno Setup 6.
+**Windows x64** requires PowerShell, MSVC x64 build tools with the x64 CRT redistributable files, the Rust MSVC toolchain and Inno Setup 6.
 
 ```powershell
-./packaging/Build-Windows.ps1 -Version 5.0.0 -RequireInstaller
+./packaging/Build-Windows.ps1 -Version 5.0.1 -RequireInstaller
 ```
 
 **Apple Silicon** requires Xcode command line tools and arm64 builds of .NET and Node.js.
 
 ```sh
 rustup target add aarch64-apple-darwin
-./packaging/Build-Mac.sh --version 5.0.0
+./packaging/Build-Mac.sh --version 5.0.1
 ```
 
 | Directory | Purpose |

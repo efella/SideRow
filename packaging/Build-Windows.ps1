@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9][0-9A-Za-z.-]*[0-9A-Za-z]$|^[0-9]$')]
-    [string]$Version = '5.0.0',
+    [string]$Version = '5.0.1',
     [switch]$RequireInstaller,
     [switch]$SkipRestore,
     [switch]$SkipSubbsBuild
@@ -28,6 +28,19 @@ function Find-InnoCompiler {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
     }
 }
+
+# Use only the release CRT from the installed Visual Studio redistribution tree.
+# Each executable has its own DLL search directory, separate from the player.
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$crt = & $vswhere -products '*' -prerelease -find 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140.dll' |
+    ForEach-Object { Get-Item -LiteralPath $_ } |
+    Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending | Select-Object -First 1
+if (!$crt) { throw 'Install the Visual Studio MSVC x64 redistributable files.' }
+$signature = Get-AuthenticodeSignature -FilePath $crt.FullName
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+    throw "Invalid Microsoft signature on $($crt.FullName)"
+}
+Write-Host "Bundling $($crt.FullName) ($($crt.VersionInfo.FileVersion))"
 
 $iscc = Find-InnoCompiler
 if (-not $iscc) {
@@ -79,6 +92,9 @@ try {
     }
     Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
     Invoke-BuildStep $node @('packaging/stage-peer.cjs', $publishDirectory)
+    foreach ($folder in 'bin','peer') {
+        Copy-Item -LiteralPath $crt.FullName -Destination (Join-Path $publishDirectory "$folder/vcruntime140.dll")
+    }
     Copy-Item -LiteralPath 'README.md', 'LICENSE', 'THIRD_PARTY_LICENSES.md', 'packaging/licenses' -Destination $publishDirectory -Recurse
 
     Copy-Item 'subbs-core/LICENSE' (Join-Path $publishDirectory 'licenses/Subbs-LICENSE.txt')
@@ -94,6 +110,8 @@ try {
         $requiredFiles = @(
             'WatchTogether.Desktop.exe'
             'bin/subbs-core.exe'
+            'bin/vcruntime140.dll'
+            'peer/vcruntime140.dll'
             'licenses/Subbs-LICENSE.txt'
             'licenses/Subbs-UPSTREAM.md'
             'libvlc/win-x64/libvlc.dll'

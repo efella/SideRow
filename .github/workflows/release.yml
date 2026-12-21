@@ -181,9 +181,26 @@ jobs:
             artifacts/WatchTogether-*.dmg
             artifacts/WatchTogether-*.sha256
           if-no-files-found: error
+  windows-runtime:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-Windows
+          path: artifacts
+      - name: Verify installed and portable Windows runtimes
+        shell: pwsh
+        run: |
+          $version = (Get-ChildItem artifacts/WatchTogether-*-win-x64.zip).BaseName -replace '^WatchTogether-|-win-x64$', ''
+          ./tests/Test-WindowsPackages.ps1 -Version $version
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    needs: [build, windows-runtime]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -223,7 +240,7 @@ jobs:
             files+=("$file" "$file.sha256")
           done
           cat > notes.md <<'EOF'
-          File transfers now wait briefly for a direct connection. If one becomes available while the relay prompt is open, the transfer starts automatically. You can allow encrypted relay fallback once or save your preference. A badge shows the active path.
+          Both Windows packages now include the Microsoft Visual C++ runtime required by Iroh networking and the subtitle helper. FFmpeg and ffprobe remain optional downloads for editing and embedding subtitles.
 
           Run the per-user Windows installer or extract the portable ZIP. On Apple Silicon, open the DMG or extract the ZIP.
 

@@ -1,6 +1,6 @@
 ; Compile with Build-Windows.ps1 after it verifies the staged portable payload.
 #ifndef AppVersion
-  #define AppVersion "5.0.0"
+  #define AppVersion "5.0.1"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\WatchTogether-" + AppVersion + "-win-x64"

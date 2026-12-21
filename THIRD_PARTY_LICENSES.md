@@ -1,4 +1,4 @@
-# Watch Together 5.0.0 third-party licenses
+# Watch Together 5.0.1 third-party licenses
 
 The [MIT license](LICENSE) covers Watch Together's own code. The components below retain their respective licenses. Additional notices are in `packaging/licenses/` in the repository and `licenses/` beside this file in distributions. Only the native assets matching the target platform ship in each package.
 
@@ -16,6 +16,7 @@ The desktop project records dependencies in `src/WatchTogether.Desktop/packages.
 
 | Component | License and attribution |
 | --- | --- |
+| [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) (Windows x64) | © Microsoft Corporation. Unmodified `vcruntime140.dll` from the Visual Studio redistributable files, distributed under the Microsoft Visual Studio license terms alongside Node.js and subbs-core. |
 | [.NET 10 runtime](https://github.com/dotnet/runtime) | MIT, .NET Foundation and Contributors. See `Dotnet-LICENSE.txt` and `Dotnet-NOTICES.txt` in the licenses directory. |
 | [Avalonia UI](https://github.com/AvaloniaUI/Avalonia) 11.3.13, including Desktop, Themes.Fluent, FreeDesktop, Native, Remote.Protocol, Skia, Win32 and X11 | MIT, © 2013–2026 The AvaloniaUI Project. BuildServices 11.3.2 is a build dependency, MIT, © 2023–2025 The AvaloniaUI Project. |
 | Avalonia.Angle.Windows.Natives 2.1.25547.20250602 | BSD 3-Clause, The ANGLE Project Authors. See the notice below. |
