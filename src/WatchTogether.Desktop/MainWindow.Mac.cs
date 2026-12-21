@@ -29,19 +29,21 @@ public partial class MainWindow
             FloatingBar.IsVisible = true;
     }
 
-    private void SyncMacOverlay()
+    private bool SyncMacOverlay()
     {
         if (!loaded || !Video.IsEffectivelyVisible || WindowState == WindowState.Minimized ||
-            OverlayWindow is not { IsVisible: true } surface) return;
+            OverlayWindow is not { IsVisible: true } surface) return false;
         var now = TimelineSync.Now;
         var reorder = orderOverlayAt != 0 && now >= orderOverlayAt && PlayerActive;
         var point = CocoaOverlay.Sync(this, surface, player.NsObject, reorder);
-        if (point == null) return;
+        if (point == null) return false;
         if (reorder) orderOverlayAt = 0;
         // NSView can consume movement without an Avalonia PointerMoved event.
-        if (PlayerActive && point != lastMacPointer && new Rect(Overlay.Bounds.Size).Contains(point.Value))
+        var moved = point != lastMacPointer && new Rect(Overlay.Bounds.Size).Contains(point.Value);
+        if (PlayerActive && moved)
             MacPointerMoved();
         lastMacPointer = point;
+        return moved;
     }
 
     private void SetupMacWindow()
@@ -71,7 +73,7 @@ public partial class MainWindow
             else if (old == WindowState.FullScreen) ApplyFullscreen(false);
             if (WindowState == WindowState.Minimized)
             {
-                Overlay.Cursor = null;
+                HidePointer(false);
                 OverlayWindow?.Hide();
             }
             else if (old == WindowState.Minimized && Video.IsVisible && OverlayWindow is { IsVisible: false } surface)
@@ -89,7 +91,7 @@ public partial class MainWindow
         };
         Overlay.AddHandler(PointerMovedEvent, (_, _) => MacPointerMoved(), RoutingStrategies.Tunnel, true);
         Video.SizeChanged += (_, _) => orderOverlayAt = TimelineSync.Now + 900;
-        Overlay.PointerExited += (_, _) => Overlay.Cursor = null;
+        Overlay.PointerExited += (_, _) => HidePointer(false);
 
 
         // Cocoa has already exported this menu. Preserve Services and Hide and

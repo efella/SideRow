@@ -85,7 +85,7 @@ public partial class MainWindow
         Point point = new(-1, -1);
         if (OperatingSystem.IsMacOS())
         {
-            SyncMacOverlay();
+            moved = SyncMacOverlay();
             point = lastMacPointer ?? point;
             canvas = Overlay.IsPointerOver;
         }

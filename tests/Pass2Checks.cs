@@ -52,13 +52,24 @@ public partial class MainWindow
             // ReceivedStorage accepts clean managed root paths and rejects unmanaged paths.
             if (PlatformFiles.Supported)
             {
-                var cleanEpDir = Directory.CreateDirectory(Path.Combine(managed, "Series", "Sweet_Tooth", "Sweet_Tooth_Season_1")).FullName;
+                // On macOS Path.GetTempPath() lives under /var -> /private/var; ReceivedStorage
+                // and O_NOFOLLOW_ANY intentionally reject symlinked ancestors.
+                static string ResolveAncestors(string path)
+                {
+                    if (!OperatingSystem.IsMacOS()) return path;
+                    var full = Path.GetFullPath(path);
+                    if (full.StartsWith("/var/", StringComparison.Ordinal)) return "/private" + full;
+                    if (full.StartsWith("/tmp/", StringComparison.Ordinal)) return "/private" + full;
+                    return full;
+                }
+                var realManaged = ResolveAncestors(managed);
+                var cleanEpDir = Directory.CreateDirectory(Path.Combine(realManaged, "Series", "Sweet_Tooth", "Sweet_Tooth_Season_1")).FullName;
                 var cleanEp = Path.Combine(cleanEpDir, "Sweet_Tooth_S01E01.mkv");
                 File.WriteAllBytes(cleanEp, [10, 20, 30, 40]);
                 var cleanHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(cleanEp)));
-                var unmanagedFile = Path.Combine(root, "outside.mkv");
+                var unmanagedFile = ResolveAncestors(Path.Combine(root, "outside.mkv"));
                 File.WriteAllBytes(unmanagedFile, [10, 20, 30, 40]);
-                var storage = new ReceivedStorage(Path.Combine(root, "registry"));
+                var storage = new ReceivedStorage(Path.Combine(ResolveAncestors(root), "registry"));
                 storage.Register(cleanEp, [new(cleanEp, cleanHash, 4), new(unmanagedFile, cleanHash, 4)]);
                 var summary = storage.Summary();
                 Check(summary.StartsWith("1 registered") && summary.Contains("Sweet_Tooth_Season_1"),

@@ -771,6 +771,8 @@ public partial class MainWindow
         SavePlayback();
         HideDrawer();
         ResetNext();
+        if (WindowState == WindowState.FullScreen) Fullscreen();
+        if (minimal) Minimal();
         player.Stop();
         ReleasePlaybackMedia(player);
         movie = "";
