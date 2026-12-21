@@ -16,7 +16,7 @@ Open **Tools → Track & Mux Editor** (Ctrl+M on Windows, ⇧⌘M on macOS) to c
 
 - Choose **Keep original**, **Always MKV** or **Always MP4 faststart**. Keep original uses MKV when embedding into AVI, TS or WebM. MP4 can lose ASS formatting. Use MKV for image-based subtitles.
 - **Keep** leaves sidecars in place and suppresses matching embedded duplicates. Other cleanup choices send newly embedded files to the Recycle Bin or Trash or move them to `_original_subs/` after a successful local replacement. Shared files are preserved.
-- Use 5.0.1 on every device for season transfers. The sender prepares one video at a time, beginning with the selected episode. Total bytes are an estimate until each merged video is ready. Cancelling leaves completed replacements and verified downloads in place.
+- Use 5.1.0 on every device for season transfers. The sender prepares one video at a time, beginning with the selected episode. Total bytes are an estimate until each merged video is ready. Cancelling leaves completed replacements and verified downloads in place.
 
 ## Watching together
 

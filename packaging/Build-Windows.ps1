@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9][0-9A-Za-z.-]*[0-9A-Za-z]$|^[0-9]$')]
-    [string]$Version = '5.0.1',
+    [string]$Version = '5.1.0',
     [switch]$RequireInstaller,
     [switch]$SkipRestore,
     [switch]$SkipSubbsBuild
