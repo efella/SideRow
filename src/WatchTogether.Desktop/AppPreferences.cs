@@ -49,4 +49,14 @@ internal sealed record AppPreferences
     public string Relay { get; init; } = "";
     public int HostUdpPort { get; init; }
     public bool EnablePortMapping { get; init; }
+    public int Volume { get; init; } = 80;
+    public bool Muted { get; init; }
+    public bool SubtitlesEnabled { get; init; } = true;
+    public string LastAudioLanguage { get; init; } = "";
+    public string LastSubtitleLanguage { get; init; } = "";
+    public double WindowWidth { get; init; }
+    public double WindowHeight { get; init; }
+    public int? WindowX { get; init; }
+    public int? WindowY { get; init; }
+    public bool WindowMaximized { get; init; }
 }

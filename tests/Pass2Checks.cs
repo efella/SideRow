@@ -162,6 +162,133 @@ public partial class MainWindow
                 "Relay URL with credentials must be rejected.");
             Check(!NetworkConfig.TryNormalizeRelayUrl("https://relay.example.com/#frag", out _, out _),
                 "Relay URL with fragment must be rejected.");
+
+            // 6. PreferencesStore persistence, migration, corruption recovery, window clamping & LibVLC audio sync
+            var configDir = Directory.CreateDirectory(Path.Combine(root, "config")).FullName;
+            var configPath = Path.Combine(configDir, "preferences.json");
+            var savedPrefs = new AppPreferences
+            {
+                Volume = 42,
+                Muted = true,
+                SubtitlesEnabled = false,
+                Audio = ["ja", "en"],
+                Subtitles = ["tr", "en"],
+                LastAudioLanguage = "ja",
+                LastSubtitleLanguage = "tr",
+                Style = new SubtitleStyle
+                {
+                    Font = "Arial",
+                    Percent = 135,
+                    Color = 0xFFFF00,
+                    Outline = 4,
+                    Bold = true,
+                    BackgroundOpacity = 96,
+                    Margin = 24
+                },
+                Folder = managed,
+                LibraryFolders = [userLib],
+                DownloadRoots = [managed],
+                HostUdpPort = 51820,
+                EnablePortMapping = true,
+                Relay = "https://relay.example.com/",
+                WindowWidth = 1024,
+                WindowHeight = 640,
+                WindowX = 120,
+                WindowY = 80,
+                WindowMaximized = true
+            };
+            PreferencesStore.SaveAtomic(configPath, savedPrefs);
+            var loaded = PreferencesStore.Load(configPath);
+            Check(!loaded.UnsupportedFutureVersion && !loaded.RecoveredFromCorruption && !loaded.Migrated,
+                "Saved preferences should load cleanly.");
+            var lp = loaded.Preferences;
+            Check(lp.Volume == 42 && lp.Muted && !lp.SubtitlesEnabled,
+                "Volume, Muted, and SubtitlesEnabled must round-trip.");
+            Check(lp.Audio.SequenceEqual(["ja", "en"]) && lp.Subtitles.SequenceEqual(["tr", "en"]) &&
+                  lp.LastAudioLanguage == "ja" && lp.LastSubtitleLanguage == "tr",
+                "Preferred and last languages must round-trip.");
+            Check(lp.Style.Percent == 135 && lp.Style.Font == "Arial" && lp.Style.Color == 0xFFFF00 &&
+                  lp.Style.Outline == 4 && lp.Style.Bold && lp.Style.BackgroundOpacity == 96 && lp.Style.Margin == 24,
+                "Full subtitle style must round-trip.");
+            Check(lp.Folder == managed && lp.LibraryFolders.SequenceEqual([userLib]) && lp.DownloadRoots.SequenceEqual([managed]) &&
+                  lp.HostUdpPort == 51820 && lp.EnablePortMapping && lp.Relay == "https://relay.example.com/",
+                "All Pass 2 settings must round-trip.");
+            Check(lp.WindowWidth == 1024 && lp.WindowHeight == 640 && lp.WindowX == 120 && lp.WindowY == 80 && lp.WindowMaximized,
+                "Window bounds and maximized state must round-trip.");
+
+            // Clamping out-of-range values
+            var clamped = PreferencesStore.Sanitize(new AppPreferences
+            {
+                Volume = 999,
+                HostUdpPort = 80,
+                Style = new SubtitleStyle { Percent = 999, BackgroundOpacity = -5, Margin = 999 },
+                WindowWidth = double.NaN,
+                WindowHeight = -10
+            });
+            Check(clamped.Volume == 200 && clamped.HostUdpPort == 0 && clamped.Style.Percent == 200 &&
+                  clamped.Style.BackgroundOpacity == 0 && clamped.Style.Margin == 200 &&
+                  clamped.WindowWidth == 0 && clamped.WindowHeight == 0,
+                "Out-of-range preferences must clamp safely.");
+
+            // Corrupt JSON recovery
+            var corruptPath = Path.Combine(configDir, "corrupt.json");
+            File.WriteAllText(corruptPath, "{ not valid json");
+            var recovered = PreferencesStore.Load(corruptPath);
+            Check(recovered.RecoveredFromCorruption && !recovered.UnsupportedFutureVersion &&
+                  File.Exists(corruptPath + ".corrupt"),
+                "Corrupt preferences must back up and fall back to defaults without blocking future saves.");
+            PreferencesStore.SaveAtomic(corruptPath, savedPrefs);
+            Check(PreferencesStore.Load(corruptPath).Preferences.Volume == 42,
+                "Saving after corruption recovery must succeed.");
+
+            // Future version preservation
+            var futurePath = Path.Combine(configDir, "future.json");
+            File.WriteAllText(futurePath, "{\"Version\":99,\"Volume\":10}");
+            var future = PreferencesStore.Load(futurePath);
+            Check(future.UnsupportedFutureVersion && !future.RecoveredFromCorruption,
+                "Future preference versions must be marked unsupported to avoid clobbering.");
+
+            // Legacy %LOCALAPPDATA% -> %APPDATA% migration
+            var legacyPath = Path.Combine(configDir, "legacy-local.json");
+            var newPath = Path.Combine(configDir, "new-roaming.json");
+            PreferencesStore.SaveAtomic(legacyPath, savedPrefs with { Volume = 63, Muted = false });
+            var migrated = PreferencesStore.Load(newPath, legacyLocalSettingsPath: legacyPath);
+            Check(migrated.Migrated && migrated.Preferences.Volume == 63 && !migrated.Preferences.Muted,
+                "Legacy preferences should migrate seamlessly to ConfigRoot.");
+
+            // Window clamping across normal, oversized, unplugged monitor, and HiDPI scaling
+            var primary = new ScreenRect(0, 0, 1920, 1080, 1.0);
+            var normalPlace = PreferencesStore.ClampWindow(
+                new AppPreferences { WindowWidth = 1000, WindowHeight = 620, WindowX = 100, WindowY = 90 }, [primary]);
+            Check(normalPlace == new WindowPlacement(1000, 620, 100, 90, false),
+                "Normal on-screen placement must stay unchanged.");
+            var offscreen = PreferencesStore.ClampWindow(
+                new AppPreferences { WindowWidth = 2400, WindowHeight = 1400, WindowX = 3500, WindowY = 2000, WindowMaximized = true }, [primary]);
+            Check(offscreen.Width == 1920 && offscreen.Height == 1080 && offscreen.X == 0 && offscreen.Y == 0 && offscreen.Maximized,
+                "Unplugged-monitor oversized window must clamp inside primary screen.");
+            var hidpi = new ScreenRect(0, 0, 2880, 1620, 1.5);
+            var hidpiPlace = PreferencesStore.ClampWindow(
+                new AppPreferences { WindowWidth = 2500, WindowHeight = 1500, WindowX = 100, WindowY = 100 }, [hidpi]);
+            Check(hidpiPlace.Width == 1920 && hidpiPlace.Height == 1080,
+                "HiDPI screen clamping must divide physical pixels by scaling factor.");
+
+            // PlaybackAudioSync LibVLC re-apply & in-session override
+            var sync = new PlaybackAudioSync();
+            sync.SetDesired(42, false);
+            sync.ArmReapply(10);
+            Check(sync.ShouldApplyOnTick(true, 100, false, out var av, out var am) && av == 42 && !am,
+                "LibVLC snapping volume to 100% must trigger re-apply to saved 42%.");
+            sync.SetDesired(65, false);
+            Check(sync.ShouldApplyOnTick(true, 42, false, out av, out am) && av == 65 && !am,
+                "In-session volume changes must never revert to startup value.");
+            Check(!sync.ShouldApplyOnTick(true, 65, false, out _, out _) &&
+                  !sync.ShouldApplyOnTick(true, 65, false, out _, out _) &&
+                  !sync.IsArmed,
+                "PlaybackAudioSync should disarm once LibVLC stabilizes.");
+            sync.SetDesired(65, true);
+            sync.ArmReapply(5);
+            Check(sync.ShouldApplyOnTick(true, 65, false, out av, out am) && am && av == 0,
+                "Muted state must re-apply if LibVLC unmutes on playback start.");
         }
         finally
         {

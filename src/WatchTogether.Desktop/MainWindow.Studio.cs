@@ -53,7 +53,10 @@ public partial class MainWindow
         SubtitleReset.Click+=(_,_)=>Delay(true,0);
         SetupBar(Bar);
         SetupBar(Hud);
-        SyncVolume();
+        updating = true;
+        Volume.Value = muted ? 0 : Math.Clamp(prefs.Volume, 0, 200);
+        SyncVolume(persist: false);
+        updating = false;
     }
 
     private void ToggleInspector()
@@ -99,7 +102,7 @@ public partial class MainWindow
         bar.Volume.ValueChanged+=(_,_)=>{
             if (updating) return;
             if (bar==Hud) Volume.Value=Hud.Volume.Value;
-            else SyncVolume();
+            else SyncVolume(persist: true);
         };
         bar.RateText.Scrub+=delta=>{
             if (rateDue==0) rateIndex=Array.IndexOf(rates,(float)baseRate);
@@ -122,16 +125,31 @@ public partial class MainWindow
         slider.AddHandler(PointerReleasedEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,true);
     }
 
-    private void SyncVolume()
+    private bool muted;
+
+    private void SyncVolume(bool persist = false)
     {
-        var v=(int)Volume.Value;
-        player.Volume=v;
-        if(loaded && !updating) ShowAction("volume",position:v);
-        Hud.Volume.Value=v;
-        Bar.VolumePercent.Text=Hud.VolumePercent.Text=$"{v}%";
-        Bar.VolumePercent.Foreground=Hud.VolumePercent.Foreground=v>100?Brush.Parse("#E59A38"):Brushes.LightGray;
-        Bar.VolumeGlyph.Data=Hud.VolumeGlyph.Data=PlayerIcon(v==0?"MutedIcon":"VolumeIcon");
-        MuteMenu.Header=v==0?"Unmute":"Mute";
+        var v = Math.Clamp((int)Math.Round(Volume.Value), 0, 200);
+        if (v >= 1)
+        {
+            muted = false;
+            lastVolume = v;
+        }
+        else
+        {
+            muted = true;
+        }
+        var targetVol = v >= 1 ? v : Math.Clamp((int)Math.Round(lastVolume), 1, 200);
+        audioSync.SetDesired(targetVol, muted);
+        ApplyDesiredAudio(player);
+        if (loaded && !updating) ShowAction("volume", position: v);
+        Hud.Volume.Value = v;
+        Bar.VolumePercent.Text = Hud.VolumePercent.Text = $"{v}%";
+        Bar.VolumePercent.Foreground = Hud.VolumePercent.Foreground = v > 100 ? Brush.Parse("#E59A38") : Brushes.LightGray;
+        Bar.VolumeGlyph.Data = Hud.VolumeGlyph.Data = PlayerIcon(v == 0 ? "MutedIcon" : "VolumeIcon");
+        MuteMenu.Header = v == 0 ? "Unmute" : "Mute";
+        if (persist && settingsEnabled)
+            ScheduleSaveSettings(prefs with { Volume = targetVol, Muted = muted });
     }
 
     private void TrackPopup(Button button,bool subtitles)
@@ -143,7 +161,7 @@ public partial class MainWindow
             var id=track.Id;
             var item=new MenuItem {Header=TrackLabel(id,track.Name),ToggleType=MenuItemToggleType.Radio,
                 IsChecked=id==(subtitles?player.Spu:player.AudioTrack)};
-            item.Click+=(_,_)=>{if(subtitles) { chooseSubs = false; player.SetSpu(id); } else player.SetAudioTrack(id);};
+            item.Click+=(_,_)=>{if(subtitles) SelectSubtitleTrack(id); else SelectAudioTrack(id);};
             list.Add(item);
         }
         if(subtitles)

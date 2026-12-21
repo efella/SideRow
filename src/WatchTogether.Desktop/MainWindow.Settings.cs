@@ -11,44 +11,33 @@ public partial class MainWindow
 {
     private AppPreferences prefs=new();
     private bool applyingOptions,settingsOpen,settingsEnabled,unsupportedVersion;
-    private string SettingsFile=>Path.Combine(testStorage??Path.GetDirectoryName(PreferencesFile)!,"preferences.json");
+    private string SettingsFile=>Path.Combine(testStorage??ToolPlatform.ConfigRoot,"preferences.json");
     private long reloadAt;
+    private bool pendingSettingsSave;
+    private long settingsSaveDue;
     private readonly MediaOperationCoordinator operations=new();
     private void InitSettings()
     {
         settingsEnabled=useHistory;
-        if(settingsEnabled) try
+        if(settingsEnabled)
         {
-            if(File.Exists(SettingsFile))
-            {
-                using var document=JsonDocument.Parse(File.ReadAllText(SettingsFile));
-                var value=document.Deserialize<AppPreferences>();
-                if(value!=null && !document.RootElement.TryGetProperty(nameof(AppPreferences.AutoAllowRelayTransfers),out _) &&
-                    document.RootElement.TryGetProperty("AskRelay",out var legacy) && legacy.ValueKind==JsonValueKind.False)
-                    value=value with { AutoAllowRelayTransfers=true };
-                if(value is { Version:1, Style:not null, Audio:not null, Subtitles:not null, Folder:not null, Relay:not null })
-                    prefs=value with { Style=value.Style with {Percent=Math.Clamp(value.Style.Percent,50,200)},
-                        Capacity=Math.Clamp(value.Capacity,2,16),UploadStreams=Math.Clamp(value.UploadStreams,1,15),
-                        DisplayName=string.IsNullOrWhiteSpace(value.DisplayName)?prefs.DisplayName:value.DisplayName,
-                        Limit=Math.Clamp(value.Limit,0,1024),Threshold=Math.Clamp(value.Threshold,1,100),
-                        LibraryFolders=value.LibraryFolders??[],
-                        DownloadRoots=value.DownloadRoots??[],
-                        HostUdpPort=NetworkConfig.IsValidHostPort(value.HostUdpPort)?value.HostUdpPort:0};
-                else unsupportedVersion=true;
-            }
-            else
-            {
-                if(File.Exists(PreferencesFile) && JsonSerializer.Deserialize<SubtitleStyle>(File.ReadAllText(PreferencesFile)) is {} old)
-                    prefs=prefs with {Style=old with {Percent=Math.Clamp((int)Math.Round(320d/Math.Max(1,old.RelativeSize))*5,50,200),RelativeSize=16}};
-                if(File.Exists(LanguagePath) && JsonSerializer.Deserialize<Languages>(File.ReadAllText(LanguagePath)) is {Audio:not null,Subtitles:not null} prior)
-                    prefs=prefs with {Audio=prior.Audio,Subtitles=prior.Subtitles,Encoding=prior.Encoding};
+            var result=PreferencesStore.Load(
+                SettingsFile,
+                legacyLocalSettingsPath:testStorage==null?Path.Combine(ToolPlatform.DataRoot,"preferences.json"):null,
+                legacySubtitlesPath:testStorage==null?PreferencesFile:null,
+                legacyLanguagesPath:testStorage==null?LanguagePath:null);
+            prefs=result.Preferences;
+            unsupportedVersion=result.UnsupportedFutureVersion;
+            if(result.RecoveredFromCorruption)
+                Notice("Preferences file was corrupted. Restored defaults.");
+            else if(result.Migrated || (!File.Exists(SettingsFile) && !unsupportedVersion))
                 SaveSettings(prefs);
-            }
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException)
-        { Notice("Preferences could not be read. Using session defaults."); unsupportedVersion=true; }
         style=prefs.Style;
         nightMode=prefs.Night;
+        muted=prefs.Muted;
+        lastVolume=Math.Clamp(prefs.Volume>0?prefs.Volume:80,1,200);
+        audioSync.SetDesired(prefs.Muted?0:prefs.Volume,prefs.Muted);
         Filters.NightMode.IsChecked=nightMode;
         ApplyOptions();
         IncludeSubs.IsCheckedChanged+=(_,_)=>SaveOptions();
@@ -97,19 +86,32 @@ public partial class MainWindow
         OptionsSummary.Text=$"Subs {(prefs.IncludeSubs?"on":"off")} · {cap} · Early {(prefs.Early?prefs.Threshold+"%":"off")}";
     }
 
-    private void SaveSettings(AppPreferences value)
+    private void ScheduleSaveSettings(AppPreferences value,int delayMs=350)
     {
         if(prefs.AutoAllowRelayTransfers!=value.AutoAllowRelayTransfers)
             peer?.Send(new {op="transfer",action="policy",value.AutoAllowRelayTransfers});
         prefs=value;
         if(!settingsEnabled || unsupportedVersion) return;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            var temp=SettingsFile+"."+Environment.ProcessId+".tmp";
-            File.WriteAllText(temp,JsonSerializer.Serialize(prefs,new JsonSerializerOptions{WriteIndented=true}));
-            File.Move(temp,SettingsFile,true);
-        }
+        pendingSettingsSave=true;
+        settingsSaveDue=Now+delayMs;
+    }
+
+    private void FlushSettingsSave(bool force=false)
+    {
+        if((!pendingSettingsSave && !force) || !settingsEnabled || unsupportedVersion) return;
+        pendingSettingsSave=false;
+        try { PreferencesStore.SaveAtomic(SettingsFile,prefs); }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Unable to save preferences.");}
+    }
+
+    private void SaveSettings(AppPreferences value)
+    {
+        if(prefs.AutoAllowRelayTransfers!=value.AutoAllowRelayTransfers)
+            peer?.Send(new {op="transfer",action="policy",value.AutoAllowRelayTransfers});
+        prefs=value;
+        pendingSettingsSave=false;
+        if(!settingsEnabled || unsupportedVersion) return;
+        try { PreferencesStore.SaveAtomic(SettingsFile,prefs); }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Unable to save preferences.");}
     }
 
@@ -129,8 +131,25 @@ public partial class MainWindow
             style=updated.Style;
             toolDiscovery=DependencyManager.Discover(updated.ToolFolder);
             var folderChanged = !string.Equals(prefs.Folder, updated.Folder, StringComparison.Ordinal);
-            SaveSettings(updated with { LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
-                DismissedUpdateVersion = prefs.DismissedUpdateVersion });
+            var subsListChanged = !prefs.Subtitles.SequenceEqual(updated.Subtitles, StringComparer.OrdinalIgnoreCase);
+            var subsEnabled = subsListChanged
+                ? !(updated.Subtitles.Length > 0 && updated.Subtitles[0] == "off")
+                : prefs.SubtitlesEnabled;
+            SaveSettings(updated with
+            {
+                LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
+                DismissedUpdateVersion = prefs.DismissedUpdateVersion,
+                Volume = prefs.Volume,
+                Muted = prefs.Muted,
+                SubtitlesEnabled = subsEnabled,
+                LastAudioLanguage = prefs.LastAudioLanguage,
+                LastSubtitleLanguage = prefs.LastSubtitleLanguage,
+                WindowWidth = prefs.WindowWidth,
+                WindowHeight = prefs.WindowHeight,
+                WindowX = prefs.WindowX,
+                WindowY = prefs.WindowY,
+                WindowMaximized = prefs.WindowMaximized,
+            });
             RefreshUpdateBanner();
             ApplyOptions();
             SetupLanguages();
@@ -148,7 +167,7 @@ public partial class MainWindow
     {
         var percent=Math.Clamp(delta==0?100:style.Percent+delta,50,200);
         style=style with {Percent=percent,RelativeSize=16};
-        SaveSettings(prefs with {Style=style});
+        ScheduleSaveSettings(prefs with {Style=style});
         if(loaded) reloadAt=Now+350;
         Notice($"Subtitle size · {percent}%");
         if(loaded) noticeMotion.Show(2400);

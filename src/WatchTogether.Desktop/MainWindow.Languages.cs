@@ -56,6 +56,41 @@ public partial class MainWindow
     private static string TrackLabel(int id, string? name) =>
         id < 0 ? "Off" : string.IsNullOrWhiteSpace(name) ? $"Track {id}" : name;
 
+    private void SelectSubtitleTrack(int id)
+    {
+        chooseSubs = false;
+        player.SetSpu(id);
+        if (!settingsEnabled) return;
+        if (id < 0)
+        {
+            ScheduleSaveSettings(prefs with { SubtitlesEnabled = false });
+        }
+        else
+        {
+            var lang = subtitleChoices.TryGetValue(id, out var choice) &&
+                choice.Language is not ("und" or "" or "off")
+                ? choice.Language : prefs.LastSubtitleLanguage;
+            ScheduleSaveSettings(prefs with { SubtitlesEnabled = true, LastSubtitleLanguage = lang });
+        }
+    }
+
+    private void SelectAudioTrack(int id)
+    {
+        player.SetAudioTrack(id);
+        if (!settingsEnabled) return;
+        try
+        {
+            using var media = player.Media;
+            var code = media?.Tracks?
+                .Where(t => t.TrackType == TrackType.Audio && t.Id == id)
+                .Select(t => Sidecar.LanguageCode(t.Language ?? ""))
+                .FirstOrDefault(c => c is not ("und" or "" or "off"));
+            if (!string.IsNullOrEmpty(code))
+                ScheduleSaveSettings(prefs with { LastAudioLanguage = code });
+        }
+        catch (Exception) { }
+    }
+
     private void SelectLanguages()
     {
         if (!loaded || Duration <= 0 || (!chooseAudio && !chooseSubs && ticks % 5 != 0)) return;
@@ -66,7 +101,10 @@ public partial class MainWindow
             tracks.Where(t => t.TrackType == TrackType.Text).Select(t => (t.Id, (string?)t.Language)));
         if (chooseAudio && player.AudioTrackCount > 0)
         {
-            foreach (var lang in languages.Audio)
+            var audioOrder = languages.Audio.Length > 0
+                ? languages.Audio
+                : (settingsEnabled && prefs.LastAudioLanguage.Length > 0 ? new[] { prefs.LastAudioLanguage } : []);
+            foreach (var lang in audioOrder)
             {
                 var audio = tracks.Where(t => t.TrackType == TrackType.Audio &&
                     Sidecar.LanguageCode(t.Language ?? "") == lang).Select(t => (int?)t.Id).FirstOrDefault();
@@ -79,9 +117,17 @@ public partial class MainWindow
         }
         if (chooseSubs && (player.State == VLCState.Paused || player.IsPlaying))
         {
-            if (PreferredSubtitle(subtitleChoices, languages.Subtitles) is int sub)
+            if (settingsEnabled && !prefs.SubtitlesEnabled)
+            {
+                chooseSubs = !player.SetSpu(-1) && ticks < 10;
+                return;
+            }
+            var subOrder = languages.Subtitles.Length > 0
+                ? languages.Subtitles
+                : (settingsEnabled && prefs.LastSubtitleLanguage.Length > 0 ? new[] { prefs.LastSubtitleLanguage } : []);
+            if (PreferredSubtitle(subtitleChoices, subOrder) is int sub)
                 chooseSubs = !player.SetSpu(sub) && ticks < 10;
-            else if (ticks >= 10 || languages.Subtitles.Length == 0) chooseSubs = false;
+            else if (ticks >= 10 || subOrder.Length == 0) chooseSubs = false;
         }
     }
 }

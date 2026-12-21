@@ -21,6 +21,9 @@ public partial class MainWindow : Window
     private int ticks;
     private double lastVolume = 80;
     private bool minimal;
+    private double normalWidth = 1180, normalHeight = 706;
+    private int? normalX, normalY;
+    private bool windowStateTracked;
     private record Track(int Id, string Label)
     {
         public override string ToString() => Label;
@@ -77,6 +80,52 @@ public partial class MainWindow : Window
         timer.Tick += (_, _) => Refresh();
         timer.Start();
         SetupPointer();
+        Opened += (_, _) => { if (settingsEnabled) RestoreWindowState(); };
+        PropertyChanged += (_, e) =>
+        {
+            if (!windowStateTracked || !settingsEnabled || closed) return;
+            if (e.Property == WindowStateProperty && WindowState is WindowState.Normal or WindowState.Maximized)
+            {
+                ScheduleSaveSettings(prefs with
+                {
+                    WindowWidth = normalWidth,
+                    WindowHeight = normalHeight,
+                    WindowX = normalX,
+                    WindowY = normalY,
+                    WindowMaximized = WindowState == WindowState.Maximized
+                }, 400);
+            }
+            else if (e.Property == BoundsProperty && WindowState == WindowState.Normal &&
+                     Bounds.Width >= MinWidth && Bounds.Height >= MinHeight)
+            {
+                normalWidth = Bounds.Width;
+                normalHeight = Bounds.Height;
+                normalX = Position.X;
+                normalY = Position.Y;
+                ScheduleSaveSettings(prefs with
+                {
+                    WindowWidth = normalWidth,
+                    WindowHeight = normalHeight,
+                    WindowX = normalX,
+                    WindowY = normalY,
+                    WindowMaximized = false
+                }, 500);
+            }
+        };
+        PositionChanged += (_, e) =>
+        {
+            if (!windowStateTracked || !settingsEnabled || closed || WindowState != WindowState.Normal) return;
+            normalX = e.Point.X;
+            normalY = e.Point.Y;
+            ScheduleSaveSettings(prefs with
+            {
+                WindowWidth = normalWidth,
+                WindowHeight = normalHeight,
+                WindowX = normalX,
+                WindowY = normalY,
+                WindowMaximized = false
+            }, 500);
+        };
         bool stopped = false;
         Closing += async (_, e) =>
         {
@@ -85,6 +134,27 @@ public partial class MainWindow : Window
             if (closed || replacing) return;
             EndUpload();
             SavePlayback();
+            if (settingsEnabled && windowStateTracked)
+            {
+                var isMax = WindowState == WindowState.Maximized ||
+                    (WindowState == WindowState.FullScreen && previous == WindowState.Maximized);
+                if (WindowState == WindowState.Normal && Bounds.Width >= MinWidth && Bounds.Height >= MinHeight)
+                {
+                    normalWidth = Bounds.Width;
+                    normalHeight = Bounds.Height;
+                    normalX = Position.X;
+                    normalY = Position.Y;
+                }
+                prefs = prefs with
+                {
+                    WindowWidth = normalWidth,
+                    WindowHeight = normalHeight,
+                    WindowX = normalX,
+                    WindowY = normalY,
+                    WindowMaximized = isMax
+                };
+            }
+            FlushSettingsSave(force: true);
             closed = true;
             browser.Cancel();
             IsEnabled = false;
@@ -338,6 +408,8 @@ public partial class MainWindow : Window
             foreach (var audioPath in attachedAudios)
                 media.AddSlave(MediaSlaveType.Audio, 4, new Uri(PlaybackPath(audioPath)));
             Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
+            ApplyDesiredAudio(player);
+            audioSync.ArmReapply();
             SetLoaded(player.Play(media));
             if (!loaded) throw new IOException("VLC could not start playback.");
             playbackMedia = media;
@@ -517,10 +589,41 @@ public partial class MainWindow : Window
         Header.IsVisible = Controls.IsVisible = !minimal;
     }
 
+    private void RestoreWindowState()
+    {
+        var screens = Screens.All
+            .Select(s => new ScreenRect(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height, s.Scaling))
+            .ToArray();
+        var placement = PreferencesStore.ClampWindow(prefs, screens, 1180, 706, MinWidth, MinHeight);
+        Width = placement.Width;
+        Height = placement.Height;
+        if (placement.X is int x && placement.Y is int y)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(x, y);
+        }
+        normalWidth = placement.Width;
+        normalHeight = placement.Height;
+        normalX = placement.X;
+        normalY = placement.Y;
+        windowStateTracked = true;
+        if (placement.Maximized)
+            WindowState = WindowState.Maximized;
+    }
+
     private void ToggleMute()
     {
-        if (Volume.Value >= 1) { lastVolume = Volume.Value; Volume.Value = 0; }
-        else Volume.Value = lastVolume;
+        if (!muted && Volume.Value >= 1)
+        {
+            lastVolume = Math.Clamp(Volume.Value, 1, 200);
+            muted = true;
+            Volume.Value = 0;
+        }
+        else
+        {
+            muted = false;
+            Volume.Value = Math.Clamp(lastVolume, 1, 200);
+        }
     }
 
     private void SelectRate(float rate)
@@ -578,8 +681,8 @@ public partial class MainWindow : Window
                     ToggleType = MenuItemToggleType.Radio, GroupName = menu.Name };
                 item.Click += (_, _) =>
                 {
-                    if (menu == AudioTracks) player.SetAudioTrack(choice.Id);
-                    else { chooseSubs = false; player.SetSpu(choice.Id); }
+                    if (menu == AudioTracks) SelectAudioTrack(choice.Id);
+                    else SelectSubtitleTrack(choice.Id);
                 };
                 menu.Items.Add(item);
             }
@@ -598,12 +701,18 @@ public partial class MainWindow : Window
 
     private void Refresh()
     {
+        if (pendingSettingsSave && TimelineSync.Now >= settingsSaveDue) FlushSettingsSave();
         if(!operations.Busy && reloadAt!=0 && TimelineSync.Now>=reloadAt) _=ReloadStyle();
         if(operations.Busy) return;
         RefreshStudio();
         if (transfer.State is "moving" or "paused") UpdateEarlyNotice();
         if(noticeUntil!=0 && TimelineSync.Now>=noticeUntil) {noticeUntil=0;Banner("");}
         if (!loaded) return;
+        if (audioSync.ShouldApplyOnTick(player.IsPlaying, player.Volume, player.Mute, out var applyVol, out var applyMute))
+        {
+            player.Mute = applyMute;
+            player.Volume = applyVol;
+        }
         SelectLanguages();
         NextTick();
         updating = true;

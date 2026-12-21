@@ -15,6 +15,15 @@ public partial class MainWindow
     private string? aspect,crop;
     private float scale;
     private int equalizer = -1;
+    private readonly PlaybackAudioSync audioSync = new();
+
+    private void ApplyDesiredAudio(MediaPlayer instance)
+    {
+        var mute = audioSync.DesiredMuted || audioSync.DesiredVolume == 0;
+        var volume = mute ? 0 : Math.Clamp(audioSync.DesiredVolume, 0, 200);
+        instance.Mute = mute;
+        instance.Volume = volume;
+    }
 
     private void CreateEngine()
     {
@@ -35,10 +44,19 @@ public partial class MainWindow
         engine=next;
         engineStyle=style;
         player=instance;
+        ApplyDesiredAudio(instance);
+        audioSync.ArmReapply();
+        player.Opening+=(_,_)=>Dispatcher.UIThread.Post(()=>
+        {
+            if(closed || player!=instance) return;
+            ApplyDesiredAudio(instance);
+            audioSync.ArmReapply();
+        });
         player.Playing+=(_,_)=>Dispatcher.UIThread.Post(()=>
         {
             if(closed || player!=instance) return;
-            player.Volume=(int)Volume.Value;
+            ApplyDesiredAudio(instance);
+            audioSync.ArmReapply();
             ApplyRate();
             ApplyFraming();
             ApplyPicture();

@@ -10,6 +10,9 @@ internal static partial class ToolPlatform
     internal static string DataRoot => Path.Combine(OperatingSystem.IsMacOS()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
         : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WatchTogether");
+    internal static string ConfigRoot => Path.Combine(OperatingSystem.IsMacOS()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+        : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WatchTogether");
     internal static string CacheRoot => OperatingSystem.IsMacOS()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "WatchTogether")
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WatchTogether", "Cache");
