@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   build:
+    outputs:
+      windows_ready: ${{ steps.windows_ready.outputs.ready }}
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +183,13 @@ jobs:
             artifacts/WatchTogether-*.dmg
             artifacts/WatchTogether-*.sha256
           if-no-files-found: error
+      - id: windows_ready
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
   windows-runtime:
+    # Still inspect the Windows artifacts if the macOS matrix leg fails.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.outputs.windows_ready == 'true') }}
     needs: build
     runs-on: windows-2025
     timeout-minutes: 20

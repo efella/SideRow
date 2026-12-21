@@ -236,8 +236,25 @@ public partial class MainWindow
                 await Wait(()=>running && player.IsPlaying && player.Time>1600,"second play");
                 if (!owner)
                 {
-                    SeekLocal(player.Time-700);
-                    await Wait(()=>correction && player.Rate>1.26,"gentle correction",4500);
+                    // A backward seek from VLC's coarse Time sample can overshoot
+                    // into hard-seek territory. Hold just the guest decoder for
+                    // 560 ms at 1.25x to introduce ~700 ms of real playback lag.
+                    var connectedEpoch = epoch;
+                    player.SetPause(true);
+                    await Wait(()=>player.State==VLCState.Paused,"guest decoder held",1000);
+                    await Task.Delay(560);
+                    player.SetPause(false);
+                    await Wait(()=>player.IsPlaying,"guest decoder resumed",1000);
+                    long? previousDrift = null;
+                    await Wait(()=>{
+                        if (epoch != connectedEpoch || !running) throw new Exception("room interrupted during drift test");
+                        if (driftMs != previousDrift)
+                        {
+                            Log($"drift {driftMs} ms, rate {player.Rate}, adjusting {correction}");
+                            previousDrift = driftMs;
+                        }
+                        return correction && player.Rate>1.26;
+                    },"gentle correction",4500);
                     File.WriteAllText(FileName("nudged"),"");
                 }
                 else await Wait(()=>File.Exists(FileName("nudged")),"speed correction done");
@@ -276,7 +293,7 @@ public partial class MainWindow
             }
             catch(Exception e)
             {
-                Log($"FAIL {e} {RoomStatus.Text} {RoomHelp.Text} {StatusText.Text} {player.State} {player.Time} rev {revision}");
+                Log($"FAIL {e} connected={epoch!=""} statusVisible={RoomStatus.IsVisible} {RoomStatus.Text} {RoomHelp.Text} {StatusText.Text} {player.State} {player.Time} rev {revision}");
             }
             finally { Close(); }
         };
