@@ -121,7 +121,7 @@ public partial class MainWindow
         }
         var (a,b)=SelectedRange();
         OfferButton.Content=whole?$"Send season ({Math.Max(0,b-a+1)} eps)":IsSeries?"Send episode":"Send movie";
-        OfferButton.IsEnabled=loaded && movie!="" && (!whole || a>=0 && b>=a && b<queue.Length && b-a<128 && queue[a..(b+1)].All(i=>i.Files!=null));
+        OfferButton.IsEnabled=loaded && movie!="" && (!IsSeries || whole || Flow(currentIndex).CanSend) && (!whole || a>=0 && b>=a && b<queue.Length && b-a<128 && queue[a..(b+1)].All(i=>i.Files!=null));
     }
 
     private void UpdateSeriesUi()
@@ -193,32 +193,53 @@ public partial class MainWindow
     {
         if((uint)i>=queue.Length || epoch=="") return false;
         if(Group) return members.Where(m=>m.PeerId!=selfId).All(m=>HasEpisode(m,i));
-        if(i==currentIndex && ready) return true;
+        if(i==currentIndex && ready && MatchKind=="Exact Match") return true;
         if(i==currentIndex+1 && queue[i].Hash.Length==64 && remoteNext==queue[i].Hash) return true;
         if(queueId!="" && remotePackage==queueId) return i<remoteAvailable.Length && remoteAvailable[i]=='1';
         return queue[i].Hash.Length==64 && remoteAvailable.Split(',').Contains(queue[i].Hash);
     }
 
+    private readonly HashSet<string> sentVideos = new(OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    private EpisodeFlow Flow(int index)
+    {
+        var item = queue[index];
+        var path = item.Files?.FirstOrDefault();
+        var addition = transfer.Id != "" && item.AdditionId == transfer.Id;
+        var batch = transfer.Id != "" && queueId == transfer.Id;
+        var sending = path != null && pendingVideos.Contains(path, sentVideos.Comparer);
+        var linked = addition || batch || sending;
+        var slot = addition ? 0 : index;
+        var single = linked && transfer.Count <= 1;
+        var current = single || slot == transfer.Current;
+        var remote = transfer.Sender && batch && remotePackage == queueId && remoteCurrent == slot;
+        int? progress = null;
+        if (linked && (current || remote) && transfer.State is "moving" or "paused" or "checking")
+            progress = remote ? remotePercent : transfer.Count <= 1
+                ? (int)(100d * transfer.Done / Math.Max(1, transfer.Total)) : transfer.EpisodePercent;
+        var available = item.Available && PartnerHas(index);
+        var verified = available && (progress == null || progress >= 100) && item.Early == null;
+        var completed = path != null && !Group && sentVideos.Contains(path);
+        return EpisodeFlow.Resolve(verified, completed, item.Early != null || available, linked, progress);
+    }
+
     private string EpisodeStatus(int i)
     {
-        if((uint)i>=queue.Length) return "";
-        if(peer==null) return queue[i].Available?"":"Unavailable";
-        if(epoch=="") return "Waiting";
-        if(Group)
+        if ((uint)i >= queue.Length) return "";
+        if (peer == null) return queue[i].Available ? "" : "Unavailable";
+        if (epoch == "") return "Waiting";
+        var flow = Flow(i);
+        return flow.Stage switch
         {
-            var others=members.Where(m=>m.PeerId!=selfId).ToArray();
-            var count=others.Count(m=>HasEpisode(m,i));
-            return count==others.Length && queue[i].Available?"Ready ✓":$"{count}/{others.Length}";
-        }
-        if(queue[i].Available && PartnerHas(i)) return "Partner ready ✓";
-        if(queueId!="" && remotePackage=="" && transfer.State is "received" or "sent") return "Waiting";
-        if(transfer.State is "moving" or "paused" or "checking" or "connecting")
-        {
-            if(i==remoteCurrent && transfer.Sender && queueId==remotePackage) return $"Downloading {remotePercent}%";
-            if(i==transfer.Current && !transfer.Sender) return $"Downloading {transfer.EpisodePercent}%";
-            return "Queued";
-        }
-        return queue[i].Files!=null?"Send":"Not sent";
+            EpisodeStage.Verified => "Partner ready ✓",
+            EpisodeStage.Completed => "Sent · Waiting for partner",
+            EpisodeStage.EarlyStartReady => "Early Start ready",
+            EpisodeStage.Transferring => $"{(transfer.State=="paused"?"Paused":transfer.Sender?"Sending":"Receiving")}… {flow.Percent}%",
+            EpisodeStage.Queued => "Queued",
+            _ when Group => $"{members.Count(m => m.PeerId != selfId && HasEpisode(m, i))}/{members.Length-1}",
+            _ => queue[i].Files != null ? "Send" : "Not sent"
+        };
     }
 
     private async void SelectEpisode(int i)
@@ -233,6 +254,11 @@ public partial class MainWindow
         var item=queue[i];
         if(!item.Available) { Notice(EpisodeStatus(i));return; }
         if(peer==null) { SwitchHere(i,true); return; }
+        if(host && !PartnerHas(i) && !Flow(i).CanSend)
+        {
+            LoadWaiting(i);
+            return;
+        }
         if(!PartnerHas(i))
         {
             if(EpisodeStatus(i)!="Send" || item.Files==null || transfer.State is not ("idle" or "sent" or "received"))
@@ -245,6 +271,7 @@ public partial class MainWindow
             return;
         }
         if(!ready || !BothReady || item.Hash.Length!=64) {Notice("Wait for both players to be ready.");return;}
+        if (!host) requestedEpisode = (item.Hash, Now + 5000);
         Send(new(host?"switch":"select",Hash:identity,NextKey:item.Hash,Current:i));
         if(host) SwitchHere(i,true);
     }
@@ -256,7 +283,7 @@ public partial class MainWindow
         if((uint)i>=queue.Length || queue[i].Hash!=f.NextKey) i=Array.FindIndex(queue,x=>x.Hash==f.NextKey);
         if(i<0 || i==currentIndex || !queue[i].Available) return;
         if(host && f.Type=="select") SelectEpisode(i);
-        else if(!host && f.Type=="switch") SwitchHere(i,true);
+        else if(!host && f.Type=="switch" && AcceptEpisodeChange(f.NextKey)) SwitchHere(i,true);
     }
 
     private void SwitchHere(int i,bool play)

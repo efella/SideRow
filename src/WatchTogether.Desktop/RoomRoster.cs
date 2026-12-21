@@ -59,13 +59,18 @@ public partial class MainWindow
             MemberRows.Children.Add(row);
         }
     }
-    string Tier(Guest g)=>g.Media is Frame m?MediaIdentity.Match(Quick,m.QuickFingerprint,Manifest,m.ManifestId,Duration,m.Duration,fps,m.Fps):"Waiting";
+    string Tier(Guest g)
+    {
+        if (g.Media is not Frame m) return "Waiting";
+        if (!EpisodeMatch(m.EpisodeToken)) return "Mismatch";
+        return MediaIdentity.Match(Quick,m.QuickFingerprint,Manifest,m.ManifestId,Duration,m.Duration,fps,m.Fps);
+    }
     bool Matched(Guest g)=>identity.Length==64 && Duration>0 && g.Media is {Hash.Length:64,Duration:>0} m &&
         (Tier(g) is "Exact Match" or "Compatible" || localOverride && m.Override && m.Target==identity);
     bool HasEpisode(Guest guest,int i)
     {
         if(guest.Media is not Frame m) return false;
-        if(i==currentIndex && Matched(guest)) return true;
+        if(i==currentIndex && Matched(guest) && Tier(guest)=="Exact Match") return true;
         if(i==currentIndex+1 && queue[i].Hash.Length==64 && m.NextKey==queue[i].Hash) return true;
         if(queueId!="" && m.Package==queueId) return i<m.Available.Length && m.Available[i]=='1';
         return queue[i].Hash.Length==64 && m.Available.Split(',').Contains(queue[i].Hash);
@@ -97,6 +102,7 @@ public partial class MainWindow
         Ack(id);
         bool primary=guests.Keys.FirstOrDefault()==id;
         if(!guests.Remove(id,out var g)) return;
+        sentVideos.Clear();
         if(primary && guests.Count>0)
         {
             clock=guests.First().Value.Clock;

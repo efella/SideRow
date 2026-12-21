@@ -94,6 +94,7 @@ public partial class MainWindow
         {
             if (Id < 0) return Id;
             var all = tracks?.Where(x => x.Id >= 0).ToArray() ?? [];
+            if (all.Any(t => t.Id == Id && t.Name == Name)) return Id;
             var match = Array.FindIndex(all, t => t.Name == Name);
             return match >= 0 ? all[match].Id : (uint)Ordinal < all.Length ? all[Ordinal].Id : -1;
         }
@@ -175,7 +176,9 @@ public partial class MainWindow
             Volume.Value = volume;
             player.Volume = (int)volume;
             player.SetAudioTrack(audio.Resolve(player.AudioTrackDescription));
-            player.SetSpu(sub.Resolve(player.SpuDescription));
+            var descriptions = player.SpuDescription;
+            if (sub.Id < 0 || descriptions?.Any(t => t.Name == sub.Name) == true)
+                player.SetSpu(sub.Resolve(descriptions));
             player.SetAudioDelay(audioDelay);
             player.SetSpuDelay(subDelay);
             SeekLocal(position);

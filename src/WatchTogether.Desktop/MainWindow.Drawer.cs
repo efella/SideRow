@@ -150,14 +150,17 @@ public partial class MainWindow
                     : Clock(duration, duration >= 3600000));
             else if (position > 0)
                 badges.Add(Clock(position, position >= 3600000));
-            var languages = string.Join("/", row.SidecarLanguages.Union(row.EmbeddedLanguages)
-                .Select(language => language.ToUpperInvariant()));
+            var available = current && subtitleChoices.Count > 0
+                ? subtitleChoices.Where(t => t.Key >= 0).Select(t => t.Value.Language).Distinct()
+                : row.SidecarLanguages.Union(row.EmbeddedLanguages);
+            var languages = string.Join("/", available.Select(language => language.ToUpperInvariant()));
             if (languages.Length > 0) badges.Add($"CC {languages}");
             if (status.Length > 0 && !canSend) badges.Add(status);
             var detail = string.Join("  ·  ", badges);
             if (row.Detail.Text != detail) row.Detail.Text = detail;
             row.Open.Background = current ? currentEpisodeBrush : episodeBrush;
-            row.Send.IsVisible = Group ? host && path!=null && !PartnerHas(index) && transfer.State is "idle" or "sent" : canSend;
+            row.Send.IsVisible = epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
+                transfer.State is "idle" or "sent" or "received";
             row.Send.Content=Group?"Send to missing":"Send";
             if(Group) ToolTip.SetTip(row.Open,string.Join("\n",members.Where(m=>m.PeerId!=selfId).Select(m=>$"{m.Name} · {(HasEpisode(m,index)?"Ready":"Missing")}")));
         }

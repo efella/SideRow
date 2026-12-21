@@ -111,10 +111,12 @@ public partial class MainWindow
         Banner("");
     }
 
-    private void PauseRoom()
+    private bool finishingEpisode;
+
+    private void PauseRoom(bool finishCurrent = false, bool notifyGroup = true)
     {
         // Keep matched viewers paused if another participant changes media.
-        if(host && Group && running && epoch!="" && loaded && !closed && Duration>0)
+        if(notifyGroup && host && Group && running && epoch!="" && loaded && !closed && Duration>0)
         {
             revision++;
             Send(Snapshot("state") with { Playing=false,Action="waiting" });
@@ -127,7 +129,8 @@ public partial class MainWindow
         scheduled = null;
         stalled = false;
         if (!loaded || closed) return;
-        if (player.IsPlaying) player.SetPause(true);
+        finishingEpisode = finishCurrent;
+        if (!finishCurrent && player.IsPlaying) player.SetPause(true);
         player.SetRate((float)baseRate);
     }
 
@@ -294,13 +297,16 @@ public partial class MainWindow
     {
         if (peer == null || closed) return;
         var now = Now;
-        if (!ready && loaded && player.IsPlaying) player.SetPause(true);
+        if (!ready && loaded && player.IsPlaying && !finishingEpisode) player.SetPause(true);
         if (epoch == "") return;
         if(operations.Busy)
         {
             if(now>=nextPing) {Send(new("ping",T0:now));nextPing=now+750;}
             return;
         }
+        if (finishingEpisode && player.State is VLCState.Ended or VLCState.Stopped or VLCState.Error)
+            finishingEpisode = false;
+        TryOpenTarget();
         if (loaded) Sample(now);
         CheckBuffer(now);
         if (ready && running && !holding && !holdRequested && scheduled == null && now > settle && now - lastProgress > 1500 && !stalled)
@@ -339,7 +345,7 @@ public partial class MainWindow
             }
         }
         if (!BothReady && ready) PauseRoom();
-        if (BothReady && !ready)
+        if (BothReady && !ready && !finishingEpisode)
         {
             ready = SyncButton.IsVisible = true;
             EnableTransport();
@@ -365,7 +371,8 @@ public partial class MainWindow
         }
         RoomStatus.IsVisible=false;
         if (now<noticeUntil && !holding) return;
-        Banner(!loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
+        Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
+            !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
             identity == "" ? "Verifying movie…" : remoteHash == "" ? "Waiting for partner · Use Transfer to send the movie." :
             !ready ? (Inspector.IsVisible?"":"Check the media match in Watch Together.") :
             holding ? (running ? "Buffering · Space cancels auto-resume" : "Paused · Buffering") :
@@ -446,7 +453,7 @@ public partial class MainWindow
         {
             if(f.NextKey!=NextKey || NextKey.Length!=64) return;
             if(host && f.Type=="nextrequest" && CanAdvance) RequestAdvance();
-            else if(!host && f.Type=="advance") Advance();
+            else if(!host && f.Type=="advance" && AcceptEpisodeChange(NextKey)) Advance();
             return;
         }
         if (host)
@@ -472,6 +479,7 @@ public partial class MainWindow
 
     private void Intent(string action, long position = 0, double rate = 1)
     {
+        if (finishingEpisode && action == "play") { PauseRoom(); return; }
         if (!ready || !BothReady) return;
         if(!CanControl && action is not ("sync" or "hold" or "refill" or "stall")) {Notice("Only the host can control playback.");return;}
         position = Math.Clamp(position, 0, Duration - 1);

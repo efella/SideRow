@@ -2,8 +2,6 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
-    private QueueItem? sendingNext;
-
     private QueueItem? Addition(string id, int index) =>
         index == 0 && id != "" ? Array.Find(queue, item => item.AdditionId == id) : null;
 
@@ -11,10 +9,9 @@ public partial class MainWindow
         peer != null && epoch != "" && ready && BothReady,
         CanControl && (!Group || host),
         next.Files is { Length: > 0 } && next.Hash.Length == 64,
-        PartnerHas(currentIndex + 1),
+        !Flow(currentIndex + 1).CanSend,
         replacing || embedQueue != null || operations.Busy ||
-        transfer.State is not ("idle" or "sent" or "received") ||
-        (transfer.State == "sent" && next.AdditionId != "" && next.AdditionId == transfer.Id && !Group));
+        transfer.State is not ("idle" or "sent" or "received"));
 
     private async Task SendFollowing()
     {
@@ -24,9 +21,7 @@ public partial class MainWindow
         if (transfer.State == "received") ShowTransfer(new());
         SendNext.IsVisible = false;
         RestoreFocus();
-        sendingNext = next;
-        try { await StartUpload([path], 0, true, prefs.PreferredOnly, upNext: next.Hash); }
-        finally { sendingNext = null; }
+        await StartUpload([path], 0, true, prefs.PreferredOnly, upNext: next.Hash);
     }
 
     private void AttachFollowing(Plan plan, string key)
@@ -38,7 +33,8 @@ public partial class MainWindow
         QueueItem entry;
         if (incoming.Files is { Length: > 0 } paths)
         {
-            var local = Following;
+            var local = Array.Find(queue, item => item.Hash == key &&
+                Episode.Parse(item.Name).Token == Episode.Parse(incoming.Name).Token);
             if (local == null || local.Hash != key) return;
             entry = local;
             entry.Files = paths;
@@ -72,25 +68,50 @@ public partial class MainWindow
     private string FollowingStatus(QueueItem next, string status)
     {
         if (peer == null) return "Ready";
-        var linked = next.AdditionId != "" && next.AdditionId == transfer.Id;
         if (NeedsNextRelay(next)) return $"Encrypted relay · {Bytes(transfer.RelayBytes ?? Math.Max(0, transfer.Total - transfer.Done))} left";
-        if (CanAdvance) return next.Early != null || linked && transfer.State == "moving"
-            ? "Early Start ready" : "Ready ✓";
-        if (sendingNext == next || linked || (embedQueue != null && sendEpisodes.Length == 1 &&
-            sendEpisodes[0].Video == next.Files?.FirstOrDefault()))
-        {
-            if (transfer.CanRelay) return "Waiting for relay approval";
-            var percent = transfer.Total > 0 ? Math.Clamp(100d * transfer.Done / transfer.Total, 0, 100) : 0;
-            return transfer.State switch
-            {
-                "paused" => $"Paused · {percent:0}%",
-                "moving" => $"{(transfer.Sender ? "Sending" : "Receiving")}… {percent:0}%",
-                "sent" or "received" => "Verified · Waiting for partner",
-                "preparing" => "Preparing…",
-                "checking" => "Verifying…",
-                _ => "Waiting for partner"
-            };
-        }
         return status == "Send" ? "Not sent" : status;
+    }
+
+    private string waitingVideo = "";
+
+    private void LoadWaiting(int index)
+    {
+        SwitchHere(index, false);
+        if (queue[index].Files?.FirstOrDefault() != movie) return;
+        waitingVideo = movie;
+        RefreshWaiting();
+    }
+
+    private void RefreshWaiting()
+    {
+        WaitingCard.IsVisible = host && IsSeries && waitingVideo != "" && movie == waitingVideo;
+        if (!WaitingCard.IsVisible) return;
+        if (ready && BothReady && MatchKind == "Exact Match")
+        {
+            WaitingCard.IsVisible = false;
+            waitingVideo = "";
+            return;
+        }
+        var state = Flow(currentIndex);
+        var send = epoch != "" && state.CanSend && transfer.State is "idle" or "sent" or "received";
+        WaitingTitle.Text = $"Waiting for partner · {Episode.Parse(MediaName).Token}";
+        WaitingStatus.Text = send ? "Your partner needs this episode." :
+            state.CanSend ? "Waiting for connection or current transfer" : EpisodeStatus(currentIndex);
+        SendCurrent.IsVisible = send;
+        ChooseWaiting.IsVisible = send && queue.Length > 1;
+    }
+
+    private void SendWaiting(bool choose)
+    {
+        if (!WaitingCard.IsVisible || !IsSeries || waitingVideo != movie || !Flow(currentIndex).CanSend) return;
+        if (transfer.State == "received") ShowTransfer(new());
+        if (!choose) OfferMovie();
+        else
+        {
+            ShowInspector(0);
+            UpdateSeriesUi();
+            Scope.SelectedIndex = CustomScope;
+        }
+        RefreshWaiting();
     }
 }

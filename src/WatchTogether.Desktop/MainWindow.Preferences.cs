@@ -19,7 +19,7 @@ public partial class MainWindow
     private void CreateEngine()
     {
         var args=new List<string> {
-            "--no-video-title-show","--no-sub-autodetect-file","--snapshot-format=png",$"--sub-text-scale={style.Percent}",
+            "--mouse-hide-timeout=2700","--no-video-title-show","--no-sub-autodetect-file","--snapshot-format=png",$"--sub-text-scale={style.Percent}",
             $"--freetype-rel-fontsize={style.RelativeSize}",$"--freetype-color={style.Color}",
             $"--freetype-outline-thickness={style.Outline}",$"--freetype-background-opacity={style.BackgroundOpacity}",
             $"--sub-margin={style.Margin}",style.Bold?"--freetype-bold":"--no-freetype-bold"
@@ -27,7 +27,7 @@ public partial class MainWindow
         if(!string.IsNullOrWhiteSpace(style.Font)) args.Add("--freetype-font="+style.Font);
         args.AddRange(NightOptions());
         var next=new LibVLC(args.ToArray());
-        var instance=new MediaPlayer(next) {EnableHardwareDecoding=true};
+        var instance=new MediaPlayer(next) {EnableHardwareDecoding=true, EnableKeyInput=false, EnableMouseInput=false};
         Video.MediaPlayer=null;
         player?.Dispose();
         engine?.Dispose();
@@ -64,7 +64,7 @@ public partial class MainWindow
     {
         InitSettings();
         TimingMenu(SubtitleTiming,true,"G","H");
-        TimingMenu(AudioTiming,false,"J","K");
+        TimingMenu(AudioTiming,false,"J","U");
         string[] ratios=["Default","16:9","4:3","1:1","16:10","21:9","185:100","239:100"];
         Choices(AspectMenu,ratios,i=>{aspect=i==0?null:ratios[i];ApplyFraming();});
         Choices(CropMenu,ratios,i=>{crop=i==0?null:ratios[i];ApplyFraming();});

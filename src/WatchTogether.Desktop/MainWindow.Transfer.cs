@@ -7,7 +7,7 @@ public partial class MainWindow
 {
     private sealed record TransferStatus(string State = "idle", string Detail = "", string Id = "",
         string Title = "", bool Sender = false, int Subs = 0, long Total = 0, long Done = 0,
-        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null);
+        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null,string VideoHash="");
 
     private TransferStatus transfer = new();
     private bool enablingEarly;
@@ -91,6 +91,8 @@ public partial class MainWindow
     private void ClearTransfers()
     {
         EndUpload();
+        sentVideos.Clear();
+        pendingPreview = null;
         TransferButton.IsVisible = TransferPanel.IsVisible = false;
         transfer = new();
         RefreshTransferContext();
@@ -98,6 +100,7 @@ public partial class MainWindow
 
     private void OfferMovie()
     {
+        if (IsSeries && !Flow(currentIndex).CanSend) return;
         if (!loaded || epoch == "" || movie.Length == 0)
         {
             TransferInfo.Text = "Connect a partner and open the movie you want to send.";
@@ -150,6 +153,13 @@ public partial class MainWindow
         SeasonStatus.Text=!show ? "" : transfer.Current>=0
             ? $"Episode {transfer.Current+1} of {transfer.Count}"
             : transfer.Count==1 ? "1 episode" : $"{transfer.Count} episodes";
+        if (show && transfer.Current >= 0)
+        {
+            var index = Addition(transfer.Id, transfer.Current) is {} addition ?
+                Array.IndexOf(queue, addition) : queueId == transfer.Id ? transfer.Current : -1;
+            if ((uint)index < queue.Length)
+                SeasonStatus.Text += $" · {Episode.Parse(queue[index].Name).Token} · {EpisodeStatus(index)}";
+        }
     }
 
     private void ShowTransfer(TransferStatus next)
@@ -172,6 +182,8 @@ public partial class MainWindow
             cancelled.Early = null;
             nextBeat = 0;
         }
+        if (next.State == "sent" && !Group) sentVideos.UnionWith(pendingVideos);
+        if (next.State != "moving" && next.State != "paused") pendingPreview = null;
         if(next.State is "idle" or "sent" or "incoming") EndUpload();
         transfer=next;
         BandwidthTip.IsVisible=next.Downloads>=4;

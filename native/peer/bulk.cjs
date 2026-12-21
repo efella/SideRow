@@ -499,7 +499,7 @@ function createBulk(emit,control,settings) {
         finishedPreview={id:j.id,preview:j.preview};
       }
       emit('saved',{files,created:store.created()});
-      report(j,'received','Verified and saved.',{files});
+      report(j,'received','Verified and saved.',{files,videoHash:m.files[0].hash.toUpperCase()});
       job=null;
     } finally {await store.close();}
   }

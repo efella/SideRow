@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using LibVLCSharp.Shared;
 
 namespace WatchTogether.Desktop;
@@ -9,7 +7,7 @@ public partial class MainWindow
     private sealed record Languages(string[] Audio,string[] Subtitles,int Encoding);
     private Languages languages=new([],[],0);
     private readonly SubtitleCache subtitles=new();
-    private readonly Dictionary<int,Sidecar> externalTracks=[];
+    private Dictionary<int, SubtitleChoice> subtitleChoices = [];
     private bool chooseAudio,chooseSubs;
     private static string LanguagePath => Path.Combine(Path.GetDirectoryName(PreferencesFile)!,"languages.json");
 
@@ -23,54 +21,67 @@ public partial class MainWindow
 
     private string PlaybackPath(string path)=>subtitles.ForPlayback(path,Sidecar.Describe(path).Language,style.Percent);
 
-    private string TrackLabel(bool sub,int id,string? fallback)
+    private sealed record SubtitleChoice(string Label, string Language);
+
+    // VLC may reorder slaves and interleave their ES IDs with embedded tracks.
+    // The description owns both the menu name and ID. Metadata only augments
+    // that same ID for preferred-language selection and drawer badges.
+    private static Dictionary<int, SubtitleChoice> MapSubtitles(
+        IEnumerable<(int Id, string? Name)> entries,
+        IEnumerable<(int Id, string? Language)> metadata)
     {
-        if(id<0) return "Off";
-        if(sub && externalTracks.TryGetValue(id,out var file)) return file.Label+" · "+Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant();
-        return fallback??$"Track {id}";
+        var languages = metadata.ToLookup(t => t.Id, t => Sidecar.LanguageCode(t.Language ?? ""));
+        var result = new Dictionary<int, SubtitleChoice>();
+        foreach (var (id, name) in entries)
+        {
+            var label = TrackLabel(id, name);
+            var codes = languages[id].Distinct().ToArray();
+            result[id] = new(label, id >= 0 && codes.Length == 1 ? codes[0] : "und");
+        }
+        return result;
     }
+
+    private static int? PreferredSubtitle(Dictionary<int, SubtitleChoice> choices, string[] order)
+    {
+        foreach (var language in order)
+        {
+            if (language == "off") return -1;
+            foreach (var (id, choice) in choices.OrderBy(c =>
+                c.Value.Label.Contains("forced", StringComparison.OrdinalIgnoreCase)))
+                if (id >= 0 && choice.Language == language) return id;
+        }
+        return null;
+    }
+
+    private static string TrackLabel(int id, string? name) =>
+        id < 0 ? "Off" : string.IsNullOrWhiteSpace(name) ? $"Track {id}" : name;
 
     private void SelectLanguages()
     {
-        if(!loaded || Duration<=0 || (!chooseAudio && !chooseSubs && externalTracks.Count==sidecars.Count && ticks>10)) return;
-        var entries=player.SpuDescription?.Where(t=>t.Id>=0).ToArray()??[];
-        // VLC enumerates slave tracks after the container's own subtitle streams.
-        if(sidecars.Count>0 && entries.Length>=sidecars.Count)
+        if (!loaded || Duration <= 0 || (!chooseAudio && !chooseSubs && ticks % 5 != 0)) return;
+        using var media = player.Media;
+        if (media == null) return;
+        var tracks = media.Tracks ?? [];
+        subtitleChoices = MapSubtitles((player.SpuDescription ?? []).Select(t => (t.Id, (string?)t.Name)),
+            tracks.Where(t => t.TrackType == TrackType.Text).Select(t => (t.Id, (string?)t.Language)));
+        if (chooseAudio && player.AudioTrackCount > 0)
         {
-            externalTracks.Clear();
-            for(int i=0;i<sidecars.Count;i++)
-                externalTracks[entries[entries.Length-sidecars.Count+i].Id]=Sidecar.Describe(sidecars[i]);
-        }
-        if(!chooseAudio && !chooseSubs) return;
-        using var media=player.Media;
-        if(media==null) return;
-        var tracks=media.Tracks??[];
-        int? PickTrack(bool sub,string[] order)
-        {
-            var type=sub?TrackType.Text:TrackType.Audio;
-            foreach(string lang in order)
+            foreach (var lang in languages.Audio)
             {
-                if(lang=="off") return -1;
-                if(sub)
-                {
-                    var found=externalTracks.OrderBy(x=>x.Value.Forced).ThenBy(x=>x.Value.Sdh)
-                        .FirstOrDefault(x=>x.Value.Language==lang);
-                    if(found.Value!=null) return found.Key;
-                }
-                foreach(var t in tracks)
-                    if(t.TrackType==type && Sidecar.LanguageCode(t.Language??"")==lang) return t.Id;
+                var audio = tracks.Where(t => t.TrackType == TrackType.Audio &&
+                    Sidecar.LanguageCode(t.Language ?? "") == lang).Select(t => (int?)t.Id).FirstOrDefault();
+                if (lang == "off") audio = -1;
+                if (audio == null) continue;
+                player.SetAudioTrack(audio.Value);
+                break;
             }
-            return null;
+            chooseAudio = false;
         }
-        if(chooseAudio && player.AudioTrackCount>0)
+        if (chooseSubs && (player.State == VLCState.Paused || player.IsPlaying))
         {
-            if(PickTrack(false,languages.Audio) is int audio) player.SetAudioTrack(audio);
-            chooseAudio=false;
-        }
-        if(chooseSubs && (entries.Length>=sidecars.Count || ticks>=10))
-        {
-            if(PickTrack(true,languages.Subtitles) is int sub) player.SetSpu(sub);
-            chooseSubs=false;
+            if (PreferredSubtitle(subtitleChoices, languages.Subtitles) is int sub)
+                chooseSubs = !player.SetSpu(sub) && ticks < 10;
+            else if (ticks >= 10 || languages.Subtitles.Length == 0) chooseSubs = false;
         }
     }
 }

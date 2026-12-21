@@ -24,7 +24,7 @@ public partial class MainWindow
     private void MacPointerMoved()
     {
         controlsUntil = TimelineSync.Now + 3000;
-        Overlay.Cursor = null;
+        WakePointer();
         if (WindowState == WindowState.FullScreen && !Inspector.IsVisible && !browser.IsVisible)
             FloatingBar.IsVisible = true;
     }
@@ -42,14 +42,6 @@ public partial class MainWindow
         if (PlayerActive && point != lastMacPointer && new Rect(Overlay.Bounds.Size).Contains(point.Value))
             MacPointerMoved();
         lastMacPointer = point;
-    }
-
-    private void UpdateMacCursor()
-    {
-        var hide = loaded && PlayerActive && Overlay.IsPointerOver && !FloatingBar.IsPointerOver &&
-            !browser.IsVisible && !drawerOpen && !trackPopup && activeDrag == null &&
-            player.IsPlaying && TimelineSync.Now >= controlsUntil;
-        Overlay.Cursor = hide ? hiddenCursor : null;
     }
 
     private void SetupMacWindow()
@@ -92,15 +84,12 @@ public partial class MainWindow
             surface.ShowActivated = false;
             surface.Activated -= OverlayActivated;
             surface.Activated += OverlayActivated;
-            surface.Deactivated -= OverlayDeactivated;
-            surface.Deactivated += OverlayDeactivated;
             if (surface.IsActive) RestoreFocus();
         };
         Overlay.AddHandler(PointerMovedEvent, (_, _) => MacPointerMoved(), RoutingStrategies.Tunnel, true);
         Video.SizeChanged += (_, _) => orderOverlayAt = TimelineSync.Now + 900;
         Overlay.PointerExited += (_, _) => Overlay.Cursor = null;
-        hiddenCursor = new Cursor(StandardCursorType.None);
-        Closed += (_, _) => hiddenCursor.Dispose();
+
 
         // Cocoa has already exported this menu. Preserve Services and Hide and
         // edit the live collection instead of replacing the attached property.
@@ -119,7 +108,6 @@ public partial class MainWindow
     }
 
     private void OverlayActivated(object? sender, EventArgs e) => RestoreFocus();
-    private void OverlayDeactivated(object? sender, EventArgs e) => spaceDown = false;
 
     private void CopyMenu(ItemsControl source, NativeMenu menu)
     {

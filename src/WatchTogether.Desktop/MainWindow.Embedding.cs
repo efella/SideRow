@@ -20,6 +20,7 @@ public partial class MainWindow
     AppPreferences sendOptions = new();
     sealed record SendEpisode(string Video, string[] Subs, string Name);
     SendEpisode[] sendEpisodes = [];
+    string[] pendingVideos = [];
     string uploadAlias = "";
 
     void EndUpload()
@@ -27,6 +28,7 @@ public partial class MainWindow
         embedQueue?.Dispose();
         embedQueue = null;
         sendEpisodes = [];
+        pendingVideos = [];
         ReleaseUploads();
         uploadAlias = "";
     }
@@ -65,6 +67,7 @@ public partial class MainWindow
         if(targets is {Length:0}) {Notice("Everyone already has this selection.");return;}
         if(Group && !host) { Notice("The host sends files in group rooms."); return; }
         if (embedQueue != null || peer == null || epoch == "" || replacing || transfer.State is not ("idle" or "sent")) return;
+        pendingVideos = videos;
         var pipeline = embedQueue = new();
         var session = epoch;
         sendOptions = prefs;

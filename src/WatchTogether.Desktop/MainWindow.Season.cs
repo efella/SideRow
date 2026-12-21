@@ -33,6 +33,9 @@ public partial class MainWindow
 
     private void SetupSeason()
     {
+        SendCurrent.Click += (_, _) => SendWaiting(false);
+        ChooseWaiting.Click += (_, _) => SendWaiting(true);
+        DismissWaiting.Click += (_, _) => { waitingVideo = ""; WaitingCard.IsVisible = false; RestoreFocus(); };
         SendNext.Click += async (_, _) => await SendFollowing();
         NextRelay.Click += (_, _) =>
         {
@@ -96,6 +99,9 @@ public partial class MainWindow
 
     private void ResetNext(bool preserveDismissal=false)
     {
+        requestedEpisode = default;
+        waitingVideo = "";
+        WaitingCard.IsVisible = false;
         startAfter=remoteNext="";
         if(!preserveDismissal) cancelledNext=false;
         atEnd=NextCard.IsVisible=false;
@@ -139,11 +145,16 @@ public partial class MainWindow
             return;
         }
         if(plan.Id==queueId || plan.Start<0 || plan.Start>=plan.Episodes.Length) return;
-        ResetNext(preserveDismissal:plan.Episodes[plan.Start].Files?.FirstOrDefault()==movie);
+        // A manifest may arrive after a local advance. Keep the decoder's
+        // actual slot and any waiting prompt when the new plan contains it.
+        var active = Array.FindIndex(plan.Episodes, e => e.Files?.FirstOrDefault() == movie);
+        if (active < 0) ResetNext();
         queueId=plan.Id;
         queue=plan.Episodes;
-        currentIndex=plan.Start;
-        if(queue[currentIndex].Files is {Length:>0} paths && paths[0]!=movie)
+        // A receiver may still be watching an unrelated episode. Do not
+        // assign it a position in the new batch until its host target opens.
+        currentIndex = active >= 0 || !host && loaded ? active : plan.Start;
+        if(currentIndex >= 0 && queue[currentIndex].Files is {Length:>0} paths && paths[0]!=movie)
             _=AssociateManifest(paths[0],queue[currentIndex].Hash);
         UpdateSeriesUi();
     }
@@ -162,7 +173,6 @@ public partial class MainWindow
             return;
         }
         var entry=addition ?? queue[item.Index];
-        var first=entry.Files==null;
         entry.Files=item.Files;
         scopes=null;
         IndexLibrary([item.Files[0]]);
@@ -181,7 +191,7 @@ public partial class MainWindow
             return;
         }
         peer?.Send(new {op="transfer",action="release",id=item.Id,index=item.Index});
-        if(first && addition == null && item.Index==currentIndex) OpenQueued(entry,false);
+        TryOpenTarget();
     }
 
     private async Task CheckNext(QueueItem item)
@@ -193,12 +203,13 @@ public partial class MainWindow
 
     private void NextTick()
     {
+        RefreshWaiting();
         if(startAfter!="" && ready && BothReady && MatchKind=="Exact Match" && (identity==startAfter || Manifest==startAfter) && host)
         {
             startAfter="";
             Intent("play");
         }
-        if(!IsSeries || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
+        if(WaitingCard.IsVisible || !IsSeries || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
         if(peer!=null && queueId=="" && next is {Hash:"",Checking:false,Files:not null}) _=CheckNext(next);
         if(player.State==VLCState.Ended && !atEnd) { atEnd=true; SavePlayback(); }
         if(player.IsPlaying && Duration-player.Time>1500) atEnd=false;
@@ -214,7 +225,7 @@ public partial class MainWindow
         if(!show) return;
         var info=Episode.Parse(next.Name);
         NextTitle.Text="Up next · "+info.Token+(info.Series==""?"":" — "+info.Series);
-        NextNow.IsEnabled=CanControl && CanAdvance; NextCancel.IsEnabled=CanControl;
+        NextNow.IsEnabled=CanControl && EpisodeFlow.MayAdvance(next.Available,host,CanAdvance); NextCancel.IsEnabled=CanControl;
         var status=EpisodeStatus(currentIndex+1);
         SendNext.IsVisible = CanSendFollowing(next);
         NextRelay.IsVisible = NeedsNextRelay(next);
@@ -227,9 +238,24 @@ public partial class MainWindow
         if(Now>=countdown && (peer==null || host)) RequestAdvance();
     }
 
+    // A guest's own Next/Select click may be acknowledged during playback.
+    // Unsolicited advances wait for the host's new media frame and local EOF.
+    private (string Key, long Until) requestedEpisode;
+    private bool AcceptEpisodeChange(string key) =>
+        EpisodeFlow.CanAcceptSwitch(player.IsPlaying, scheduled != null,
+            requestedEpisode.Key == key && Now <= requestedEpisode.Until);
+
     private void RequestAdvance()
     {
-        if(!CanControl || !IsSeries || operations.Busy || !CanAdvance) return;
+        if (!CanControl || !IsSeries || operations.Busy || Following is not { Available: true }) return;
+        if (!CanAdvance)
+        {
+            if (peer == null) Advance();
+            else if (host) LoadWaiting(currentIndex + 1);
+            else Notice(EpisodeStatus(currentIndex + 1));
+            return;
+        }
+        if (!host && peer != null) requestedEpisode = (NextKey, Now + 5000);
         if(peer!=null) Send(new(host?"advance":"nextrequest",Hash:identity,NextKey:NextKey));
         if(peer==null || host) Advance();
     }
@@ -247,12 +273,13 @@ public partial class MainWindow
         try
         {
             ReleasePreview();
+            if (!host && peer != null) ForgetRemote();
             if(item.Files is {} files)
             {
                 var subs=queueId=="" && item.AdditionId=="" ? Sidecar.Find(files[0]).Select(s=>s.Path) : files.Skip(1);
                 LoadVideo(files[0],subs.ToArray());
             }
-            else if(item.Early is {} data) PreviewChanged(data);
+            else if(item.Early is {} data) PreviewChanged(data, opening: true);
             if(play && peer==null) playOnLoad=true;
             else if(play && host) startAfter=item.AdditionManifest != "" ? item.AdditionManifest : item.Hash;
         }

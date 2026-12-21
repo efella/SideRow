@@ -24,10 +24,14 @@ public partial class MainWindow
     private void SetupStudio()
     {
         DragArea.PointerPressed+=(_,e)=>{
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (WindowState == WindowState.FullScreen || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             if(e.ClickCount==2) Maximize(); else BeginMoveDrag(e);
         };
-        void Maximize()=>WindowState=WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
+        void Maximize()
+        {
+            if (WindowState == WindowState.FullScreen) Fullscreen();
+            else WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        }
         MinWindow.Click+=(_,_)=>WindowState=WindowState.Minimized;
         MaxWindow.Click+=(_,_)=>Maximize();
         CloseWindow.Click+=(_,_)=>Close();
@@ -81,7 +85,7 @@ public partial class MainWindow
         bar.PlayButton.Click+=(_,_)=>Toggle();
         bar.BackButton.Click+=(_,_)=>Seek(player.Time-10000);
         bar.ForwardButton.Click+=(_,_)=>Seek(player.Time+10000);
-        bar.NextEpisodeButton.Click+=(_,_)=>SelectEpisode(currentIndex+1);
+        bar.NextEpisodeButton.Click+=(_,_)=>RequestAdvance();
         bar.EpisodesButton.Click+=(_,_)=>ToggleDrawer();
         bar.StepButton.Click+=(_,_)=>Step();
         bar.ClockButton.Click+=(_,_)=>remaining=!remaining;
@@ -137,9 +141,9 @@ public partial class MainWindow
         foreach(var track in tracks??[])
         {
             var id=track.Id;
-            var item=new MenuItem {Header=TrackLabel(subtitles,id,track.Name),ToggleType=MenuItemToggleType.Radio,
+            var item=new MenuItem {Header=TrackLabel(id,track.Name),ToggleType=MenuItemToggleType.Radio,
                 IsChecked=id==(subtitles?player.Spu:player.AudioTrack)};
-            item.Click+=(_,_)=>{if(subtitles) player.SetSpu(id); else player.SetAudioTrack(id);};
+            item.Click+=(_,_)=>{if(subtitles) { chooseSubs = false; player.SetSpu(id); } else player.SetAudioTrack(id);};
             list.Add(item);
         }
         if(subtitles)
@@ -158,6 +162,7 @@ public partial class MainWindow
         var popup=new MenuFlyout {ItemsSource=list,Placement=PlacementMode.Top};
         popup.Closed+=(_,_)=>{trackPopup=false;RestoreFocus();};
         trackPopup=true;
+        WakePointer();
         popup.ShowAt(button);
     }
 

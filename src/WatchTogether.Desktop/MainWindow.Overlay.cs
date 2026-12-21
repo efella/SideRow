@@ -15,7 +15,13 @@ public partial class MainWindow
         if(text=="") statusMotion.Hide();
         else {StatusText.Text=text;statusMotion.Show();}
     }
-    bool spaceDown,trackPopup;
+    readonly HashSet<Avalonia.Input.Key> heldKeys = [];
+    bool trackPopup;
+    bool PopupOpen => MainMenu.IsOpen || trackPopup || Scope.IsDropDownOpen ||
+        FirstEpisode.IsDropDownOpen || LastEpisode.IsDropDownOpen;
+
+    static bool PlaybackBlocked(object? source, object? focus, bool popup) =>
+        popup || WindowsFocus.Editing(source) || WindowsFocus.Editing(focus);
     void RestoreFocus()=>Avalonia.Threading.Dispatcher.UIThread.Post(()=>
     {
         if (closed || !loaded || browser.IsVisible) return;
@@ -28,27 +34,56 @@ public partial class MainWindow
             if (IsActive) PlayerFocus.Focus();
             return;
         }
-        WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup);
+        WindowsFocus.Restore(this,OverlayWindow,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup);
     });
     void ReleaseKey(object? sender,Avalonia.Input.KeyEventArgs e)
     {
-        if(e.Key==Avalonia.Input.Key.Space) spaceDown=false;
+        heldKeys.Remove(e.Key);
     }
     private bool wasPlaying;
 
     private void SetupOverlay()
     {
         // VideoView hosts this content in a separate native surface above VLC.
+        // Some VideoView descendants route through the logical content root
+        // without reaching the floating Window. Handled events short-circuit.
         Overlay.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        Overlay.AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, true);
+        Overlay.AttachedToVisualTree += (_, _) => BindSurface(OverlayWindow);
+        Overlay.DetachedFromVisualTree += (_, _) => BindSurface(null);
+        BindSurface(OverlayWindow);
         feedbackMotion=new(Feedback);
         noticeMotion=new(OsdBox);
         statusMotion=new(StatusText);
         AddHandler(KeyUpEvent,ReleaseKey,RoutingStrategies.Tunnel,true);
-        Overlay.AddHandler(KeyUpEvent,ReleaseKey,RoutingStrategies.Tunnel,true);
-        Deactivated+=(_,_)=>spaceDown=false;
+        Deactivated += LeaveSurface;
         Overlay.PointerPressed+=(_,e)=>{if(e.Source==Overlay) RestoreFocus();};
         Closed+=(_,_)=>{feedbackMotion.Reset();noticeMotion.Reset();statusMotion.Reset();};
-        Overlay.PointerMoved += (_,_) => controlsUntil=TimelineSync.Now+3000;
+    }
+
+    private Window? boundSurface;
+
+    private void LeaveSurface(object? sender, EventArgs e)
+    {
+        heldKeys.Clear();
+        WakePointer();
+    }
+
+    private void BindSurface(Window? surface)
+    {
+        if (boundSurface == surface) return;
+        if (boundSurface != null)
+        {
+            boundSurface.RemoveHandler(KeyDownEvent, OnShortcut);
+            boundSurface.RemoveHandler(KeyUpEvent, ReleaseKey);
+            boundSurface.Deactivated -= LeaveSurface;
+            LeaveSurface(null, EventArgs.Empty);
+        }
+        boundSurface = surface == this ? null : surface;
+        if (boundSurface == null) return;
+        boundSurface.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        boundSurface.AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, true);
+        boundSurface.Deactivated += LeaveSurface;
     }
 
     private void ShowAction(string action, string origin="", long position=0, bool playing=false,string actor="")

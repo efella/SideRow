@@ -134,8 +134,6 @@ public partial class MainWindow
         if(browser.IsVisible) return false;
         if(e.KeyModifiers==(DesktopKeys.Primary|KeyModifiers.Shift) && e.Key==Key.O) return Handle(()=>_ = PickFolder());
         if(e.Key==Key.Escape && Inspector.IsVisible) return Handle(ToggleInspector);
-        if(e.Source is TextBox || InviteBox.IsKeyboardFocusWithin || 
-           UploadLimit.IsKeyboardFocusWithin || EarlyPercent.IsKeyboardFocusWithin) return true;
         if(e.KeyModifiers==KeyModifiers.None && e.Key==Key.T) return Handle(Pin);
         if(!loaded) return false;
         if(e.Key is Key.Left or Key.Right && (e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == DesktopKeys.Primary))

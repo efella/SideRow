@@ -59,11 +59,12 @@ internal static class MediaIdentity
         catch(Exception e) when(e is IOException or UnauthorizedAccessException) {}
     }
 
-    public static string? Locate(string fingerprint)
+    public static string? Locate(string fingerprint, string episodeToken = "")
     {
         string[] paths;
         lock(gate) paths=cache.Where(kv=>kv.Value.Fingerprint==fingerprint).Select(kv=>kv.Key).ToArray();
-        return paths.FirstOrDefault(p=>Cached(p)==fingerprint);
+        return paths.FirstOrDefault(p =>
+            (episodeToken == "" || Episode.Parse(p).Token == episodeToken) && Cached(p) == fingerprint);
     }
 
     public static string Cached(string path)

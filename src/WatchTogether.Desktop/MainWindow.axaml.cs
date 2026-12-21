@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         timer.Tick += (_, _) => Refresh();
         timer.Start();
+        SetupPointer();
         bool stopped = false;
         Closing += async (_, e) =>
         {
@@ -244,7 +245,8 @@ public partial class MainWindow : Window
                     if(sidecars.Contains(path)) continue;
                     if (!player.AddSlave(MediaSlaveType.Subtitle, new Uri(PlaybackPath(path)).AbsoluteUri, true))
                         throw new IOException("Unable to attach " + Path.GetFileName(path));
-                    if (!sidecars.Contains(path)) sidecars.Add(path);
+                    chooseSubs = false;
+                    sidecars.Add(path);
                 }
             }
             else
@@ -283,10 +285,10 @@ public partial class MainWindow : Window
         ++folderScan;
         browser.Cancel();
         feedbackMotion.Reset(); wasPlaying=false;
-        if (peer != null && !reloading) PauseRoom();
+        if (peer != null && !reloading) PauseRoom(notifyGroup: !IsSeries);
         player.Stop();
         ReleasePlaybackMedia(player);
-        externalTracks.Clear();
+        subtitleChoices.Clear();
         chooseAudio=chooseSubs=pending==null;
         if (engineStyle!=style || filtersDirty) CreateEngine();
         SetLoaded(false);
@@ -357,27 +359,22 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (closed || e.Handled || MainMenu.IsOpen || trackPopup) return;
-        if (e.Key == Key.Space && (EpisodePicker.IsKeyboardFocusWithin || UpdateBanner.IsKeyboardFocusWithin)) return;
-        if (OperatingSystem.IsMacOS())
+        if (closed || e.Handled) return;
+        if (e.Key == Key.Escape) WakePointer();
+        var focus = (e.Source is Visual visual ? TopLevel.GetTopLevel(visual) : sender as TopLevel)
+            ?.FocusManager?.GetFocusedElement();
+        if (PlaybackBlocked(e.Source, focus, PopupOpen || !IsEffectivelyEnabled)) return;
+        if (OperatingSystem.IsMacOS() && e.Key == Key.F && e.KeyModifiers == DesktopKeys.MacFullscreen)
         {
-            if (!PlayerActive) return;
-            if (e.Key == Key.F && e.KeyModifiers == DesktopKeys.MacFullscreen)
-            {
-                e.Handled = true;
-                Fullscreen();
-                return;
-            }
-            if (e.Key != Key.Escape && (WindowsFocus.Editing(e.Source) || WindowsFocus.Editing(FocusManager?.GetFocusedElement())))
-                return;
+            e.Handled = true;
+            Fullscreen();
+            return;
         }
-        if(e.Key==Key.Space && e.KeyModifiers==KeyModifiers.None && loaded && !browser.IsVisible)
+        if (loaded && !browser.IsVisible && e.KeyModifiers == KeyModifiers.None &&
+            e.Key is Key.Space or Key.K)
         {
-            if(WindowsFocus.Editing(e.Source) || WindowsFocus.Editing(FocusManager?.GetFocusedElement()) ||
-                OwnedWindows.Any(w=>w.IsVisible && w is TrackEditor or BatchEmbed or PlayerPreferences) || Scope.IsDropDownOpen || FirstEpisode.IsDropDownOpen || LastEpisode.IsDropDownOpen) return;
-            e.Handled=true;
-            if(!spaceDown && !operations.Busy) Toggle();
-            spaceDown=true;
+            e.Handled = true;
+            if (heldKeys.Add(e.Key) && !operations.Busy) Toggle();
             return;
         }
         if (e.KeyModifiers == DesktopKeys.Interface && e.Key == Key.M)
@@ -414,8 +411,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (!loaded || InviteBox.IsKeyboardFocusWithin || 
-            UploadLimit.IsKeyboardFocusWithin || EarlyPercent.IsKeyboardFocusWithin || e.KeyModifiers != KeyModifiers.None) return;
+        if (!loaded || e.KeyModifiers != KeyModifiers.None) return;
         switch (e.Key)
         {
 
@@ -430,7 +426,7 @@ public partial class MainWindow : Window
             case Key.G: Delay(true,-50); break;
             case Key.H: Delay(true,50); break;
             case Key.J: Delay(false,-50); break;
-            case Key.K: Delay(false,50); break;
+            case Key.U: Delay(false,50); break;
             default: return;
         }
         e.Handled = true;
@@ -454,6 +450,23 @@ public partial class MainWindow : Window
         minimal = false;
         if (enter) UpdateBanner.IsVisible = false;
         if (enter) Inspector.IsVisible=false;
+        WakePointer();
+        if (enter != TopHud.IsVisible)
+        {
+            // Keep one live menu (including Cocoa bindings) and move just its contents.
+            var source = enter ? Header : TopHud;
+            var target = enter ? TopHud : Header;
+            var content = source.Child;
+            source.Child = null;
+            // Drain the old root's layout queue while the menu is detached.
+            // A pending arrange after reattachment would target the other HWND.
+            source.UpdateLayout();
+            target.Child = content;
+            TopHud.Padding = Header.Padding;
+            TopHud.IsVisible = enter;
+            topUntil = 0;
+            ((TranslateTransform)TopHud.RenderTransform!).Y = -TopHud.Height;
+        }
         Header.IsVisible = !enter;
         Controls.IsVisible = !enter;
         FloatingBar.IsVisible = enter;
@@ -461,28 +474,7 @@ public partial class MainWindow : Window
         RestoreFocus();
     }
 
-    // The embedded VLC child HWND receives pointer events over the movie.
-    private System.Drawing.Point lastCursor;
     private long controlsUntil;
-
-    private void RefreshFullscreen()
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            SyncMacOverlay();
-            UpdateMacCursor();
-        }
-        else if(loaded && !browser.IsVisible) WindowsFocus.Restore(this,PlayerFocus,player.Hwnd,MainMenu.IsOpen || trackPopup,true);
-        if (WindowState != WindowState.FullScreen || browser.IsVisible || Inspector.IsVisible) return;
-        if (!OperatingSystem.IsWindows() || !WindowsFocus.GetCursorPos(out var cursor))
-        {
-            UpdateFullscreenBar(default, false, TimelineSync.Now);
-            return;
-        }
-        var point = this.PointToClient(new PixelPoint(cursor.X, cursor.Y));
-        UpdateFullscreenBar(point, cursor != lastCursor, TimelineSync.Now);
-        lastCursor = cursor;
-    }
 
     private void UpdateFullscreenBar(Point point, bool moved, long now)
     {
@@ -538,6 +530,7 @@ public partial class MainWindow : Window
     private void Toggle()
     {
         resumePosition=false;
+        WakePointer();
         if (peer != null) { Intent(running ? "pause" : "play"); return; }
         if (player.State == VLCState.Ended) player.Stop();
         if (player.IsPlaying) { player.SetPause(true); ShowAction("pause"); }
@@ -559,7 +552,7 @@ public partial class MainWindow : Window
     private void Tracks(MenuItem menu, LibVLCSharp.Shared.Structures.TrackDescription[]? entries, int current)
     {
         if (MainMenu.IsOpen) return;
-        var choices = (entries ?? []).Select(t => new Track(t.Id,TrackLabel(menu==SubTracks,t.Id,t.Name))).ToArray();
+        var choices = (entries ?? []).Select(t => new Track(t.Id,TrackLabel(t.Id,t.Name))).ToArray();
         menu.IsEnabled = choices.Length != 0;
         if (!menu.Items.OfType<MenuItem>().Select(item => item.Tag).SequenceEqual(choices))
         {
@@ -571,7 +564,7 @@ public partial class MainWindow : Window
                 item.Click += (_, _) =>
                 {
                     if (menu == AudioTracks) player.SetAudioTrack(choice.Id);
-                    else player.SetSpu(choice.Id);
+                    else { chooseSubs = false; player.SetSpu(choice.Id); }
                 };
                 menu.Items.Add(item);
             }
@@ -593,7 +586,6 @@ public partial class MainWindow : Window
         if(!operations.Busy && reloadAt!=0 && TimelineSync.Now>=reloadAt) _=ReloadStyle();
         if(operations.Busy) return;
         RefreshStudio();
-        RefreshFullscreen();
         if (transfer.State is "moving" or "paused") UpdateEarlyNotice();
         if(noticeUntil!=0 && TimelineSync.Now>=noticeUntil) {noticeUntil=0;Banner("");}
         if (!loaded) return;

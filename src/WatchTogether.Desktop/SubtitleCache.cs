@@ -50,7 +50,9 @@ internal sealed class SubtitleCache : IDisposable
                 return path;
 
             directory ??= Directory.CreateTempSubdirectory("WatchTogether-subtitles-").FullName;
-            cachedPath = Path.Combine(directory, key);
+            // Keep the language suffix visible to VLC after transcoding.
+            var code = Sidecar.Describe(path).Language;
+            cachedPath = Path.Combine(directory, Path.GetFileNameWithoutExtension(key) + "." + code + extension);
             try
             {
                 File.WriteAllBytes(cachedPath, utf8);

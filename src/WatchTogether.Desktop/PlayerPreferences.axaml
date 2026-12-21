@@ -141,7 +141,7 @@
                     <StackPanel Margin="0,2,12,10" Spacing="8">
                         <TextBlock Classes="section" Text="Up Next" />
                         <CheckBox x:Name="UpNextChoice" Content="Show Up Next near the end of playback" />
-                        <CheckBox x:Name="FollowChoice" Content="Follow partner switches to matching local episodes" />
+                        <CheckBox x:Name="FollowChoice" Content="Prefer exact local episodes over paused compatible copies" />
                         <Grid ColumnDefinitions="235,*" RowDefinitions="Auto,Auto" RowSpacing="8">
                             <TextBlock Grid.Row="0" Text="Long episodes (seconds left)" VerticalAlignment="Center" />
                             <NumericUpDown x:Name="LongChoice" Grid.Column="1" Minimum="0" Maximum="3600" Increment="1" FormatString="0" AutomationProperties.Name="Up Next seconds before the end of long episodes" />

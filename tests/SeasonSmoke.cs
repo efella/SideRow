@@ -43,14 +43,17 @@ public partial class MainWindow
                     return target;
                 }
                 var scenario = Environment.GetEnvironmentVariable("WT_SEASON_SCENARIO");
-                if (scenario is "next" or "next-early")
+                if (scenario is "next" or "next-early" or "next-wait" or "next-needed" or "next-eof")
                 {
                     var firstPath = Copy("Show.S01E01", ".mkv");
-                    var library = owner ? new[] { firstPath, Copy("Show.S01E02", ".mp4") } : [firstPath];
+                    var library = owner ? (scenario == "next-eof"
+                        ? new[] { firstPath, Copy("Show.S01E02", ".mp4"), Copy("Show.S01E03", ".mkv") }
+                        : new[] { firstPath, Copy("Show.S01E02", ".mp4") }) : [firstPath];
                     if (owner)
                     {
                         Copy("Show.S01E02", ".tur.srt");
-                        if (scenario == "next-early")
+                        if (scenario == "next-eof") Copy("Show.S01E03", ".tur.srt");
+                        if (scenario is "next-early" or "next-wait")
                         {
                             File.Copy("tests/fixtures/early.mp4", library[1], true);
                             UploadLimit.Value = 3;
@@ -76,6 +79,76 @@ public partial class MainWindow
                     }
                     await Wait(() => ready && BothReady && revision > 0, "matched");
                     await Barrier("matched");
+                    if (scenario == "next-eof")
+                    {
+                        void Click(Avalonia.Controls.Button button) =>
+                            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                        if (owner) Toggle();
+                        await Wait(() => running && player.IsPlaying, "playing first episode");
+                        await Barrier("playing-first");
+                        if (owner)
+                        {
+                            Click(Bar.NextEpisodeButton);
+                            await Wait(() => movie == library[1] && WaitingCard.IsVisible &&
+                                player.State == VLCState.Paused, "host loaded next paused");
+                            pendingSeason = new([library[1], library[2]], 0, prefs.PreferredOnly);
+                            await OfferSeason();
+                        }
+                        else
+                        {
+                            await Wait(() => finishingEpisode && player.IsPlaying &&
+                                Episode.Parse(movie).Token == "S01E01", "guest finishing first episode");
+                            await Wait(() => transfer.State == "incoming" && transfer.Count == 2, "batch offer");
+                            EarlyStart.IsChecked = false;
+                            SaveMovie(dir);
+                        }
+                        await Wait(() => transfer.State is "sent" or "received", "batch completed");
+                        if (!owner && (!finishingEpisode || !player.IsPlaying || Episode.Parse(movie).Token != "S01E01"))
+                            throw new Exception("Batch download interrupted or jumped active guest playback");
+                        await Wait(() => ready && MatchKind == "Exact Match" && !WaitingCard.IsVisible &&
+                            Episode.Parse(movie).Token == "S01E02" && player.State == VLCState.Paused, "auto-opened exact target after EOF");
+                        await Barrier("eof-opened");
+                        Log("PASS");
+                        return;
+                    }
+                    if (scenario is "next-wait" or "next-needed")
+                    {
+                        void Click(Avalonia.Controls.Button button) =>
+                            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                        if (owner)
+                        {
+                            if (scenario == "next-wait")
+                            {
+                                await Wait(() => Following != null && CanSendFollowing(Following), "sendable");
+                                await SendFollowing();
+                                await Wait(() => transfer.State == "moving" && transfer.Done > 0, "sending");
+                            }
+                            Click(Bar.NextEpisodeButton);
+                            await Wait(() => movie == library[1] && WaitingCard.IsVisible &&
+                                player.State == VLCState.Paused, "host loaded next paused");
+                            if (scenario == "next-needed")
+                            {
+                                if (!SendCurrent.IsVisible) throw new Exception("Missing send prompt");
+                                Click(SendCurrent);
+                            }
+                            if (SendCurrent.IsVisible || ChooseWaiting.IsVisible || Flow(currentIndex).CanSend)
+                                throw new Exception("Duplicate offer while queued");
+                            if (scenario == "next-wait" && WaitingStatus.Text?.Contains('%') != true)
+                                throw new Exception("Missing live progress");
+                        }
+                        else
+                        {
+                            await Wait(() => transfer.State == "incoming", "single offer");
+                            EarlyStart.IsChecked = false;
+                            SaveMovie(dir);
+                        }
+                        await Wait(() => transfer.State is "sent" or "received", "completed");
+                        await Wait(() => ready && MatchKind == "Exact Match" && !WaitingCard.IsVisible &&
+                            Episode.Parse(movie).Token == "S01E02" && player.State == VLCState.Paused, "partner auto-open");
+                        await Barrier("auto-opened");
+                        Log("PASS");
+                        return;
+                    }
                     if (owner)
                     {
                         Toggle();
@@ -97,6 +170,12 @@ public partial class MainWindow
                         throw new Exception("Early readiness did not precede completion");
                     await Barrier("next-ready");
                     if (owner) RequestAdvance();
+                    else
+                    {
+                        await Wait(() => finishingEpisode && player.IsPlaying && currentIndex == 0,
+                            "host advance preserves active guest playback");
+                        Toggle(); // Explicitly join the host before local EOF.
+                    }
                     await Wait(() => currentIndex == 1 && ready && player.IsPlaying && sidecars.Count == 1, "next playing");
                     await Barrier("next-playing");
                     if (scenario == "next-early")

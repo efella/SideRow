@@ -29,8 +29,12 @@ public partial class MainWindow
         }
     }
     private string Quick=>preview==null?identity:"";
-    private string MatchKind=>MediaIdentity.Match(Quick,remoteQuick,Manifest,remoteManifest,Duration,remoteDuration,fps,remoteFps);
-    private string MediaName=>preview!=null && currentIndex>=0 && currentIndex<queue.Length?queue[currentIndex].Name:
+    private bool EpisodeMatch(string? token) => string.IsNullOrEmpty(token) ||
+        Episode.Parse(MediaName).Token is "" || Episode.Parse(MediaName).Token == token;
+    private string MatchKind=>!EpisodeMatch(remoteToken) ? "Mismatch" : MediaIdentity.Match(Quick,remoteQuick,Manifest,remoteManifest,Duration,remoteDuration,fps,remoteFps);
+    private string MediaName => (uint)currentIndex < queue.Length &&
+        (preview != null || queueId != "" && queue[currentIndex].Files?.FirstOrDefault() == movie)
+        ? queue[currentIndex].Name :
         movie!=""?Path.GetFileName(movie):preview==null?"":transfer.Title;
     private static string Display(string name)
     {
@@ -94,7 +98,7 @@ public partial class MainWindow
         catch(OperationCanceledException) {}
     }
 
-    private async Task LoadLocated(string file)
+    private async Task LoadLocated(string file, bool automatic = false)
     {
         var key=remoteQuick;
         var generation=operations.Generation;
@@ -102,24 +106,82 @@ public partial class MainWindow
         try
         {
             var item=await StorageProvider.TryGetFileFromPathAsync(file);
-            if(!closed && generation==operations.Generation && session==epoch && item!=null && key==remoteQuick && MediaIdentity.Cached(file)==key && Quick!=key)
+            if (automatic && (host || running || scheduled != null || finishingEpisode || player.IsPlaying ||
+                operations.Busy || browser.IsVisible || remoteToken != Episode.Parse(file).Token)) return;
+            if (!closed && generation == operations.Generation && session == epoch && item != null &&
+                key == remoteQuick && episodeLookup.Matches(file, key) && MatchKind != "Exact Match")
                 OpenFiles([item]);
         }
         catch(Exception) { Notice("Matching file unavailable."); }
     }
 
+    private readonly ILocalEpisodeLookup episodeLookup = new IndexedEpisodeLookup();
+    private long nextLookup;
+    private void TryOpenTarget()
+    {
+        if (host || closed || epoch == "" || remoteHash.Length != 64 || operations.Busy ||
+            browser.IsVisible || replacing || hashing != null || finishingEpisode ||
+            loaded && MatchKind == "Exact Match") return;
+        var active = loaded && (player.IsPlaying || running || scheduled != null);
+
+        // A transport index is relative to the offered selection, not the
+        // receiver's playback queue. Resolve against the latest host frame.
+        bool Matches(string name, string hash, string target, bool playable) =>
+            EpisodeFlow.CanOpen(active, playable, hash, target, Episode.Parse(name).Token, remoteToken);
+        var index = Array.FindIndex(queue, item => item.Available &&
+            (Matches(item.Name, item.AdditionManifest != "" ? item.AdditionManifest : item.Hash, remoteManifest,
+                queueId != "" || item.AdditionManifest != "") ||
+             Matches(item.Name, item.Hash, remoteQuick, queueId == "")));
+        if (index >= 0)
+        {
+            var entry = queue[index];
+            if ((index == currentIndex && entry.Files?.FirstOrDefault() == movie && movie != "") ||
+                (entry.Early != null && entry.Early == preview)) return;
+            if (entry.Early is {} early && early.Prefix == early.Size) return;
+            SwitchHere(index, false);
+            return;
+        }
+        if (pendingPreview is {} pending && pending.Id == transfer.Id && pending.Prefix < pending.Size &&
+            Matches(transfer.Title, pending.Hash, remoteManifest, true))
+        {
+            PreviewChanged(pending, opening: true);
+            return;
+        }
+        if (remoteToken == "" || Now < nextLookup) return;
+        nextLookup = Now + 500;
+        if (transfer is { State: "received", Count: 0, Files.Length: > 0 } &&
+            Matches(transfer.Title, transfer.VideoHash, remoteManifest, true))
+        {
+            var paths = transfer.Files;
+            if (paths[0] == movie) return;
+            try
+            {
+                ReleasePreview();
+                LoadVideo(paths[0], paths[1..]);
+                SetLocalQueue([], paths[0]);
+                singleManifest = transfer.VideoHash;
+                OpenTransferButton.IsVisible = false;
+            }
+            catch (Exception) { Notice("Unable to open the saved episode."); }
+            return;
+        }
+        if (matchingFile != "" && (prefs.AutoFollow || !loaded || !ready || player.State == LibVLCSharp.Shared.VLCState.Ended)
+            && episodeLookup.Matches(matchingFile, remoteQuick)
+            && Matches(matchingFile, remoteQuick, remoteQuick, true))
+            _ = LoadLocated(matchingFile, automatic: true);
+    }
+
     private void Locate()
     {
         matchingFile="";
-        if(remoteQuick.Length!=64 || remoteQuick==Quick || MatchKind=="Exact Match") return;
-        var found=MediaIdentity.Locate(remoteQuick);
+        if (remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
+        var found = episodeLookup.Find(remoteQuick, remoteToken);
         if(found==null || found==movie) return;
         matchingFile=found;
         if(lastLocated==remoteQuick) return;
         lastLocated=remoteQuick;
-        if(prefs.AutoFollow && remoteToken!="" && Episode.Parse(found).Number!=null && preview==null)
-            _=LoadLocated(found);
-        else ShowInspector(0);
+        if (waitingVideo == "" && !finishingEpisode && (host || remoteToken == "" ||
+            Episode.Parse(found).Token != remoteToken)) ShowInspector(0);
     }
 
     private void ClearComparison()
@@ -161,10 +223,11 @@ public partial class MainWindow
             f.ManifestId is not {Length:0 or 64} || f.Fps is <0 or >1000 || f.DisplayTitle is not {Length:<=120}
             || f.EpisodeToken is not {Length:<=32} || f.Available is not {Length:<=8192} || f.Package is not {Length:<=64}) return;
         if(host && !promote && !AcceptMedia(f)) return;
-        bool changed=remoteHash!=f.Hash;
+        bool changed=remoteHash!=f.Hash || remoteToken!=f.EpisodeToken;
         if(changed)
         {
-            if(ready && !promote && (!host || guests.Count<=1)) PauseRoom();
+            if (ready && !promote && (!host || guests.Count <= 1))
+                PauseRoom(finishCurrent: EpisodeFlow.ShouldFinishCurrent(host, Episode.Parse(MediaName).Number != null, player.IsPlaying));
             ClearComparison();
         }
         remoteHash=f.Hash;
@@ -184,7 +247,7 @@ public partial class MainWindow
         remoteBinge=f.Binge;
         if(!host && f.Target==identity && offsetDue==0 && f.Offset is >=-30000 and <=30000) offsetMs=f.Offset;
         if((!host || !Group) && (changed || lastLocated!=remoteQuick)) Locate();
-        if((changed || requested) && MatchKind=="Mismatch" && remoteDuration>0 && Duration>0) ShowInspector(0);
+        if(!finishingEpisode && waitingVideo=="" && (changed || requested) && MatchKind=="Mismatch" && remoteDuration>0 && Duration>0) ShowInspector(0);
     }
 
     private void SetOffset(int ms)

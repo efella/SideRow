@@ -49,6 +49,7 @@ Open a folder with Ctrl+Shift+O or ⇧⌘O. If a standalone movie is already ope
 - Expand **Send season or episode range**, choose the group, range and starting episode, then select **Send selection**. Preferred languages only uses the sender's subtitle priorities before Off. An empty preference list sends no external captions in that mode.
 - On the receiving side choose a trusted destination. The app scans its subfolders for reusable media by size and SHA-256. It sends selected external subtitles first, followed by the starting episode, subsequent episodes and finally any earlier episodes. The transfer supports up to 128 episodes, 32 external tracks per video, 1,024 files and 512 GiB per package.
 - Up Next detects Credits, Ending and Outro chapters in the final 15% or uses the configured remaining time (90 seconds over 20 minutes, otherwise 45). The countdown needs both viewers ready and Up Next enabled. For videos shorter than the threshold it waits until the end. Cancel dismisses it for both viewers.
+- Hosts can choose **Next episode** before the transfer finishes. The host's player opens the episode paused and shows transfer progress. For an unsent episode, choose **Send this episode** or **Choose episodes…**. The receiver opens the host's matching episode when playable. Background downloads never advance playback. If you are still watching, finish the episode or press Space to join the host.
 - **Preferences → Storage** on Windows previews matching app-created files before permanent removal. Files count as watched at 95% or the end. Reused local files, changed files and active playback are excluded. Partial files are retained for resume.
 
 ## Early Start
@@ -74,7 +75,7 @@ The inspector button opens **Room & Transfer**, **Sync & Filters** and **Media I
 
 Open a folder to browse supported video files recursively. Inaccessible entries and links are skipped. A single video opens paused. In a multiple-video folder click a row to open it paused, or use **Play** to start solo playback. **Send** offers the selected video to a connected partner. Without a connection it opens the room controls. The CC badge checks embedded tracks and matching sidecar names. Matching external subtitles attach automatically.
 
-The player keeps versioned preferences in `preferences.json` and a local fingerprint lookup in `library-index.json` under the app data directory. Room peers exchange display titles, episode tokens, media timing, fingerprints and queue readiness. Auto-follow of matching local episodes is opt-in. No file is sent in response to a request until you choose Send.
+The player keeps versioned preferences in `preferences.json` and a local fingerprint lookup in `library-index.json` under the app data directory. Room peers exchange display titles, episode tokens, media timing, fingerprints and queue readiness. An idle or waiting receiver can automatically open the exact local episode requested by the host. Enable auto-follow in Preferences to also replace a paused compatible copy with an exact local match. No file is sent in response to a request until you choose Send.
 
 The app stores per-file positions, track IDs and delays locally in `%LOCALAPPDATA%\WatchTogether\playback` on Windows. The key uses file path, size and modification time. Positions near the beginning and end are discarded. Position restore is solo only and partial downloads are excluded. Both windows on one Windows account share the same history.
 
@@ -102,12 +103,12 @@ On macOS use ⌘ for Ctrl and ⌥ for Alt. Use ⇧⌘H for minimal interface and
 | Shift+S | Save a full-resolution PNG under Pictures / Watch Together |
 | T | Toggle always on top |
 | Ctrl+L | Add subtitles during playback |
-| Space | Play or pause |
+| Space / K | Play or pause |
 | Left / Right | Jump 10 seconds, 3 with Shift or 60 with Ctrl |
 | M | Mute or restore volume |
 | Up / Down | Adjust local volume by 5 percentage points up to 200%. Drag the fader up to 125% or scrub the percentage up to 200%. The mark shows 100%. Boosting may distort loud audio. |
 | G / H | Subtitles 50 ms earlier / later |
-| J / K | Audio 50 ms earlier / later |
+| J / U | Audio 50 ms earlier / later |
 | Ctrl+H | Hide or restore controls while staying in a window |
 | F or F11 | Toggle fullscreen |
 | Escape | Return to the regular player |

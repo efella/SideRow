@@ -7,13 +7,13 @@ public partial class MainWindow
 {
     private sealed record PreviewInfo(string Id,string Url,string Hash,long Size,long Prefix,long[][] Ranges,
         bool Blocked,string[] Subs,int Index=-1);
-    private PreviewInfo? preview;
+    private PreviewInfo? preview, pendingPreview;
     private bool previewComplete, holding, holdRequested;
     private long heldPosition, previewOpened, requestedAt, blockedSince;
     private int requestedThreshold;
     private double bufferSeconds;
 
-    private void PreviewChanged(PreviewInfo data)
+    private void PreviewChanged(PreviewInfo data, bool opening = false)
     {
         if (data.Id != transfer.Id || transfer.Sender || requestedThreshold is <=0 or >=100 ||
             data.Hash.Length!=64 || data.Size<=0 || data.Prefix*100<data.Size*requestedThreshold ||
@@ -26,7 +26,7 @@ public partial class MainWindow
             if (entry == null || entry.Files != null) return;
             if (entry.Early == null) nextBeat = 0;
             entry.Early = data;
-            if (currentIndex < 0 || currentIndex >= queue.Length || queue[currentIndex] != entry) return;
+            if (!opening && preview?.Index != data.Index) return;
         }
         if (preview?.Id == data.Id && preview.Index==data.Index)
         {
@@ -35,6 +35,12 @@ public partial class MainWindow
             else if (blockedSince==0) blockedSince=Now;
             return;
         }
+        if (!opening)
+        {
+            if (data.Index < 0) pendingPreview = data;
+            return;
+        }
+        pendingPreview = null;
         // Tiny files may cross the threshold on the very last chunk.
         if (data.Prefix==data.Size) return;
         ReleasePreview();

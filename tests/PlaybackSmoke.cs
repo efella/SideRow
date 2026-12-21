@@ -148,6 +148,44 @@ public partial class MainWindow
         }
     }
 
+    private static void CheckPlaybackRouting()
+    {
+        if (!PlaybackBlocked(new TextBox(), null, false) ||
+            !PlaybackBlocked(null, new NumericUpDown(), false) ||
+            !PlaybackBlocked(new Button(), null, true) ||
+            PlaybackBlocked(new Slider(), new Button(), false))
+            throw new Exception("Text, popup or transport shortcut guard");
+
+        var choices = MapSubtitles(
+            [(-1, "Disable"), (19, "Forced"), (7, "Turkish"), (31, "English"), (11, "External.srt")],
+            [(11, "spa"), (7, "tur"), (19, "eng"), (31, "eng"), (99, "fra")]);
+        if (choices.Count != 5 || choices[-1].Label != "Off" || choices[19].Label != "Forced" ||
+            choices[7].Label != "Turkish" || choices[31].Label != "English" ||
+            choices[11].Label != "External.srt" || PreferredSubtitle(choices, ["tr"]) != 7 ||
+            PreferredSubtitle(choices, ["en"]) != 31 || PreferredSubtitle(choices, ["es"]) != 11 ||
+            PreferredSubtitle(choices, ["fr"]) != null || PreferredSubtitle(choices, ["off"]) != -1)
+            throw new Exception("Subtitle ES ID mismatch");
+    }
+
+    private void CheckTransportKeys()
+    {
+        static void Press(Control target, Key key)
+        {
+            var down = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = key };
+            target.RaiseEvent(down);
+            if (!down.Handled) throw new Exception($"Missed {key} on {target}");
+            target.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyUpEvent, Key = key });
+        }
+        var surface = OverlayWindow ?? throw new Exception("No overlay window");
+        Press(surface, Key.Up);
+        if (Volume.Value != 5 || ActionText.Text != "5%") throw new Exception("Overlay volume feedback");
+        Press(Bar.PlayButton, Key.Down);
+        if (Volume.Value != 0) throw new Exception("Main window volume");
+        Press(Overlay, Key.M);
+        Press(this, Key.M);
+        if (Volume.Value != 0) throw new Exception("Mute shortcut");
+    }
+
     partial void ConfigureSmoke()
     {
         useHistory=false;
@@ -168,6 +206,7 @@ public partial class MainWindow
                 guard.Defer(new("pause"));
                 if(guard.Finish(stale).Length!=0 || !guard.Busy || guard.Finish(active) is not [{Type:"pause"}])
                     throw new Exception("decoder operation generation isolation");
+                CheckPlaybackRouting();
                 await PolishChecks.Run();
                 await CheckFingerprints();
                 CheckAss();
@@ -274,6 +313,7 @@ public partial class MainWindow
                         throw new Exception("movie advanced before play");
                     await Until(HasPlayGlyph, "paused play glyph");
                     if(Bar.PlayButton.Focusable || Hud.Volume.Focusable) throw new Exception("Transport focus");
+                    CheckTransportKeys();
                     Click(Bar.PlayButton);
                     await Until(()=>player.IsPlaying,"transport click");
                     void Space(Avalonia.Controls.Control target)
@@ -288,7 +328,10 @@ public partial class MainWindow
                     await Until(()=>player.State==VLCState.Paused,"Space after click");
                     RestoreFocus();
                     await Task.Delay(80);
-                    Space(Overlay);
+                    var key = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.K };
+                    Overlay.RaiseEvent(key);
+                    if (!key.Handled) throw new Exception("K missed");
+                    Overlay.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyUpEvent, Key = Key.K });
                     await Until(() => player.Time > 500 && player.VoutCount > 0, "video");
                     await Until(() => player.IsPlaying && HasPlayGlyph(), "playing pause glyph");
                     VerifyEmbedded();
@@ -376,7 +419,7 @@ public partial class MainWindow
                     }
                     else UpdateFullscreenBar(center, true, TimelineSync.Now);
                     if (!FloatingBar.IsVisible) throw new Exception("pointer movement did not restore controls");
-                    Space(Overlay);
+                    Space(Hud.PlayButton);
                     await Until(()=>player.State==VLCState.Paused && Feedback.IsEffectivelyVisible &&
                         ActionText.Text=="You paused" && ActionIcon.Bounds.Width>0,"fullscreen pause feedback");
                     await Task.Delay(300);

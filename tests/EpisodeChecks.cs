@@ -10,6 +10,42 @@ public partial class MainWindow
                 throw new InvalidOperationException(message);
         }
 
+        var target = new string('A', 64);
+        var other = new string('B', 64);
+        bool Open(bool playing, bool ready, string key, string token) =>
+            EpisodeFlow.CanOpen(playing, ready, key, target, token, "S01E05");
+        Check(!Open(true, true, target, "S01E05"), "A transfer cannot interrupt active playback.");
+        Check(!Open(false, true, other, "S01E05") && !Open(false, true, target, "S01E06"),
+            "Batch completions must match both content and the current host episode.");
+        Check(!Open(false, false, target, "S01E05") && Open(false, true, target, "S01E05"),
+            "Only the matching playable episode may open.");
+        Check(!EpisodeFlow.CanAcceptSwitch(true, false, false) &&
+            !EpisodeFlow.CanAcceptSwitch(false, true, false) &&
+            EpisodeFlow.CanAcceptSwitch(true, false, true) &&
+            EpisodeFlow.CanAcceptSwitch(false, false, false),
+            "Unsolicited episode switches must wait when playing or scheduled.");
+        Check(EpisodeFlow.ShouldFinishCurrent(false, true, true) &&
+            !EpisodeFlow.ShouldFinishCurrent(true, true, true) &&
+            !EpisodeFlow.ShouldFinishCurrent(false, false, true) &&
+            !EpisodeFlow.ShouldFinishCurrent(false, true, false),
+            "Only a guest actively playing an episode should finish before switching.");
+        Check(!EpisodeFlow.CanOpen(false, true, target, target, "S01E01", "S01E02") &&
+            EpisodeFlow.CanOpen(false, true, target, target, "S01E02", "S01E02"),
+            "Identical-byte episodes must still match the exact host episode token.");
+        Check(EpisodeFlow.MayAdvance(true, true, false) && !EpisodeFlow.MayAdvance(true, false, false),
+            "Only the host can advance before both players have the file.");
+        var queued = EpisodeFlow.Resolve(false, false, false, true, null);
+        var moving = EpisodeFlow.Resolve(false, false, false, true, 42);
+        var early = EpisodeFlow.Resolve(false, false, true, true, 73);
+        var complete = EpisodeFlow.Resolve(false, true, false, false, null);
+        var verified = EpisodeFlow.Resolve(true, true, false, false, null);
+        Check(EpisodeFlow.Resolve(false, false, false, false, null).CanSend &&
+            !new[] { queued, moving, early, complete, verified }.Any(state => state.CanSend),
+            "Queued, downloading and completed episodes must never prompt for a duplicate upload.");
+        Check(moving is { Stage: EpisodeStage.Transferring, Percent: 42 } &&
+            early.Stage == EpisodeStage.EarlyStartReady && complete.Stage == EpisodeStage.Completed &&
+            verified.Stage == EpisodeStage.Verified, "Transfer state must survive completion.");
+
         var release = Episode.Parse("[Group] My.Show.S01E02E03.The.Pilot.1080p.WEB-DL.x265-Group.mkv");
         Check(release is { Title: "The Pilot", Series: "My Show", Season: 1, Number: 2, Last: 3, Token: "S01E02E03" },
             "Episode parsing should keep the series, title and episode range.");
@@ -50,6 +86,30 @@ public partial class MainWindow
                 "Sidecars should match each supported tier in order and exclude unrelated files.");
             Check(matches[0].Label.Contains("Turkish") && matches[0].Label.Contains("Forced")
                 && matches[0].Label.Contains("SDH"), "Sidecar labels should show the language and flags.");
+
+            var ep1Path = Path.Combine(root, "Show.S01E01.mkv");
+            var ep2Path = Path.Combine(root, "Show.S01E02.mkv");
+            byte[] sampleBytes = [1, 2, 3, 4, 5, 6, 7, 8];
+            File.WriteAllBytes(ep1Path, sampleBytes);
+            File.WriteAllBytes(ep2Path, sampleBytes);
+            try
+            {
+                var fp = MediaIdentity.ComputeAsync(ep1Path, CancellationToken.None).GetAwaiter().GetResult();
+                var fp2 = MediaIdentity.ComputeAsync(ep2Path, CancellationToken.None).GetAwaiter().GetResult();
+                Check(fp == fp2, "Identical test episode files should share the same fingerprint.");
+                ILocalEpisodeLookup lookup = new IndexedEpisodeLookup();
+                Check(lookup.Find(fp, "S01E02") == ep2Path,
+                    "Token-aware lookup should return the matching episode when bytes are identical.");
+                Check(lookup.Find(fp, "S01E03") == null,
+                    "Token-aware lookup should return null when no cached file matches the token.");
+                Check(lookup.Matches(ep2Path, fp) && !lookup.Matches(ep2Path, other),
+                    "Lookup fingerprint verification should accept exact matches and reject mismatches.");
+            }
+            finally
+            {
+                MediaIdentity.Invalidate(ep1Path);
+                MediaIdentity.Invalidate(ep2Path);
+            }
         }
         finally
         {
