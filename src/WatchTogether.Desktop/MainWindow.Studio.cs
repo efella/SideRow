@@ -66,7 +66,7 @@ public partial class MainWindow
         if(!Inspector.IsVisible) RestoreFocus();
         if (WindowState==WindowState.FullScreen)
         {
-            Controls.IsVisible=Inspector.IsVisible;
+            UpdateControlsVisibility();
             FloatingBar.IsVisible=!Inspector.IsVisible;
             controlsUntil=Now+3000;
         }

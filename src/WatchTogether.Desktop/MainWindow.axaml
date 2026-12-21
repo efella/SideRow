@@ -25,7 +25,7 @@
             <Setter Property="Foreground" Value="#ECECEC"/>
             <Setter Property="BorderBrush" Value="#383838"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -40,7 +40,72 @@
         </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
             <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F0AA4B"/>
+            <Setter Property="BorderBrush" Value="#F0AA4B"/>
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#CC872C"/>
+            <Setter Property="BorderBrush" Value="#CC872C"/>
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="#1B1B1F"/>
+            <Setter Property="Foreground" Value="#C8CCD4"/>
+            <Setter Property="BorderBrush" Value="#2F2F36"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#26262C"/>
+            <Setter Property="BorderBrush" Value="#42424C"/>
+            <Setter Property="Foreground" Value="#ECEEF1"/>
+        </Style>
+        <Style Selector="Button.toolbar">
+            <Setter Property="Background" Value="#232328"/>
+            <Setter Property="Foreground" Value="#ECEEF1"/>
+            <Setter Property="BorderBrush" Value="#35353D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.toolbar:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#2D2D34"/>
+            <Setter Property="BorderBrush" Value="#484852"/>
+        </Style>
+        <Style Selector="Button.libtab">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#9A9FA8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Padding" Value="2,10,2,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="Underline" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.libtab:pointerover">
+            <Setter Property="Foreground" Value="#ECEEF1"/>
+        </Style>
+        <Style Selector="Button.libtab.active">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.libtab.active /template/ Border#Underline">
+            <Setter Property="BorderBrush" Value="#E59A38"/>
         </Style>
         <Style Selector="TextBlock.caption">
             <Setter Property="Foreground" Value="#ADADAD"/>
@@ -226,9 +291,11 @@
                                     <TextBlock x:Name="DrawerTitle" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     <Button Grid.Column="1" x:Name="CloseDrawer" Content="Close" Classes="flat"/>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1" x:Name="SeasonTabsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="False" Margin="0,0,0,8">
-                                    <StackPanel x:Name="SeasonTabs" Orientation="Horizontal" Spacing="6"/>
-                                </ScrollViewer>
+                                <Border Grid.Row="1" x:Name="SeasonTabsBar" BorderBrush="#2E2E34" BorderThickness="0,0,0,1" IsVisible="False" Margin="0,0,0,10">
+                                    <ScrollViewer x:Name="SeasonTabsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="SeasonTabs" Orientation="Horizontal" Spacing="14"/>
+                                    </ScrollViewer>
+                                </Border>
                                 <ScrollViewer Grid.Row="2"><StackPanel x:Name="EpisodeRows" Spacing="4"/></ScrollViewer>
                             </Grid>
                         </Border>
@@ -262,16 +329,35 @@
                     <TextBlock Classes="caption" HorizontalAlignment="Center" Text="Drop a movie or folder here"/>
                 </StackPanel>
                 <Grid x:Name="LibraryView" IsVisible="False" RowDefinitions="Auto,*">
-                    <Border Background="#141416" BorderBrush="#2C2C30" BorderThickness="0,0,0,1" Padding="18,10">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                                <Path Fill="#E59A38" Width="17" Height="19" Stretch="Uniform" VerticalAlignment="Center" Data="{StaticResource PlayIcon}"/>
-                                <TextBlock Text="Watch Together" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                    <Border Background="#141416" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,0,18,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="46">
+                            <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Bottom">
+                                <Button x:Name="FilterAll" Content="All" Classes="libtab active"/>
+                                <Button x:Name="FilterSeries" Content="Series" Classes="libtab"/>
+                                <Button x:Name="FilterMovies" Content="Movies" Classes="libtab"/>
+                                <Button x:Name="FilterDownloads" Content="Downloads" Classes="libtab"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                <Button x:Name="LibOpenFileButton" Content="Open file" ToolTip.Tip="Ctrl+O"/>
-                                <Button x:Name="LibOpenFolderButton" Content="Open folder" ToolTip.Tip="Ctrl+Shift+O"/>
-                                <Button x:Name="LibAddFolderButton" Content="+ Add folder"/>
+                            <TextBox Grid.Column="1" x:Name="LibrarySearchBox" IsVisible="False" Watermark="Filter library…"
+                                     MinWidth="120" MaxWidth="220" Height="28" FontFamily="Default" FontSize="12" Padding="8,4"
+                                     CornerRadius="4" Background="#1C1C20" BorderBrush="#2E2E34"
+                                     VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="Filter library"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button x:Name="LibRefreshButton" Classes="ghost" ToolTip.Tip="Refresh library">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource SyncIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
+                                        <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="LibFoldersButton" Classes="ghost" ToolTip.Tip="Manage library folders">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource FolderIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
+                                        <TextBlock Text="Folders…" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Border Width="1" Height="18" Background="#2E2E34" Margin="2,0" VerticalAlignment="Center"/>
+                                <Button x:Name="LibOpenFileButton" Content="Open file" Classes="toolbar" ToolTip.Tip="Ctrl+O"/>
+                                <Button x:Name="LibOpenFolderButton" Content="Open folder" Classes="toolbar" ToolTip.Tip="Ctrl+Shift+O"/>
+                                <Button x:Name="LibAddFolderButton" Content="+ Add folder" Classes="toolbar"/>
                                 <Button x:Name="LibRoomButton" Content="Create or join room" Classes="primary"/>
                             </StackPanel>
                         </Grid>
@@ -285,19 +371,7 @@
                                 </ScrollViewer>
                             </StackPanel>
                             <StackPanel Margin="20,16,20,24" Spacing="12">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                                    <TextBlock Text="Your Library" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button x:Name="FilterAll" Content="All" CornerRadius="12" Padding="10,3" FontSize="12"/>
-                                        <Button x:Name="FilterSeries" Content="Series" CornerRadius="12" Padding="10,3" FontSize="12"/>
-                                        <Button x:Name="FilterMovies" Content="Movies" CornerRadius="12" Padding="10,3" FontSize="12"/>
-                                        <Button x:Name="FilterDownloads" Content="Downloads" CornerRadius="12" Padding="10,3" FontSize="12"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button x:Name="LibRefreshButton" Content="Refresh" Classes="flat" FontSize="12"/>
-                                        <Button x:Name="LibFoldersButton" Content="Folders…" Classes="flat" FontSize="12"/>
-                                    </StackPanel>
-                                </Grid>
+                                <TextBlock Text="Your Library" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <WrapPanel x:Name="LibraryGrid" Orientation="Horizontal"/>
                                 <TextBlock x:Name="LibraryEmptyFilter" IsVisible="False" Classes="caption" Margin="0,10,0,0"/>
                             </StackPanel>

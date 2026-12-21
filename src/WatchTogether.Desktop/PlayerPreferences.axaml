@@ -14,8 +14,24 @@
             <Setter Property="Padding" Value="8,7"/>
         </Style>
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="10,5"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="14,6"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F0AA4B"/>
+            <Setter Property="BorderBrush" Value="#F0AA4B"/>
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#CC872C"/>
+            <Setter Property="BorderBrush" Value="#CC872C"/>
         </Style>
         <Style Selector="TextBlock.section">
             <Setter Property="FontSize" Value="15" />
@@ -185,7 +201,7 @@
             <TextBlock x:Name="ErrorNotice" TextWrapping="Wrap" Foreground="#FFB29E" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Content="Cancel" IsCancel="True" Click="Cancel" />
-                <Button Content="Save" Classes="accent" IsDefault="True" Click="Save" />
+                <Button Content="Save" Classes="primary" IsDefault="True" Click="Save" />
             </StackPanel>
         </Grid>
     </Grid>

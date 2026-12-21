@@ -1,7 +1,7 @@
 <Window Icon="avares://WatchTogether.Desktop/Assets/WatchTogether.ico" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WatchTogether.Desktop.DownloadDestinationDialog"
-        Title="Save Download" Width="540" Height="270" MinWidth="440" MinHeight="240"
+        Title="Save Download" Width="540" Height="290" MinWidth="440" MinHeight="260"
         WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
         Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
     <Window.Resources>
@@ -10,13 +10,22 @@
     <Window.Styles>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
             <Setter Property="Foreground" Value="#111111"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="14,6"/>
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F0AA4B"/>
+            <Setter Property="BorderBrush" Value="#F0AA4B"/>
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#CC872C"/>
+            <Setter Property="BorderBrush" Value="#CC872C"/>
         </Style>
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="10,6"/>
         </Style>
         <Style Selector="TextBlock.hint">
@@ -25,7 +34,7 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Window.Styles>
-    <Grid RowDefinitions="Auto,*,Auto" Margin="20,16" RowSpacing="12">
+    <Grid Background="#1E1E1E" RowDefinitions="Auto,*,Auto" Margin="20,16" RowSpacing="12">
         <StackPanel Spacing="3">
             <TextBlock Text="Choose download directory" FontSize="17" FontWeight="SemiBold"/>
             <TextBlock x:Name="ItemSummary" Classes="hint"/>
@@ -35,7 +44,12 @@
                 <TextBox x:Name="PathBox" Watermark="Choose a folder (e.g. D:\Media)" AutomationProperties.Name="Download destination directory"/>
                 <Button Grid.Column="1" x:Name="BrowseButton" Content="Browse…"/>
             </Grid>
-            <TextBlock x:Name="PreviewText" Classes="hint"/>
+            <Border x:Name="PreviewBox" Background="#141416" BorderBrush="#2E2E34" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                <StackPanel Spacing="3">
+                    <TextBlock x:Name="PreviewLabel" Text="SAVES TO" FontSize="10" FontWeight="SemiBold" Foreground="#8C919A"/>
+                    <TextBlock x:Name="PreviewText" FontFamily="Consolas, Menlo, monospace" FontSize="12" Foreground="#D4D8DF" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
             <TextBlock x:Name="ErrorText" Foreground="#FFB29E" FontSize="12" TextWrapping="Wrap"/>
         </StackPanel>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">

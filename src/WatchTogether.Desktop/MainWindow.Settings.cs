@@ -36,8 +36,8 @@ public partial class MainWindow
         style=prefs.Style;
         nightMode=prefs.Night;
         muted=prefs.Muted;
-        lastVolume=Math.Clamp(prefs.Volume>0?prefs.Volume:80,1,200);
-        audioSync.SetDesired(prefs.Muted?0:prefs.Volume,prefs.Muted);
+        lastVolume=Math.Clamp(prefs.Volume>0?prefs.Volume:100,1,200);
+        audioSync.SetDesired((int)lastVolume,prefs.Muted);
         Filters.NightMode.IsChecked=nightMode;
         ApplyOptions();
         IncludeSubs.IsCheckedChanged+=(_,_)=>SaveOptions();

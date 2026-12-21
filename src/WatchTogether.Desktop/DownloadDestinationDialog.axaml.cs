@@ -64,12 +64,24 @@ public partial class DownloadDestinationDialog : Window
         var raw = PathBox.Text?.Trim() ?? "";
         if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
         {
+            PreviewLabel.IsVisible = false;
             PreviewText.Text = "Downloads are organized inside a WatchTogether folder (Movies/ and Series/).";
+            ToolTip.SetTip(PreviewBox, null);
             return;
         }
         var target = DownloadOrganizer.PreviewTargetDirectory(raw, _fileName, _isSeason);
-        PreviewText.Text = target.Length > 0
-            ? $"Saves to: {target}"
-            : "Downloads are organized inside a WatchTogether folder (Movies/ and Series/).";
+        if (target.Length > 0)
+        {
+            PreviewLabel.IsVisible = true;
+            var formatted = DownloadOrganizer.FormatPathPreview(target, 68);
+            PreviewText.Text = DownloadOrganizer.InsertPathWrapHints(formatted);
+            ToolTip.SetTip(PreviewBox, target);
+        }
+        else
+        {
+            PreviewLabel.IsVisible = false;
+            PreviewText.Text = "Downloads are organized inside a WatchTogether folder (Movies/ and Series/).";
+            ToolTip.SetTip(PreviewBox, null);
+        }
     }
 }

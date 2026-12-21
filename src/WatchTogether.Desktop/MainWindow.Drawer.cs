@@ -1,5 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -9,10 +13,11 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
-    private sealed class DrawerRow(QueueItem item, Button open, Button send, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
+    private sealed class DrawerRow(QueueItem item, Button open, Button send, Border activeBar, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
     {
         public readonly QueueItem Item = item;
         public readonly Button Open = open, Send = send;
+        public readonly Border ActiveBar = activeBar;
         public readonly TextBlock Detail = detail;
         public readonly Image Thumb = thumb;
         public readonly Control Placeholder = placeholder;
@@ -25,8 +30,10 @@ public partial class MainWindow
         public bool Watched, Parsed;
     }
 
-    private static readonly IBrush currentEpisodeBrush = Brush.Parse("#403737");
-    private static readonly IBrush episodeBrush = Brush.Parse("#282828");
+    private static readonly IBrush currentEpisodeBrush = Brush.Parse("#2B231A");
+    private static readonly IBrush currentEpisodeBorderBrush = Brush.Parse("#55E59A38");
+    private static readonly IBrush episodeBrush = Brush.Parse("#242428");
+    private static readonly IBrush episodeBorderBrush = Brush.Parse("#2F2F35");
     private static readonly IBrush drawerThumbBg = Brush.Parse("#141417");
     private readonly List<DrawerRow> drawerRows = [];
     private QueueItem[]? drawerQueue;
@@ -102,7 +109,7 @@ public partial class MainWindow
             drawerRows.Clear();
             EpisodeRows.Children.Clear();
             SeasonTabs.Children.Clear();
-            SeasonTabsScroll.IsVisible = false;
+            SeasonTabsBar.IsVisible = false;
             DrawerTitle.Text = "";
         }
     }
@@ -110,7 +117,7 @@ public partial class MainWindow
     private void RenderSeasonTabs()
     {
         var showTabs = detectedSeasons.Length >= 2;
-        SeasonTabsScroll.IsVisible = showTabs;
+        SeasonTabsBar.IsVisible = showTabs;
         if (!showTabs)
         {
             SeasonTabs.Children.Clear();
@@ -121,19 +128,36 @@ public partial class MainWindow
         {
             var season = detectedSeasons[i];
             var selected = i == viewedSeasonIndex;
-            var pill = new Button
+            var tab = new Button
             {
                 Content = season.Label,
                 FontSize = 12,
-                Padding = new Thickness(10, 4),
-                CornerRadius = new CornerRadius(12),
-                Background = selected ? amberTintBrush : cardBrush,
-                BorderBrush = selected ? amberBrush : cardBorderBrush,
-                BorderThickness = new Thickness(1),
-                Foreground = selected ? amberBrush : Brushes.LightGray
+                FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal,
+                Foreground = selected ? Brushes.White : mutedTextBrush,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(2, 4, 2, 7),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Template = new FuncControlTemplate<Button>((btn, _) => new ContentPresenter
+                {
+                    [!ContentPresenter.ContentProperty] = btn[!ContentControl.ContentProperty],
+                    [!ContentPresenter.ForegroundProperty] = btn[!TemplatedControl.ForegroundProperty],
+                    [!ContentPresenter.PaddingProperty] = btn[!TemplatedControl.PaddingProperty],
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    HorizontalContentAlignment = HorizontalAlignment.Center
+                })
+            };
+            var tabBorder = new Border
+            {
+                BorderBrush = selected ? amberBrush : Brushes.Transparent,
+                BorderThickness = new Thickness(0, 0, 0, 2),
+                Background = Brushes.Transparent,
+                Child = tab
             };
             var capturedIndex = i;
-            pill.Click += (_, _) =>
+            tab.PointerEntered += (_, _) => { if (!selected) tab.Foreground = Brushes.White; };
+            tab.PointerExited += (_, _) => { if (!selected) tab.Foreground = mutedTextBrush; };
+            tab.Click += (_, _) =>
             {
                 if (viewedSeasonIndex == capturedIndex) return;
                 viewedSeasonIndex = capturedIndex;
@@ -141,7 +165,7 @@ public partial class MainWindow
                 drawerHistoryAt = 0;
                 RefreshDrawer();
             };
-            SeasonTabs.Children.Add(pill);
+            SeasonTabs.Children.Add(tabBorder);
         }
     }
 
@@ -244,7 +268,9 @@ public partial class MainWindow
             if (status.Length > 0 && !canSend) badges.Add(status);
             var detail = string.Join("  ·  ", badges);
             if (row.Detail.Text != detail) row.Detail.Text = detail;
+            row.ActiveBar.IsVisible = current;
             row.Open.Background = current ? currentEpisodeBrush : episodeBrush;
+            row.Open.BorderBrush = current ? currentEpisodeBorderBrush : episodeBorderBrush;
             row.Send.IsVisible = !viewingOtherSeason && epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
                 transfer.State is "idle" or "sent" or "received";
             row.Send.Content = Group ? "Send to missing" : "Send";
@@ -310,16 +336,34 @@ public partial class MainWindow
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             ColumnSpacing = 10,
+            Margin = new Thickness(10, 6, 10, 6),
             Children = { thumbBorder, textStack }
         };
         Grid.SetColumn(textStack, 1);
 
+        var activeBar = new Border
+        {
+            Width = 3,
+            Background = amberBrush,
+            CornerRadius = new CornerRadius(2, 0, 0, 2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsVisible = false,
+            IsHitTestVisible = false
+        };
+        var buttonBody = new Grid { Children = { rowContent, activeBar } };
+
         var open = new Button
         {
-            Padding = new Thickness(6, 6, 10, 6),
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            Background = episodeBrush,
+            BorderBrush = episodeBorderBrush,
+            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = rowContent
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Content = buttonBody
         };
         var send = new Button
         {
@@ -352,7 +396,7 @@ public partial class MainWindow
         grid.Children.Add(open);
         grid.Children.Add(send);
         EpisodeRows.Children.Add(grid);
-        drawerRows.Add(new DrawerRow(item, open, send, detail, thumbImage, playGlyph, seasonIndex, index));
+        drawerRows.Add(new DrawerRow(item, open, send, activeBar, detail, thumbImage, playGlyph, seasonIndex, index));
     }
 
     private void SwitchToSeasonEpisode(int seasonIdx, int episodeIdx)

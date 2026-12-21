@@ -165,6 +165,11 @@ public partial class MainWindow
 
             // 6. PreferencesStore persistence, migration, corruption recovery, window clamping & LibVLC audio sync
             var configDir = Directory.CreateDirectory(Path.Combine(root, "config")).FullName;
+            var fresh = PreferencesStore.Load(Path.Combine(configDir, "does-not-exist.json"));
+            Check(fresh.Preferences.Volume == 100 && !fresh.Preferences.Muted &&
+                  fresh.Preferences.SubtitlesEnabled && fresh.Preferences.Style.Percent == 100 &&
+                  !fresh.RecoveredFromCorruption && !fresh.UnsupportedFutureVersion && !fresh.Migrated,
+                "Fresh launch with no saved preferences must default to unmuted 100% volume.");
             var configPath = Path.Combine(configDir, "preferences.json");
             var savedPrefs = new AppPreferences
             {
@@ -289,6 +294,27 @@ public partial class MainWindow
             sync.ArmReapply(5);
             Check(sync.ShouldApplyOnTick(true, 65, false, out av, out am) && am && av == 0,
                 "Muted state must re-apply if LibVLC unmutes on playback start.");
+
+            // 7. DownloadOrganizer.FormatPathPreview & InsertPathWrapHints
+            var shortPath = @"C:\Media\WatchTogether\Movies\Dune";
+            Check(DownloadOrganizer.FormatPathPreview(shortPath, 68) == shortPath,
+                "Short paths must not be truncated.");
+            var deepWin = @"C:\Users\fur_k\AppData\Local\Temp\wt-live-ui-9cd85a4ec62b4d61956d0fa288ebeaca\WatchTogether\Series\Sweet_Tooth\Sweet_Tooth_Season_1";
+            var fmtWin = DownloadOrganizer.FormatPathPreview(deepWin, 68);
+            Check(fmtWin == @"C:\Users\…\WatchTogether\Series\Sweet_Tooth\Sweet_Tooth_Season_1",
+                $"Unexpected Windows truncated path: {fmtWin}");
+            var deepMac = "/Users/alice/Documents/Archive/Incoming/WatchTogether/Series/Sweet_Tooth/Sweet_Tooth_Season_1";
+            var fmtMac = DownloadOrganizer.FormatPathPreview(deepMac, 68);
+            Check(fmtMac.Contains('/') && !fmtMac.Contains('\\') && fmtMac.Contains('…') &&
+                  fmtMac.EndsWith("WatchTogether/Series/Sweet_Tooth/Sweet_Tooth_Season_1"),
+                $"Unexpected macOS truncated path: {fmtMac}");
+            var deepPlain = @"D:\Archive\VeryLongFolderNameOne\VeryLongFolderNameTwo\VeryLongFolderNameThree\FinalLeafFolder";
+            var fmtPlain = DownloadOrganizer.FormatPathPreview(deepPlain, 56);
+            Check(fmtPlain.Contains('…') && fmtPlain.EndsWith("FinalLeafFolder"),
+                $"Plain deep path must keep leaf intact: {fmtPlain}");
+            var hinted = DownloadOrganizer.InsertPathWrapHints(@"C:\A\B");
+            Check(hinted == "C:\\\u200BA\\\u200BB" && DownloadOrganizer.InsertPathWrapHints("/a/b") == "/\u200Ba/\u200Bb",
+                "InsertPathWrapHints must insert zero-width space only after path separators.");
         }
         finally
         {

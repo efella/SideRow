@@ -88,9 +88,9 @@
         <Button Focusable="False" x:Name="MuteButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Mute or unmute" AutomationProperties.Name="Mute or unmute">
           <PathIcon x:Name="VolumeGlyph" x:FieldModifier="internal" Data="{StaticResource VolumeIcon}" Width="15" Height="15"/>
         </Button>
-        <local:VolumeWedge Focusable="False" x:Name="Volume" x:FieldModifier="internal" Width="60" Value="80" AutomationProperties.Name="Volume"/>
+        <local:VolumeWedge Focusable="False" x:Name="Volume" x:FieldModifier="internal" Width="60" Value="100" AutomationProperties.Name="Volume"/>
         <Border Classes="readout" Width="43">
-          <local:ScrubReadout Focusable="False" x:Name="VolumePercent" x:FieldModifier="internal" Classes="numeric" Text="80%"
+          <local:ScrubReadout Focusable="False" x:Name="VolumePercent" x:FieldModifier="internal" Classes="numeric" Text="100%"
                              ToolTip.Tip="Drag to change volume. Double-click to reset."/>
         </Border>
         <Button Focusable="False" x:Name="InspectorButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Inspector" AutomationProperties.Name="Inspector">

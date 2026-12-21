@@ -42,6 +42,7 @@ public partial class MainWindow
     }
     private PlaybackMemory? pending;
     private bool resumePosition;
+    private bool skipNextResume;
     private long resumeAttempt;
     private long saveAt;
     private bool useHistory=true;
@@ -64,11 +65,30 @@ public partial class MainWindow
         try
         {
             memoryFile=HistoryPath(source);
+            if(skipNextResume)
+            {
+                skipNextResume=false;
+                pending=null;
+                resumePosition=false;
+                return;
+            }
             if(File.Exists(memoryFile)) pending=JsonSerializer.Deserialize<PlaybackMemory>(File.ReadAllText(memoryFile));
             watched=pending?.Watched==true;
             resumePosition=pending!=null && peer==null;
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException) { pending=null; }
+    }
+
+    private void ClearResumeProgress(string path)
+    {
+        if(!useHistory) return;
+        try
+        {
+            var file=HistoryPath(path);
+            if(File.Exists(file)) File.Delete(file);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { }
+        RefreshLibrary();
     }
 
     private void SavePlayback()

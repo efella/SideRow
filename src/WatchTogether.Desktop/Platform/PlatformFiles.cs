@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Win32.SafeHandles;
 
 namespace WatchTogether.Desktop;
@@ -44,4 +45,31 @@ internal static class PlatformFiles
 
     internal static bool Delete(SafeFileHandle handle, string path, long size) => OperatingSystem.IsMacOS()
         ? MacFileOperations.Delete(handle, path, size) : WindowsReceived.Delete(handle);
+
+    internal static void RevealInFileManager(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            var isFile = File.Exists(path);
+            if (!isFile && !Directory.Exists(path)) return;
+            if (OperatingSystem.IsWindows())
+            {
+                var safePath = path.Replace("\"", "");
+                Process.Start(new ProcessStartInfo("explorer.exe")
+                {
+                    UseShellExecute = false,
+                    Arguments = isFile ? $"/select,\"{safePath}\"" : $"\"{safePath}\""
+                });
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                var info = new ProcessStartInfo("open") { UseShellExecute = false };
+                if (isFile) info.ArgumentList.Add("-R");
+                info.ArgumentList.Add(path);
+                Process.Start(info);
+            }
+        }
+        catch (Exception) { }
+    }
 }

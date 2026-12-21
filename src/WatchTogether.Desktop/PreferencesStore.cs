@@ -262,7 +262,7 @@ internal static class PreferencesStore
 
 internal sealed class PlaybackAudioSync
 {
-    private int _desiredVolume = 80;
+    private int _desiredVolume = 100;
     private bool _desiredMuted;
     private int _reapplyTicks;
     private int _stableTicks;

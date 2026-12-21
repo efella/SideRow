@@ -14,6 +14,7 @@ public partial class MainWindow
         banner=text;
         if(text=="") statusMotion.Hide();
         else {StatusText.Text=text;statusMotion.Show();}
+        UpdateControlsVisibility();
     }
     readonly HashSet<Avalonia.Input.Key> heldKeys = [];
     bool trackPopup;

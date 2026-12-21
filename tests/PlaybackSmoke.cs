@@ -229,6 +229,8 @@ public partial class MainWindow
                     File.AppendAllText(log,"Received storage and tamper protection OK\n");
                 }
                 static void Click(Avalonia.Controls.Button button)=>button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                if (Controls.IsVisible || Bar.IsVisible)
+                    throw new Exception("Idle bottom transport bar must be hidden before media loads");
                 Click(LandingRoom);
                 if(!Inspector.IsVisible || Pages.SelectedIndex!=0) throw new Exception("Landing room");
                 Pages.SelectedIndex=1;
@@ -298,6 +300,8 @@ public partial class MainWindow
                             Path.GetFullPath("tests/fixtures/sample." + suffix)) ?? throw new Exception(suffix));
                     OpenFiles(items);
                     await Until(() => player.State == VLCState.Paused && player.IsSeekable, "loaded paused");
+                    if (!Controls.IsVisible || !Bar.IsVisible)
+                        throw new Exception("Transport bar must appear once media loads");
                     if(IsSeries || Bar.EpisodesButton.IsVisible || Hud.EpisodesButton.IsVisible || Bar.NextEpisodeButton.IsVisible || Hud.NextEpisodeButton.IsVisible || ScopePanel.IsVisible || SeasonStatus.IsVisible || browser.AllowSeasonSelection || NextCard.IsVisible) throw new Exception("movie mode");
                     if(ext=="mkv")
                     {

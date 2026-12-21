@@ -19,8 +19,9 @@ public partial class MainWindow : Window
     private bool updating, loaded, closed;
     private WindowState previous;
     private int ticks;
-    private double lastVolume = 80;
+    private double lastVolume = 100;
     private bool minimal;
+    private bool inFullscreen;
     private double normalWidth = 1180, normalHeight = 706;
     private int? normalX, normalY;
     private bool windowStateTracked;
@@ -531,9 +532,18 @@ public partial class MainWindow : Window
         WindowState = enter ? WindowState.FullScreen : previous;
     }
 
+    private void UpdateControlsVisibility()
+    {
+        Bar.IsVisible = loaded;
+        var showBar = loaded && (!inFullscreen ? !minimal : Inspector.IsVisible);
+        var showStatus = !inFullscreen && !minimal && !string.IsNullOrEmpty(banner);
+        Controls.IsVisible = showBar || showStatus;
+    }
+
     private void ApplyFullscreen(bool enter)
     {
         minimal = false;
+        inFullscreen = enter;
         if (enter) UpdateBanner.IsVisible = false;
         if (enter) Inspector.IsVisible=false;
         WakePointer();
@@ -554,7 +564,7 @@ public partial class MainWindow : Window
             ((TranslateTransform)TopHud.RenderTransform!).Y = -TopHud.Height;
         }
         Header.IsVisible = !enter;
-        Controls.IsVisible = !enter;
+        UpdateControlsVisibility();
         FloatingBar.IsVisible = enter;
         controlsUntil = TimelineSync.Now + 3000;
         RestoreFocus();
@@ -577,6 +587,7 @@ public partial class MainWindow : Window
             AspectMenu.IsEnabled = CropMenu.IsEnabled = ZoomMenu.IsEnabled =
             FullMenu.IsEnabled = CompactMenu.IsEnabled = value;
         HomeMenu.IsEnabled = value && peer == null;
+        UpdateControlsVisibility();
     }
 
     private Geometry PlayerIcon(string name) => (Geometry)this.FindResource(name)!;
@@ -586,7 +597,8 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.FullScreen) return;
         minimal = !minimal;
         RefreshUpdateBanner();
-        Header.IsVisible = Controls.IsVisible = !minimal;
+        Header.IsVisible = !minimal;
+        UpdateControlsVisibility();
     }
 
     private void RestoreWindowState()

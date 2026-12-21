@@ -160,4 +160,93 @@ internal static class DownloadOrganizer
             .Distinct(Paths)
             .ToArray();
     }
+
+    public static string FormatPathPreview(string fullPath, int maxLength = 68)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath)) return "";
+        var sep = fullPath.Contains('/') && !fullPath.Contains('\\') ? '/' : '\\';
+        var sepStr = sep.ToString();
+        if (fullPath.Length <= maxLength) return fullPath;
+
+        string root;
+        string rest;
+        if (fullPath.Length >= 3 && char.IsAsciiLetter(fullPath[0]) && fullPath[1] == ':' &&
+            (fullPath[2] == '\\' || fullPath[2] == '/'))
+        {
+            root = fullPath[..2] + sep;
+            rest = fullPath[3..];
+        }
+        else if (fullPath.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            var trimmed = fullPath[2..];
+            var shareParts = trimmed.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
+            if (shareParts.Length >= 2)
+            {
+                root = @"\\" + shareParts[0] + sep + shareParts[1] + sep;
+                rest = string.Join(sepStr, shareParts.Skip(2));
+            }
+            else
+            {
+                root = @"\\";
+                rest = trimmed;
+            }
+        }
+        else if (fullPath.StartsWith('/'))
+        {
+            root = "/";
+            rest = fullPath[1..];
+        }
+        else
+        {
+            root = "";
+            rest = fullPath;
+        }
+
+        var segments = rest.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0) return fullPath;
+
+        var tailStart = -1;
+        for (int i = segments.Length - 1; i >= 0; i--)
+        {
+            if (segments[i].StartsWith("WatchTogether", StringComparison.OrdinalIgnoreCase))
+            {
+                tailStart = i;
+                break;
+            }
+        }
+        if (tailStart <= 0)
+            tailStart = Math.Max(0, segments.Length - 2);
+
+        if (tailStart == 0)
+            return root + string.Join(sepStr, segments);
+
+        var tail = string.Join(sepStr, segments.Skip(tailStart));
+        if (tailStart > 1)
+        {
+            var withFirst = $"{root}{segments[0]}{sep}…{sep}{tail}";
+            if (withFirst.Length <= maxLength)
+                return withFirst;
+        }
+
+        var withRoot = $"{root}…{sep}{tail}";
+        if (withRoot.Length <= maxLength)
+            return withRoot;
+
+        // Keep as many trailing segments intact as fit; always keep the final leaf intact.
+        var kept = new List<string> { segments[^1] };
+        for (int i = segments.Length - 2; i >= tailStart; i--)
+        {
+            var candidate = $"{root}…{sep}{segments[i]}{sep}{string.Join(sepStr, kept)}";
+            if (candidate.Length > maxLength) break;
+            kept.Insert(0, segments[i]);
+        }
+        return $"{root}…{sep}{string.Join(sepStr, kept)}";
+    }
+
+    public static string InsertPathWrapHints(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return "";
+        return path.Replace("\\", "\\\u200B", StringComparison.Ordinal)
+                   .Replace("/", "/\u200B", StringComparison.Ordinal);
+    }
 }
