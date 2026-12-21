@@ -192,8 +192,9 @@ public partial class MainWindow
                 var started=TimelineSync.Now;
                 await Wait(()=>currentIndex==2 && ready && running && player.IsPlaying && SubtitlesActive(),"third auto-started");
                 if(TimelineSync.Now-started<9000) throw new Exception("countdown too short");
-                await Barrier("finished");
+                // Selecting the previous episode clears remote availability during reload.
                 if(!PartnerHas(1)) throw new Exception("previous episode availability missing after switch");
+                await Barrier("finished");
                 if(!owner) SelectEpisode(1);
                 await Wait(()=>currentIndex==1 && ready && running && player.IsPlaying,"synchronized previous");
                 await Barrier("back");
