@@ -19,9 +19,9 @@ Live `WT1-` invites contain room keys and peer endpoints. Share them privately w
 
 ## Verify downloads
 
-Windows releases are currently unsigned. macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.1.0 publishes a combined `SHA256SUMS` file. For releases with individual `.sha256` files, use the matching file.
+Windows releases are currently unsigned. macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.2.0 publishes a combined `SHA256SUMS` file. For releases with individual `.sha256` files, use the matching file.
 
-- Windows PowerShell — `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.1.0-win-x64.zip`
-- macOS Terminal — `shasum -a 256 WatchTogether-5.1.0-macos-arm64.zip`
+- Windows PowerShell — `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64.zip`
+- macOS Terminal — `shasum -a 256 WatchTogether-5.2.0-macos-arm64.zip`
 
 Substitute your downloaded filename. If the digest differs, do not run the file.
