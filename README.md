@@ -1,95 +1,171 @@
+<div align="center">
+
+<img src="docs/images/logo.png" alt="Watch Together logo" width="96" />
+
 # Watch Together
 
-Watch Together is a serverless peer-to-peer video player for Windows x64 and Apple Silicon Macs. Start a room for **8 people by default, up to 16 including the host**. Everyone watches a local copy on the same timeline. Guests who need the movie can download it from the host and start watching as verified chunks arrive.
+**Watch local videos in sync with friends on Windows and Apple Silicon macOS — no uploads, no accounts, no servers.**
 
-- **Shared playback.** Play, pause, seek and change speed together. Keep volume, audio tracks and subtitles personal. The host can limit playback controls to one person.
-- **Movies and series.** Match local copies, compare frames, send missing episodes and resume interrupted transfers. Early Start pauses the room when a viewer needs to buffer.
-- **Track & Mux Editor.** Add audio, edit chapters or batch embed a season’s subtitles. Save a copy or opt into validated replacement with backup and rollback. Move embedded sidecars to the native Trash or Recycle Bin after a successful replacement.
-- **Desktop integration.** Windows uses an in-window menu and custom title bar. macOS uses native menus, Command shortcuts and fullscreen transitions.
+[![Latest Release](https://img.shields.io/github/v/release/efella/WatchTogether?color=E59A38&label=Release)](https://github.com/efella/WatchTogether/releases/latest)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-2D2D32)](https://github.com/efella/WatchTogether/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/efella/WatchTogether/total?color=3FB950&label=Downloads)](https://github.com/efella/WatchTogether/releases)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Download and install v5.2.0
+[Download](#download--quick-start) · [Features](#key-highlights) · [Screenshots](#screenshots) · [Quick Start](#start-watching-in-30-seconds) · [Full Guide](GUIDE.md)
 
-Use the same version on every computer. The [release page](https://github.com/efella/WatchTogether/releases/tag/v5.2.0) lists the checksum for each download in [SHA256SUMS](https://github.com/efella/WatchTogether/releases/download/v5.2.0/SHA256SUMS). Compare the SHA-256 digest with `Get-FileHash` in PowerShell or `shasum -a 256` on macOS before opening a download.
+<br />
 
-| Platform | Installer | Portable |
+<img src="docs/images/hero-player.png" alt="Watch Together video player with playback HUD and subtitles" width="100%" />
+
+</div>
+
+---
+
+## Key Highlights
+
+- **Peer-to-peer sync via Iroh.** Host a room for **8 people by default (up to 16)** with shared play, pause, seek, and speed — while keeping volume, audio tracks, and subtitles personal. No accounts or central watch-party servers required.
+- **Built-in Media Library & Series view.** Browse movies and seasons in one dark, distraction-free shelf with generated thumbnails, continue-watching bars, watched badges, and automatic next-episode flow.
+- **Fast peer-to-peer file & season transfers.** Send a movie, individual episodes, or a whole season directly to friends who need it. Resume interrupted downloads safely, or start watching early while verified chunks arrive.
+- **Subtitle & track Tools.** Use the built-in **Track & Mux Editor** to add audio, edit chapters, adjust delays, or batch-embed a season's subtitles — with lossless stream copy, backup, and rollback.
+- **Prompted in-app auto-updates.** Checks GitHub Releases at most once every 12 hours (toggleable in **Preferences → Playback & Subtitles**) and verifies downloads against `SHA256SUMS` before launching the installer.
+- **Local-first privacy.** Your videos stay on your computer. Invites expire in 10 minutes, hosts approve each guest privately, and relay fallback requires bilateral consent (off by default).
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/library.png" alt="Series Detail view with thumbnails, watched badges, and progress bar" width="100%" />
+      <br />
+      <sub><strong>Media Library &amp; Series Detail</strong> — Thumbnails, watched badges, progress bars, and season tabs.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/room-sync.png" alt="Watch Together room panel showing synced participants and transfer controls" width="100%" />
+      <br />
+      <sub><strong>Live Room &amp; Transfer</strong> — Exact-match verification, participant controls, and episode sending.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/images/tools.png" alt="Track and Mux Editor with external subtitle track inspector" width="72%" />
+      <br />
+      <sub><strong>Track &amp; Mux Editor</strong> — Lossless subtitle/audio editing, language flags, delay offsets, and batch season embedding.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Download & Quick Start
+
+Grab the latest builds from the [**GitHub Releases**](https://github.com/efella/WatchTogether/releases/latest) page (current version: **v5.2.0**). Use the same version on every computer in the room.
+
+| Platform | Recommended | Alternative |
 | --- | --- | --- |
-| Windows x64 | [WatchTogether-5.2.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64-Setup.exe) | [Windows ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64.zip) |
-| macOS arm64 | [WatchTogether-5.2.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.dmg) | [Mac ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.zip) |
+| **Windows (x64)** | [WatchTogether-5.2.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64-Setup.exe) *(Installer)* | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64.zip) |
+| **macOS (Apple Silicon)** | [WatchTogether-5.2.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.dmg) *(DMG installer)* | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.zip) |
 
-Both Windows packages include the Visual C++ runtime used by Iroh and subbs-core. On Windows, run Setup for your user account. For portable use, extract the entire ZIP and open `WatchTogether.Desktop.exe`. On Apple Silicon, open the DMG or extract the ZIP. Only proceed after verifying the download.
+Both Windows packages include the Visual C++ runtime used by Iroh and `subbs-core`. For portable use on Windows, extract the entire ZIP before running `WatchTogether.Desktop.exe`.
 
-> [!NOTE]
-> **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
-> - **macOS:** Drag **Watch Together** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/Watch Together.app"`).
-> - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
+### Start Watching in 30 Seconds
 
-**Updates.** Watch Together checks GitHub Releases at startup at most once every 12 hours. In **Preferences → Playback & Subtitles**, turn automatic checks off or check manually at any time. Downloads open in your browser.
+1. **Open your video** — Drop a movie or series folder onto the window (or click **+ Add folder** to populate your Media Library).
+2. **Start a room** — Click **Watch Together → Create room**, share the private invite code with your friends, and approve each guest after comparing joining IDs.
+3. **Press Space** — Everyone with a local copy syncs automatically. If someone needs a copy, offer it straight from the **Transfer** panel.
 
-## Start a watch party
+> Need more detail on transfer recovery, frame comparison, subtitle timing, or keyboard shortcuts? Read the **[Full User Guide (`GUIDE.md`)](GUIDE.md)**.
 
-1. Check your display name in **Preferences → Transfer & Watch Together**. It defaults to your OS account name.
-2. Open a movie or series folder. Choose **Watch Together → Create room** and send the invite privately. It expires in ten minutes.
-3. Guests paste the invite and choose **Join room**. Compare the joining ID privately before accepting each guest.
-4. Open matching files or offer the movie through **Transfer**. Once everyone is ready, press **Space**.
-
-In **Transfer**, choose **Choose episodes…** to send the next four episodes starting with the current one, or check individual episodes. **Send next episode** on the Up Next card offers just that episode without interrupting playback.
-
-For editing, open **Tools → Track & Mux Editor**. One-click FFmpeg setup is available in **Preferences → Tools**. You can also select an existing FFmpeg and ffprobe installation. FFmpeg downloads only on request and is separate from the installers.
-
-See the [user guide](GUIDE.md) for transfer recovery, subtitle timing, batch editing and shared queues.
-
-## Networking and privacy
-
-No account or central watch-party server is required. Iroh helps peers find each other and attempts a direct connection using NAT hole punching. Peers may learn each other’s IP addresses. Invites contain a secret and network candidates. Keep them out of screenshots and issue reports.
-
-File transfers get a **2.75-second grace period** for a direct path. If that fails, both peers must allow encrypted relay fallback. Direct attempts continue while the prompt is open. A successful connection closes the prompt automatically. **Direct** and **Relay** show the active file path, which can differ from the room control path.
-
-A relay forwards encrypted traffic and can observe connection metadata. It may be slower than a direct link. **Always allow** saves your preference (`AutoAllowRelayTransfers`, off by default). Reconnecting clears one-time approvals. Room members exchange display names and media details such as titles, timing and fingerprints. You choose which files to send.
-
-> **VPN tip (Windows):** If you use VPN split tunneling, exclude both `WatchTogether.Desktop.exe` and `peer\node.exe` so direct peer connections bypass the tunnel. Alternatively, forward a UDP port in your VPN client (e.g. Proton VPN P2P) and enter it under **Preferences → Network → Host UDP port**.
-
-## Keyboard shortcuts
+### Keyboard Shortcuts
 
 | Action | Windows | macOS |
 | --- | --- | --- |
-| Open movie / folder | Ctrl+O / Ctrl+Shift+O | ⌘O / ⇧⌘O |
-| Play or pause | Space | Space |
-| Seek 10 seconds | ← / → | ← / → |
-| Add subtitles | Ctrl+L | ⌘L |
-| Track & Mux Editor | Ctrl+M | ⇧⌘M |
-| Minimal interface | Ctrl+H | ⇧⌘H |
-| Fullscreen | F or F11 | F or ⌃⌘F |
-| Search commands | Ctrl+K | ⌘K |
-| Preferences | Ctrl+, | ⌘, |
-| Quit | Alt+F4 | ⌘Q |
+| Open movie / folder | `Ctrl+O` / `Ctrl+Shift+O` | `⌘O` / `⇧⌘O` |
+| Play or pause | `Space` | `Space` |
+| Seek 10 seconds | `←` / `→` | `←` / `→` |
+| Add subtitles | `Ctrl+L` | `⌘L` |
+| Track & Mux Editor | `Ctrl+M` | `⇧⌘M` |
+| Fullscreen | `F` or `F11` | `F` or `⌃⌘F` |
+| Command palette | `Ctrl+K` | `⌘K` |
+| Preferences | `Ctrl+,` | `⌘,` |
 
-## Building from source
+---
 
-Use the .NET 10 SDK, Node.js 24 and stable Rust. Run from the repository root. Packages and checksums go into `artifacts/`. Move previous Windows outputs aside before rebuilding the same version.
+<details>
+<summary><strong>Verify downloads with SHA256SUMS</strong></summary>
 
-**Windows x64** requires PowerShell, MSVC x64 build tools with the x64 CRT redistributable files, the Rust MSVC toolchain and Inno Setup 6.
+<br />
+
+Releases are currently unsigned. Before opening an installer or archive, compare its SHA-256 digest with the matching entry in [`SHA256SUMS`](https://github.com/efella/WatchTogether/releases/download/v5.2.0/SHA256SUMS) on the [v5.2.0 release page](https://github.com/efella/WatchTogether/releases/tag/v5.2.0).
 
 ```powershell
+# Windows PowerShell
+Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64-Setup.exe
+```
+
+```sh
+# macOS Terminal
+shasum -a 256 WatchTogether-5.2.0-macos-arm64.dmg
+```
+
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and invite privacy guidance.
+
+</details>
+
+<details>
+<summary><strong>macOS first-launch &amp; folder permission note</strong></summary>
+
+<br />
+
+- **macOS (Gatekeeper):** Drag **Watch Together** to **Applications**. On the Gatekeeper popup, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security → Open Anyway** — or clear the quarantine attribute in Terminal:
+  ```sh
+  xattr -cr "/Applications/Watch Together.app"
+  ```
+- **Folder access:** When opening videos from **Movies**, **Downloads**, or external drives for the first time, macOS may ask for permission to read those folders so Watch Together can load subtitles and build your library.
+- **Windows (SmartScreen):** Click **More info → Run anyway** on the one-time SmartScreen prompt.
+- **Windows VPN tip:** If you use split tunneling, exclude both `WatchTogether.Desktop.exe` and `peer\node.exe` so direct peer connections bypass the VPN. Alternatively, forward a UDP port in your VPN client and enter it under **Preferences → Network → Host UDP port**.
+
+</details>
+
+<details>
+<summary><strong>Optional FFmpeg / ffprobe setup &amp; building from source</strong></summary>
+
+<br />
+
+**FFmpeg / ffprobe** is only needed for thumbnails and the **Track & Mux Editor** / subtitle embedding tools. It is never downloaded at startup — open **Preferences → Tools** to download a verified build in one click or point Watch Together to an existing installation.
+
+**Building from source** requires the .NET 10 SDK, Node.js 24, and stable Rust. Run from the repository root; packages and checksums are written to `artifacts/`.
+
+```powershell
+# Windows x64 (requires MSVC x64 CRT redistributables + Inno Setup 6)
 ./packaging/Build-Windows.ps1 -Version 5.2.0 -RequireInstaller
 ```
 
-**Apple Silicon** requires Xcode command line tools and arm64 builds of .NET and Node.js.
-
 ```sh
+# macOS Apple Silicon (requires Xcode Command Line Tools + arm64 .NET & Node.js 24)
 rustup target add aarch64-apple-darwin
 ./packaging/Build-Mac.sh --version 5.2.0
 ```
 
 | Directory | Purpose |
 | --- | --- |
-| [src/WatchTogether.Desktop](src/WatchTogether.Desktop) | Avalonia UI, LibVLC playback and room controls |
-| [native/peer](native/peer) | Node.js peer process, Iroh networking and transfers |
+| [src/WatchTogether.Desktop](src/WatchTogether.Desktop) | Avalonia UI, LibVLC playback, library, and room controls |
+| [native/peer](native/peer) | Node.js peer process, Iroh networking, and transfers |
 | [subbs-core](subbs-core) | Rust media inspection and muxing helper |
-| [packaging](packaging) | Platform builds, installer definitions and notices |
-| [tests](tests) | Transport, playback, editor and room checks |
+| [packaging](packaging) | Platform builds, installer definitions, and notices |
+| [tests](tests) | Transport, playback, editor, and room checks |
 
-See [architecture](ARCHITECTURE.md) and [smoke tests](tests/README.md). Manual runs of the [release workflow](.github/workflows/release.yml) build and test both platforms. Version tag pushes also publish verified packages.
+See [ARCHITECTURE.md](ARCHITECTURE.md), [tests/README.md](tests/README.md), and the [release workflow](.github/workflows/release.yml) for details.
 
-## License
+</details>
 
-Watch Together uses the [MIT License](LICENSE). Bundled components retain their [third-party licenses](THIRD_PARTY_LICENSES.md).
+---
+
+## Documentation & License
+
+- [User Guide (`GUIDE.md`)](GUIDE.md) — transfers, frame comparison, subtitle timing, batch editing, and queues
+- [Security Policy (`SECURITY.md`)](SECURITY.md) — private vulnerability reporting and download verification
+- [Third-Party Licenses (`THIRD_PARTY_LICENSES.md`)](THIRD_PARTY_LICENSES.md) — LibVLC, .NET, Iroh, and bundled notices
+
+Watch Together is released under the [MIT License](LICENSE).
