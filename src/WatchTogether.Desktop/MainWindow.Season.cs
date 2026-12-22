@@ -136,13 +136,14 @@ public partial class MainWindow
                 && Group(p)==Group(selected);
         }).Order(Comparer<string>.Create(Episode.Compare)).Select(p=>new QueueItem(Path.GetFileName(p),"",[p])).ToArray();
         currentIndex=Array.FindIndex(queue,e=>e.Files![0]==selected);
-        var seasonPool=paths.Length>0?paths:libraryKnownPaths;
+        var seasonPool=paths.Length>0?paths:libraryKnownPaths.Length>0?libraryKnownPaths:librarySnapshot.AllEntries.Select(e=>e.Path).ToArray();
         detectedSeasons=SeasonScanner.DiscoverSeasons(selected,seasonPool.Length>0?seasonPool:null);
         activeSeasonIndex=Array.FindIndex(detectedSeasons,s=>s.VideoPaths.Contains(Path.GetFullPath(selected),
             OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal));
         if(activeSeasonIndex<0 && info.Season is int sn)
             activeSeasonIndex=Array.FindIndex(detectedSeasons,s=>s.SeasonNumber==sn);
         UpdateSeriesUi();
+        NotifyDiscordPresence();
     }
 
     private void SetSeason(Plan plan)
@@ -166,6 +167,7 @@ public partial class MainWindow
         if(currentIndex >= 0 && queue[currentIndex].Files is {Length:>0} paths && paths[0]!=movie)
             _=AssociateManifest(paths[0],queue[currentIndex].Hash);
         UpdateSeriesUi();
+        NotifyDiscordPresence();
     }
 
     private void Delivered(Delivery item)

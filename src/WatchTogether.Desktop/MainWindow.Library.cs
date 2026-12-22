@@ -94,9 +94,12 @@ public partial class MainWindow
         var roots = new List<string>(prefs.DownloadRoots ?? []);
         if (!string.IsNullOrWhiteSpace(prefs.Folder))
             roots.Add(prefs.Folder);
+        if (useHistory && PlatformFiles.Supported)
+            roots.AddRange(storage.DiscoveredRoots());
         return roots
             .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
@@ -167,12 +170,7 @@ public partial class MainWindow
             }
         }
 
-        var downloads = EffectiveDownloadRoots()
-            .Where(Directory.Exists)
-            .Select(p => DownloadOrganizer.IsManagedRoot(p) ? p : DownloadOrganizer.ResolveManagedRoot(p))
-            .Where(Directory.Exists)
-            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
-            .ToArray();
+        var downloads = LibraryService.ResolveDownloadRoots(prefs.LibraryFolders ?? [], EffectiveDownloadRoots());
         if (downloads.Length > 0)
         {
             panel.Children.Add(new Separator());
@@ -234,6 +232,8 @@ public partial class MainWindow
                     if (cts.IsCancellationRequested || closed) return;
                     librarySnapshot = snapshot;
                     episodeLookup.UpdateEntries(snapshot.AllEntries);
+                    if (peer != null && remoteQuick.Length == 64 && MatchKind != "Exact Match")
+                        Locate();
                     var populated = hasUserFolders || snapshot.Cards.Length > 0;
                     if (activeSeriesCardId != null)
                     {
@@ -788,6 +788,8 @@ public partial class MainWindow
         SetLoaded(false);
         Title = "Watch Together";
         UpdateSeriesUi();
+        discordLastKnownDuration = 0;
+        NotifyDiscordPresence();
         if (useHistory) RefreshLibrary();
     }
 }

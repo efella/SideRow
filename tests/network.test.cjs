@@ -94,3 +94,158 @@ test('invalid custom host port is rejected cleanly', async t => {
   const err = await bad.wait('error');
   assert.ok(err.length > 0);
 });
+
+const { parseInviteCode, redactInvites } = require('../native/peer/peer.cjs');
+
+function encodeWt2({ room, key, expiresSec, relay = '', isHttp = false, flagsOverride = null, extraBytes = 0 }) {
+  const relayBuf = relay ? Buffer.from(relay, 'utf8') : null;
+  const len = (relayBuf ? 70 + relayBuf.length : 69) + extraBytes;
+  const buf = Buffer.alloc(len);
+  let flags = 1;
+  if (relayBuf) flags |= 0x08;
+  if (isHttp) flags |= 0x10;
+  buf[0] = flagsOverride !== null ? flagsOverride : flags;
+  Buffer.from(room, 'hex').copy(buf, 1);
+  Buffer.from(key, 'hex').copy(buf, 33);
+  buf.writeUInt32BE(expiresSec, 65);
+  if (relayBuf) {
+    buf[69] = relayBuf.length;
+    relayBuf.copy(buf, 70);
+  }
+  return 'WT2-' + buf.toString('base64url');
+}
+
+test('WT2 compact invite decodes identically to WT1 for default and short custom relays', () => {
+  const room = '0123456789abcdef'.repeat(4);
+  const key = 'fedcba9876543210'.repeat(4);
+  const expiresSec = Math.floor((Date.now() + 600_000) / 1000);
+  const expiresMs = expiresSec * 1000;
+
+  const wt1Default = 'WT1-' + Buffer.from(JSON.stringify({ room, key, expires: expiresMs, addrs: [], hint: null })).toString('base64url');
+  const wt2Default = encodeWt2({ room, key, expiresSec });
+  assert.equal(wt2Default.length, 96);
+  const p1 = parseInviteCode(wt1Default);
+  const p2 = parseInviteCode(wt2Default);
+  assert.deepEqual(p2, { room: p1.room, key: p1.key, expires: p1.expires, addrs: [], relay: '', hint: null });
+
+  const wt2Https = encodeWt2({ room, key, expiresSec, relay: 'r.example.com', isHttp: false });
+  assert.ok(wt2Https.length <= 128);
+  const pHttps = parseInviteCode(wt2Https);
+  assert.equal(pHttps.room, room);
+  assert.equal(pHttps.key, key);
+  assert.equal(pHttps.expires, expiresMs);
+  assert.equal(pHttps.relay, 'https://r.example.com/');
+  assert.equal(pHttps.hint, 'https://r.example.com/');
+  assert.deepEqual(pHttps.addrs, []);
+
+  const wt2Http = encodeWt2({ room, key, expiresSec, relay: '127.0.0.1:3340', isHttp: true });
+  assert.ok(wt2Http.length <= 128);
+  const pHttp = parseInviteCode(wt2Http);
+  assert.equal(pHttp.relay, 'http://127.0.0.1:3340/');
+  assert.equal(pHttp.hint, 'http://127.0.0.1:3340/');
+});
+
+test('WT2 rejects expired, corrupt, oversized, bad-flag, and non-loopback HTTP invites', () => {
+  const room = '11'.repeat(32);
+  const key = '22'.repeat(32);
+  const futureSec = Math.floor((Date.now() + 600_000) / 1000);
+  const pastSec = Math.floor((Date.now() - 60_000) / 1000);
+
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: pastSec })));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 2 })));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 0x21 })));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 0x11 })));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, extraBytes: 1 })));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, relay: 'example.com', isHttp: true })));
+  assert.throws(() => parseInviteCode('WT2-' + 'A'.repeat(125)));
+  assert.throws(() => parseInviteCode('WT2-not!valid'));
+  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec }).slice(0, -4)));
+
+  const wt1 = 'WT1-' + Buffer.from(JSON.stringify({ room, key, expires: futureSec * 1000, addrs: [] })).toString('base64url');
+  const wt2 = encodeWt2({ room, key, expiresSec: futureSec });
+  const redacted = redactInvites(`failed with ${wt1} and ${wt2}`);
+  assert.ok(!redacted.includes(wt1.slice(4)));
+  assert.ok(!redacted.includes(wt2.slice(4)));
+  assert.ok(redacted.includes('WT1-[redacted]') && redacted.includes('WT2-[redacted]'));
+});
+
+test('spawned peer accepts valid WT2 invite and rejects expired WT2 invite', async t => {
+  const room = '33'.repeat(32);
+  const key = '44'.repeat(32);
+  const futureSec = Math.floor((Date.now() + 600_000) / 1000);
+  const pastSec = Math.floor((Date.now() - 60_000) / 1000);
+
+  const guest = startPeer(t);
+  guest.send({ op: 'start', host: false, local: true, code: encodeWt2({ room, key, expiresSec: futureSec }) });
+  const selfId = await guest.wait('self');
+  assert.match(selfId, /^[0-9a-f]{64}$/);
+
+  const bad = startPeer(t);
+  bad.send({ op: 'start', host: false, local: true, code: encodeWt2({ room, key, expiresSec: pastSec }) });
+  const err = await bad.wait('error');
+  assert.ok(err.length > 0);
+});
+
+test('renewInvite extends TTL without disconnecting guest and allows a second guest to join via WT2', async t => {
+  const host = startPeer(t);
+  const guest1 = startPeer(t);
+  const guest2 = startPeer(t);
+
+  host.send({ op: 'start', host: true, local: true, capacity: 4 });
+  const wt1First = await host.wait('invite');
+  const firstPayload = parseInviteCode(wt1First);
+
+  guest1.send({ op: 'start', host: false, local: true, code: wt1First });
+  await host.wait('request');
+  host.send({ op: 'accept' });
+  const [hEpoch1, g1Epoch] = await Promise.all([host.wait('connected'), guest1.wait('connected')]);
+  assert.equal(hEpoch1, g1Epoch);
+
+  await new Promise(r => setTimeout(r, 1100));
+  host.send({ op: 'renewInvite' });
+  const wt1Renewed = await host.wait('invite');
+  const renewedPayload = parseInviteCode(wt1Renewed);
+  assert.equal(renewedPayload.room, firstPayload.room);
+  assert.equal(renewedPayload.key, firstPayload.key);
+  assert.ok(renewedPayload.expires > firstPayload.expires, 'Expected renewed invite to have a newer expires timestamp');
+
+  // Verify existing guest stays connected on the same epoch.
+  host.send({ op: 'send', value: { epoch: hEpoch1, seq: 99, type: 'ping' } });
+  const msg = await guest1.wait('message');
+  assert.equal(msg.epoch, hEpoch1);
+  assert.equal(msg.seq, 99);
+
+  // Verify renewed WT2 ticket round-trips cleanly.
+  const wt2Renewed = encodeWt2({
+    room: renewedPayload.room,
+    key: renewedPayload.key,
+    expiresSec: Math.floor(renewedPayload.expires / 1000),
+  });
+  assert.equal(wt2Renewed.length, 96);
+  const parsedWt2 = parseInviteCode(wt2Renewed);
+  assert.equal(parsedWt2.room, renewedPayload.room);
+  assert.equal(parsedWt2.key, renewedPayload.key);
+  assert.equal(parsedWt2.expires, Math.floor(renewedPayload.expires / 1000) * 1000);
+
+  // Online WT2 dial test against n0 relay (if relay is reachable from host).
+  const onlineHost = startPeer(t);
+  onlineHost.send({ op: 'start', host: true, local: false, capacity: 4 });
+  const onlineWt1 = await onlineHost.wait('invite', 10000);
+  const onlineParsed = parseInviteCode(onlineWt1);
+  if (onlineParsed.hint) {
+    await new Promise(r => setTimeout(r, 1100));
+    onlineHost.send({ op: 'renewInvite' });
+    const onlineRenewed = parseInviteCode(await onlineHost.wait('invite'));
+    assert.ok(onlineRenewed.expires > onlineParsed.expires);
+    const onlineWt2 = encodeWt2({
+      room: onlineRenewed.room,
+      key: onlineRenewed.key,
+      expiresSec: Math.floor(onlineRenewed.expires / 1000),
+    });
+    guest2.send({ op: 'start', host: false, local: false, code: onlineWt2 });
+    await onlineHost.wait('request', 15000);
+    onlineHost.send({ op: 'accept' });
+    const [ohEpoch, g2Epoch] = await Promise.all([onlineHost.wait('connected', 15000), guest2.wait('connected', 15000)]);
+    assert.equal(ohEpoch, g2Epoch);
+  }
+});

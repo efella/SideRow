@@ -60,6 +60,7 @@ public partial class MainWindow
             ApplyRate();
             ApplyFraming();
             ApplyPicture();
+            NotifyDiscordPresence();
         });
         ApplyFilterEqualizer();
     }

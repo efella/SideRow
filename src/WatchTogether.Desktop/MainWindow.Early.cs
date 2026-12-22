@@ -88,6 +88,8 @@ public partial class MainWindow
         requestedThreshold=0;
         TransferPanel.IsVisible=true;
         Banner("Early playback ended. Open the complete file once verified.");
+        discordLastKnownDuration=0;
+        NotifyDiscordPresence();
     }
 
     private void Hint(long position)

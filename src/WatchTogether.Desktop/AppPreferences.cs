@@ -1,5 +1,12 @@
 namespace WatchTogether.Desktop;
 
+internal enum DiscordPresenceMode
+{
+    Off = 0,
+    ActivityOnly = 1,
+    Full = 2
+}
+
 internal sealed record SubtitleStyle
 {
     public string Font { get; init; } = "";
@@ -36,6 +43,8 @@ internal sealed record AppPreferences
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
     public bool AutoAllowRelayTransfers { get; init; }
+    public DiscordPresenceMode DiscordPresence { get; init; } = DiscordPresenceMode.ActivityOnly;
+    public bool DiscordAllowInvites { get; init; } = true;
     public bool UpNext { get; init; } = true;
     public bool AutoFollow { get; init; }
     public decimal Limit { get; init; }

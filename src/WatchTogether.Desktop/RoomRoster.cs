@@ -42,6 +42,7 @@ public partial class MainWindow
         Participants.IsVisible=list.Length>1;
         if(list.SequenceEqual(members)) return;
         members=list;
+        OnDiscordMembersChanged();
         Participants.Header=ReadySummary+"  ·  Participants";
         MemberRows.Children.Clear();
         foreach(var m in members)

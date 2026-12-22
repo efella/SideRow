@@ -457,6 +457,76 @@ public partial class MainWindow
 
             Check(SeriesDetailLogic.FormatHeaderMetadata(3, 24, 6) == "3 Seasons · 24 Episodes · 6/24 Watched",
                 "Unexpected Series Detail header metadata format.");
+
+            // 9. DownloadRoots auto-discovery, case-insensitive deduplication & ReceivedStorage legacy roots
+            var dlOnlySnap = LibraryService.Scan([], [managed], _ => (0, 0, false, 0));
+            Check(dlOnlySnap.ActiveRoots.Length == 1 &&
+                  dlOnlySnap.Cards.Any(c => c.Kind == LibraryKind.Series && c.IsDownload),
+                "LibraryService.Scan must discover downloaded media even with zero LibraryFolders.");
+
+            var dedupSnap = LibraryService.Scan(
+                [managed],
+                [managed.ToUpperInvariant() + Path.DirectorySeparatorChar],
+                _ => (0, 0, false, 0));
+            Check(dedupSnap.ActiveRoots.Length == 1 &&
+                  dedupSnap.AllEntries.Length == dlOnlySnap.AllEntries.Length,
+                "LibraryService.Scan must deduplicate LibraryFolders and DownloadRoots case-insensitively.");
+
+            if (PlatformFiles.Supported)
+            {
+                static string ResolveReal(string path)
+                {
+                    if (!OperatingSystem.IsMacOS()) return path;
+                    var full = Path.GetFullPath(path);
+                    if (full.StartsWith("/var/", StringComparison.Ordinal)) return "/private" + full;
+                    if (full.StartsWith("/tmp/", StringComparison.Ordinal)) return "/private" + full;
+                    return full;
+                }
+
+                var realManaged2 = ResolveReal(managed);
+                var dlMovieDir = Directory.CreateDirectory(Path.Combine(realManaged2, "Movies", "Heat")).FullName;
+                var dlMovieFile = Path.Combine(dlMovieDir, "Heat.1995.mkv");
+                File.WriteAllBytes(dlMovieFile, [1, 3, 5, 7, 9, 11, 13]);
+                var dlMovieHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dlMovieFile)));
+
+                var legacyDir = Directory.CreateDirectory(Path.Combine(ResolveReal(root), "Watch Together 0123456789abcdef0123")).FullName;
+                var legacyEpFile = Path.Combine(legacyDir, "Legacy.Show.S01E04.mkv");
+                File.WriteAllBytes(legacyEpFile, [2, 4, 6, 8, 10, 12, 14, 16]);
+                var legacyEpHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(legacyEpFile)));
+
+                var discStorage = new ReceivedStorage(Path.Combine(ResolveReal(root), "disc-registry"));
+                discStorage.Register(dlMovieFile, [new(dlMovieFile, dlMovieHash, 7)]);
+                discStorage.Register(legacyEpFile, [new(legacyEpFile, legacyEpHash, 8)]);
+
+                var discRoots = discStorage.DiscoveredRoots();
+                Check(discRoots.Contains(realManaged2, StringComparer.OrdinalIgnoreCase),
+                    $"DiscoveredRoots should contain managed root. Got: {string.Join(", ", discRoots)}");
+                Check(discRoots.Contains(legacyDir, StringComparer.OrdinalIgnoreCase),
+                    $"DiscoveredRoots should contain legacy Watch Together root. Got: {string.Join(", ", discRoots)}");
+
+                var discSnap = LibraryService.Scan([], discRoots, _ => (0, 0, false, 0));
+                Check(discSnap.Cards.Any(c => c.Kind == LibraryKind.Movie && c.IsDownload && c.Title.Contains("Heat")),
+                    "LibraryService.Scan must index managed movies from ReceivedStorage.DiscoveredRoots.");
+                Check(discSnap.Cards.Any(c => c.Kind == LibraryKind.Series && c.IsDownload && c.AllVideoPaths.Contains(legacyEpFile)),
+                    "LibraryService.Scan must index legacy received episodes from ReceivedStorage.DiscoveredRoots.");
+
+                var discLookup = new LibraryEpisodeLookup();
+                discLookup.UpdateEntries(discSnap.AllEntries);
+                var dlMovieFp = MediaIdentity.ComputeAsync(dlMovieFile, CancellationToken.None).GetAwaiter().GetResult();
+                var legacyEpFp = MediaIdentity.ComputeAsync(legacyEpFile, CancellationToken.None).GetAwaiter().GetResult();
+                try
+                {
+                    Check(discLookup.Find(new LocalEpisodeQuery(dlMovieFp, "")) == dlMovieFile,
+                        "LibraryEpisodeLookup must auto-match discovered downloaded movie by fingerprint.");
+                    Check(discLookup.Find(new LocalEpisodeQuery(legacyEpFp, "S01E04")) == legacyEpFile,
+                        "LibraryEpisodeLookup must auto-match discovered legacy episode by fingerprint + token.");
+                }
+                finally
+                {
+                    MediaIdentity.Invalidate(dlMovieFile);
+                    MediaIdentity.Invalidate(legacyEpFile);
+                }
+            }
         }
         finally
         {

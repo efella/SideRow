@@ -264,5 +264,11 @@ public partial class MainWindow
                 Bar.Timeline.Chapters=Hud.Timeline.Chapters=chapters.Select((c,i)=>(c.TimeOffset,string.IsNullOrWhiteSpace(c.Name)?$"Chapter {i+1}":c.Name.Trim())).ToArray();
         }
         MediaInfo.Text=$"{MediaName}\n\n{videoDetails}\nDuration  {Clock(Duration,true)}\nChapters  {Bar.Timeline.Chapters.Length}\n\n"+string.Join("\n\n",lines)+(identity!=""?"\n\nQuick fingerprint\n"+identity:"");
+        var dur = Duration;
+        if (discordLastKnownDuration == 0 && dur > 0)
+        {
+            discordLastKnownDuration = dur;
+            NotifyDiscordPresence();
+        }
     }
 }

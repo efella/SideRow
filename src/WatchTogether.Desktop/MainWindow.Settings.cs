@@ -151,6 +151,7 @@ public partial class MainWindow
                 WindowMaximized = prefs.WindowMaximized,
             });
             RefreshUpdateBanner();
+            ApplyDiscordPreferences();
             ApplyOptions();
             SetupLanguages();
             if (folderChanged && useHistory) RefreshLibrary();

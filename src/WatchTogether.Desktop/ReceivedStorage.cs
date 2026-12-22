@@ -91,6 +91,60 @@ public sealed class ReceivedStorage
         };
     }
 
+    internal static bool IsLegacyReceivedFolder(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return false;
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(directory));
+        return SeasonPattern.IsMatch(name) || EpisodePattern.IsMatch(name);
+    }
+
+    internal string[] DiscoveredRoots()
+    {
+        if (!PlatformFiles.Supported)
+            return [];
+
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in Snapshot())
+        {
+            var path = candidate.Owned.File.Path;
+            if (!File.Exists(path))
+                continue;
+
+            try
+            {
+                var managed = DownloadOrganizer.FindManagedRootAncestor(path);
+                if (!string.IsNullOrEmpty(managed) && Directory.Exists(managed))
+                {
+                    roots.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(managed)));
+                    continue;
+                }
+
+                var dir = Path.GetDirectoryName(path);
+                if (string.IsNullOrEmpty(dir)) continue;
+                var dirName = Path.GetFileName(dir);
+                if (dirName.Equals("Audio", StringComparison.OrdinalIgnoreCase) ||
+                    dirName.Equals("Subs", StringComparison.OrdinalIgnoreCase))
+                {
+                    dir = Path.GetDirectoryName(dir);
+                    if (string.IsNullOrEmpty(dir)) continue;
+                }
+
+                var parent = Path.GetDirectoryName(dir);
+                string? target = null;
+                if (!string.IsNullOrEmpty(parent) && SeasonPattern.IsMatch(Path.GetFileName(parent)))
+                    target = parent;
+                else if (EpisodePattern.IsMatch(Path.GetFileName(dir)))
+                    target = dir;
+
+                if (!string.IsNullOrEmpty(target) && Directory.Exists(target))
+                    roots.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(target)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+        }
+
+        return roots.ToArray();
+    }
+
     public string Summary()
     {
         if (!PlatformFiles.Supported)

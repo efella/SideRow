@@ -11,7 +11,7 @@ public partial class MainWindow
     private RoomPeer? peer;
     private TimelineSync clock = new();
     private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private bool host, ready, running, correction, hashFailed;
+    private bool host, ready, running, correction, hashFailed, roomLocal;
     private string epoch = "", identity = "", remoteHash = "", path = "", movie = "";
     private readonly List<string> sidecars = [];
     private long outSeq, inSeq, revision, remoteDuration, lastHeard, nextPing, nextBeat, settle, correctingSince;
@@ -58,20 +58,32 @@ public partial class MainWindow
         pulse.Tick += (_, _) => Pulse();
     }
 
-    private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false)
+    private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false, string? overrideCode = null)
     {
         if (peer != null) return;
         AutoPortButton.IsVisible = false;
-        var code = InviteBox.Text?.Trim() ?? "";
-        if (!hosting && (!code.StartsWith("WT1-", StringComparison.Ordinal) || code.Length > 2048))
-        { RoomHelp.Text = "Paste a valid WT1 invite first."; return; }
+        var code = (overrideCode ?? InviteBox.Text)?.Trim() ?? "";
+        DiscordValidatedInvite? parsedInvite = null;
+        if (!hosting)
+        {
+            var validPrefix =
+                (code.StartsWith(DiscordInviteCodec.Wt1Prefix, StringComparison.Ordinal) && code.Length <= DiscordInviteCodec.MaxWt1Length) ||
+                (code.StartsWith(DiscordInviteCodec.Wt2Prefix, StringComparison.Ordinal) && code.Length <= DiscordInviteCodec.MaxWt2Length);
+            if (!validPrefix)
+            { RoomHelp.Text = "Paste a valid invite code first."; return; }
+            DiscordInviteCodec.TryValidate(code, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), out parsedInvite);
+        }
         if (!NetworkConfig.TryNormalizeRelayUrl(prefs.Relay, out var relay, out var relayError))
         { RoomHelp.Text = relayError; return; }
         if (hosting && !overrideAutoPort && !NetworkConfig.IsValidHostPort(prefs.HostUdpPort))
         { RoomHelp.Text = "Host UDP port must be 0 (automatic) or between 1024 and 65535."; return; }
         host = hosting;
+        roomLocal = local;
         try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
-        catch (Exception) { RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
+        catch (Exception) { roomLocal = false; RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
+        ClearDiscordRoomState();
+        if (!hosting && parsedInvite != null)
+            SetDiscordGuestRoom(parsedInvite.RoomId);
         RoomStatus.Text = hosting ? "Creating room…" : "Joining…";
         RoomHelp.Text = "Connecting securely…";
         InviteBox.Text = "";
@@ -81,6 +93,7 @@ public partial class MainWindow
         PauseRoom();
         Identify();
         pulse.Start();
+        NotifyDiscordPresence(immediate: true);
     }
 
     private void LeaveRoom(string message)
@@ -92,6 +105,8 @@ public partial class MainWindow
         hashing?.Cancel();
         peer.Dispose();
         peer = null;
+        roomLocal = false;
+        ClearDiscordRoomState();
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
         ResetMatch();
@@ -113,6 +128,7 @@ public partial class MainWindow
         RoomPanel.IsVisible = true;
         ShowInspector(0);
         Banner("");
+        NotifyDiscordPresence(immediate: true);
     }
 
     private bool finishingEpisode;
@@ -136,6 +152,7 @@ public partial class MainWindow
         finishingEpisode = finishCurrent;
         if (!finishCurrent && player.IsPlaying) player.SetPause(true);
         player.SetRate((float)baseRate);
+        NotifyDiscordPresence();
     }
 
     private async void Identify()
@@ -176,8 +193,12 @@ public partial class MainWindow
             case "invite":
                 InviteBox.Text = text;
                 CopyInviteButton.IsVisible = true;
-                RoomStatus.Text = "Waiting for partner";
-                RoomHelp.Text = "Private invite · expires in 10 min";
+                if (epoch == "")
+                {
+                    RoomStatus.Text = "Waiting for partner";
+                    RoomHelp.Text = "Private invite · expires in 10 min";
+                }
+                OnDiscordRoomInvite(text);
                 break;
             case "offline": RoomHelp.Text = "Relay unavailable. Direct connections may still work. Check your network."; break;
             case "waiting": RoomHelp.Text = "Waiting for host approval. Your joining ID is " + text; break;
@@ -222,6 +243,8 @@ public partial class MainWindow
                 lastHeard = Now;
                 CopyInviteButton.IsVisible=host;
                 if(approvalId=="") {RoomPanel.IsVisible=false;RoomHelp.Text="";}
+                if (useHistory) RefreshLibrary();
+                NotifyDiscordPresence();
                 break;
             case "saved":
                 if(settingsEnabled && PlatformFiles.Supported)
@@ -255,6 +278,7 @@ public partial class MainWindow
                 RoomStatus.IsVisible=true;
                 RoomStatus.Text = "Reconnecting…";
                 Banner("Paused while reconnecting.");
+                NotifyDiscordPresence();
                 break;
             case "message":
                 try
@@ -377,6 +401,7 @@ public partial class MainWindow
             player.SetPause(false);
             lastProgress = now;
             settle = now + 1000;
+            NotifyDiscordPresence();
         }
         RoomStatus.IsVisible=false;
         if (now<noticeUntil && !holding) return;
@@ -541,6 +566,7 @@ public partial class MainWindow
         if(!sameHold && !alreadyAtTarget) SeekLocal(state.Position);
         scheduled = running && !holding ? state : null;
         settle = Now + 1000;
+        NotifyDiscordPresence();
     }
 
     private void Correct(Frame state)

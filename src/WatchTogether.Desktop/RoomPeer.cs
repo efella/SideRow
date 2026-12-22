@@ -47,6 +47,8 @@ internal sealed class RoomPeer : IDisposable
         });
     }
 
+    public void RenewInvite() => Send(new { op = "renewInvite" });
+
     public void Send(object message)
     {
         if (!disposed && !output.Writer.TryWrite(JsonSerializer.Serialize(message, Json)))

@@ -65,6 +65,45 @@ internal static class LibraryService
         CancellationToken ct = default) =>
         Task.Run(() => Scan(libraryFolders, downloadRoots, progressLookup, ct), ct);
 
+    public static string[] ResolveDownloadRoots(
+        IEnumerable<string> libraryFolders,
+        IEnumerable<string> downloadRoots)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in libraryFolders)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+            if (Directory.Exists(full))
+                seen.Add(full);
+        }
+
+        var result = new List<string>();
+        foreach (var raw in downloadRoots)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+            if (!Directory.Exists(full)) continue;
+
+            string? resolved = null;
+            if (DownloadOrganizer.IsManagedRoot(full))
+                resolved = full;
+            else
+            {
+                var managed = DownloadOrganizer.ResolveManagedRoot(full);
+                if (Directory.Exists(managed))
+                    resolved = Path.TrimEndingDirectorySeparator(Path.GetFullPath(managed));
+                else if (ReceivedStorage.IsLegacyReceivedFolder(full))
+                    resolved = full;
+            }
+
+            if (resolved != null && seen.Add(resolved))
+                result.Add(resolved);
+        }
+
+        return result.ToArray();
+    }
+
     public static LibrarySnapshot Scan(
         IEnumerable<string> libraryFolders,
         IEnumerable<string> downloadRoots,
@@ -72,23 +111,17 @@ internal static class LibraryService
         CancellationToken ct = default)
     {
         var roots = new List<(string Path, bool IsDownload)>();
-        var seenRoots = new HashSet<string>(Paths);
+        var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in libraryFolders)
         {
             if (string.IsNullOrWhiteSpace(raw)) continue;
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             if (Directory.Exists(full) && seenRoots.Add(full))
-                roots.Add((full, DownloadOrganizer.IsManagedRoot(full)));
+                roots.Add((full, DownloadOrganizer.IsManagedRoot(full) || ReceivedStorage.IsLegacyReceivedFolder(full)));
         }
-        foreach (var raw in downloadRoots)
+        foreach (var resolved in ResolveDownloadRoots(roots.Select(r => r.Path), downloadRoots))
         {
-            if (string.IsNullOrWhiteSpace(raw)) continue;
-            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
-            if (!Directory.Exists(full)) continue;
-            var resolved = DownloadOrganizer.IsManagedRoot(full)
-                ? full
-                : DownloadOrganizer.ResolveManagedRoot(full);
-            if (Directory.Exists(resolved) && seenRoots.Add(resolved))
+            if (seenRoots.Add(resolved))
                 roots.Add((resolved, true));
         }
 

@@ -53,6 +53,7 @@ internal static class PreferencesStore
             LongSeconds = Math.Clamp(value.LongSeconds, 0, 3600),
             ShortSeconds = Math.Clamp(value.ShortSeconds, 0, 3600),
             HostUdpPort = NetworkConfig.IsValidHostPort(value.HostUdpPort) ? value.HostUdpPort : 0,
+            DiscordPresence = Enum.IsDefined(value.DiscordPresence) ? value.DiscordPresence : DiscordPresenceMode.ActivityOnly,
             Volume = Math.Clamp(value.Volume, 0, 200),
             LastAudioLanguage = value.LastAudioLanguage?.Trim() ?? "",
             LastSubtitleLanguage = value.LastSubtitleLanguage?.Trim() ?? "",

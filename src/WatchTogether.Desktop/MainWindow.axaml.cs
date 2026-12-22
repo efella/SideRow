@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         ConfigureSmoke();
         SetupPreferences();
         SetupUpdates();
+        SetupDiscordPresence();
         SetupTools();
         if(useHistory) EpisodeEmbedQueue.RecoverUploads();
         if(useHistory && ReplacementJournal.Recover(ReplacementJournal.Root)>0) Notice("A backup needs recovery. Close other players and restart.");
@@ -145,6 +146,7 @@ public partial class MainWindow : Window
             hashing?.Cancel();
             indexCancel.Cancel();
             if(settingsEnabled) MediaIdentity.Save(IndexPath);
+            await DisposeDiscordPresenceAsync();
             peer?.Dispose();
             timer.Stop();
             // VLC may synchronously message its parent HWND during video teardown.
@@ -331,7 +333,7 @@ public partial class MainWindow : Window
     {
         if(replacing && !reloading) throw new IOException("Replacement in progress.");
         reloadAt=0;
-        if(!reloading) {resumeReplacement="";operations.ChangeMedia();ResetMatch();HideDrawer();}
+        if(!reloading) {resumeReplacement="";operations.ChangeMedia();ResetMatch();HideDrawer();discordLastKnownDuration=0;}
         if(!reloading)
         {
             SavePlayback();
@@ -424,6 +426,7 @@ public partial class MainWindow : Window
         }
         if (epoch!="" && transfer.State is "idle" or "sent") ShowTransfer(transfer);
         ticks = 0;
+        NotifyDiscordPresence();
     }
 
     private void OnShortcut(object? sender, KeyEventArgs e)
@@ -528,6 +531,7 @@ public partial class MainWindow : Window
         inFullscreen = enter;
         if (enter) UpdateBanner.IsVisible = false;
         else RefreshUpdateBanner();
+        RefreshDiscordBanner();
         if (enter) Inspector.IsVisible=false;
         WakePointer();
         if (enter != TopHud.IsVisible)
@@ -581,6 +585,7 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.FullScreen) return;
         minimal = !minimal;
         RefreshUpdateBanner();
+        RefreshDiscordBanner();
         Header.IsVisible = !minimal;
         UpdateSeriesDetailChrome();
         UpdateControlsVisibility();
@@ -648,7 +653,7 @@ public partial class MainWindow : Window
     private void SelectRate(float rate)
     {
         if (peer != null) Intent("rate", rate:rate);
-        else { baseRate = rate; ApplyRate(); }
+        else { baseRate = rate; ApplyRate(); NotifyDiscordPresence(); }
         MarkRate();
     }
 
@@ -670,15 +675,15 @@ public partial class MainWindow : Window
         WakePointer();
         if (peer != null) { Intent(running ? "pause" : "play"); return; }
         if (player.State == VLCState.Ended) player.Stop();
-        if (player.IsPlaying) { player.SetPause(true); ShowAction("pause"); }
-        else if (player.Play()) ShowAction("play");
+        if (player.IsPlaying) { player.SetPause(true); ShowAction("pause"); NotifyDiscordPresence(); }
+        else if (player.Play()) { ShowAction("play"); NotifyDiscordPresence(); }
     }
 
     private void Seek(long ms)
     {
         resumePosition=false;
         if (peer != null) Intent("seek", ms);
-        else if (player.IsSeekable) { ShowAction("seek", position:Math.Clamp(ms,0,Math.Max(0,player.Length-1))); SeekLocal(ms); }
+        else if (player.IsSeekable) { ShowAction("seek", position:Math.Clamp(ms,0,Math.Max(0,player.Length-1))); SeekLocal(ms); NotifyDiscordPresence(); }
     }
 
     private void SeekLocal(long ms)
@@ -741,6 +746,7 @@ public partial class MainWindow : Window
             {
                 SavePlayback();
                 if (peer == null) ShowAction("end");
+                NotifyDiscordPresence();
             }
             wasPlaying=player.IsPlaying;
             if (player.State == VLCState.Error) Banner("Playback failed. Try opening another file.");

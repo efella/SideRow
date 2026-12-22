@@ -113,6 +113,14 @@
                             <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="StreamsChoice" Minimum="1" Maximum="15" FormatString="0"/>
                         </Grid>
                         <CheckBox x:Name="ControlChoice" Content="Host only playback controls"/>
+                        <TextBlock Classes="section" Text="Discord" />
+                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto" RowSpacing="6">
+                            <TextBlock Text="Rich Presence" VerticalAlignment="Center" />
+                            <ComboBox x:Name="DiscordPresenceChoice" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Discord Rich Presence" />
+                        </Grid>
+                        <TextBlock Classes="hint" Text="Shows what you are watching on your Discord profile when Discord is open on this computer." />
+                        <CheckBox x:Name="DiscordInvitesChoice" Content="Allow Discord room invites" />
+                        <TextBlock Classes="hint" Text="Lets friends ask to join or use room invites you share on Discord while you host. Direct P2P connections may reveal your IP address to accepted peers; avoid sharing invites in public servers." />
                         <TextBlock Classes="section" Text="Files and playback" />
                         <CheckBox x:Name="IncludeChoice" Content="Include subtitle files with transfers" />
                         <CheckBox x:Name="PreferredChoice" Content="Include only preferred subtitle languages" />

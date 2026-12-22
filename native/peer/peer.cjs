@@ -11,7 +11,7 @@ const emit = (event, value = '') => process.stdout.write(JSON.stringify({event, 
 const nonce = () => randomBytes(16).toString('hex');
 const close = conn => conn?.close(0n, []);
 const {Scheduler,SharedOffer}=require('./scheduler.cjs');
-let endpoint, host, secret, room, expires, pinned, started=false, portMapping=null;
+let endpoint, host, secret, room, expires, pinned, started=false, portMapping=null, expiryTimer=null;
 function parseRelayUrl(raw) {
   if(!raw) return '';
   const url=new URL(String(raw).trim());
@@ -35,6 +35,7 @@ function parseBoundPort(sockets) {
   return 0;
 }
 function cleanupMapping() {
+  if (expiryTimer) { clearTimeout(expiryTimer); expiryTimer = null; }
   const m=portMapping;
   portMapping=null;
   if(m?.cleanup) m.cleanup().catch(()=>{});
@@ -124,7 +125,85 @@ let local, relay, address, autoAllowRelayTransfers;
 function queue(s,msg) {
   s.queue=s.queue.then(()=>write(s.send,msg)).catch(()=>close(s.conn));
 }
-function fatal(message) { emit('error', message); process.exitCode = 1; setTimeout(() => process.exit(1), 50); }
+function redactInvites(text) {
+  return String(text ?? '').replace(/WT[12]-[A-Za-z0-9_-]+/g, m => m.slice(0, 4) + '[redacted]');
+}
+function parseInviteCode(raw) {
+  check(typeof raw === 'string');
+  if (raw.startsWith('WT1-')) {
+    check(raw.length <= 2048);
+    const code = JSON.parse(Buffer.from(raw.slice(4), 'base64url').toString());
+    check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
+    check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
+    check(Array.isArray(code.addrs) && code.addrs.length <= 10);
+    return {
+      room: code.room,
+      key: code.key,
+      expires: code.expires,
+      addrs: code.addrs,
+      relay: typeof code.relay === 'string' ? code.relay : '',
+      hint: code.hint ?? null,
+    };
+  }
+  if (raw.startsWith('WT2-')) {
+    check(raw.length <= 128);
+    const body = raw.slice(4);
+    check(body.length > 0 && body.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(body));
+    const buf = Buffer.from(body, 'base64url');
+    check(buf.toString('base64url') === body);
+    check(buf.length >= 69 && buf.length <= 93);
+    const flags = buf[0];
+    check((flags & 0x07) === 1 && (flags & 0xe0) === 0);
+    const hasCustomRelay = (flags & 0x08) !== 0;
+    const isHttp = (flags & 0x10) !== 0;
+    check(hasCustomRelay || !isHttp);
+    const room = buf.subarray(1, 33).toString('hex');
+    const key = buf.subarray(33, 65).toString('hex');
+    const expires = buf.readUInt32BE(65) * 1000;
+    check(expires > Date.now());
+    let customRelay = '';
+    if (hasCustomRelay) {
+      check(buf.length >= 71);
+      const relayLen = buf[69];
+      check(relayLen >= 1 && relayLen <= 23 && buf.length === 70 + relayLen);
+      const stripped = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(70, 70 + relayLen));
+      check(stripped.length > 0 && !stripped.includes('://'));
+      customRelay = parseRelayUrl((isHttp ? 'http://' : 'https://') + stripped);
+      const normalizedIsHttp = customRelay.startsWith('http://');
+      check(normalizedIsHttp === isHttp);
+    } else {
+      check(buf.length === 69);
+    }
+    return {
+      room,
+      key,
+      expires,
+      addrs: [],
+      relay: customRelay,
+      hint: customRelay || null,
+    };
+  }
+  throw new Error('Rejected');
+}
+function emitHostInvite() {
+  if (!host || !endpoint || !secret || !room) return null;
+  expires = Date.now() + 600000;
+  const hint = endpoint.addr().relayUrl() || (relay ? relay : null);
+  let addrs = endpoint.addr().directAddresses().slice(0, 10);
+  if (portMapping) {
+    const extAddr = `${portMapping.externalIp}:${portMapping.externalPort}`;
+    addrs = [extAddr, ...addrs.filter(a => a !== extAddr)].slice(0, 10);
+  }
+  const invite = {room, key:secret.toString('hex'), expires, addrs, hint};
+  if (!local && relay) invite.relay = relay;
+  emit('invite', 'WT1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
+  if (expiryTimer) clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(() => {
+    if (!approved.size && Date.now() >= expires) fatal('Invite expired. Create a fresh room.');
+  }, 600000);
+  return hint;
+}
+function fatal(message) { emit('error', redactInvites(message)); process.exitCode = 1; setTimeout(() => process.exit(1), 50); }
 function check(value) { if (!value) throw new Error('Rejected'); }
 function limit(promise, ms) {
   let timer;
@@ -291,11 +370,7 @@ async function start(opts) {
   let configuredRelay = local ? '' : parseRelayUrl(opts.relay || '');
   let code = null;
   if (!host) {
-    check(typeof opts.code === 'string' && opts.code.startsWith('WT1-') && opts.code.length <= 2048);
-    code = JSON.parse(Buffer.from(opts.code.slice(4),'base64url').toString());
-    check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
-    check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
-    check(Array.isArray(code.addrs) && code.addrs.length <= 10);
+    code = parseInviteCode(opts.code);
     room = code.room; expires = code.expires; secret = Buffer.from(code.key,'hex');
     if (!local && !configuredRelay && typeof code.relay === 'string' && code.relay) {
       configuredRelay = parseRelayUrl(code.relay);
@@ -336,18 +411,8 @@ async function start(opts) {
     }
     secret = randomBytes(32);
     room = endpoint.id().toString();
-    expires = Date.now() + 600000;
-    const hint = endpoint.addr().relayUrl() || (relay ? relay : null);
-    let addrs = endpoint.addr().directAddresses().slice(0, 10);
-    if (portMapping) {
-      const extAddr = `${portMapping.externalIp}:${portMapping.externalPort}`;
-      addrs = [extAddr, ...addrs.filter(a => a !== extAddr)].slice(0, 10);
-    }
-    const invite = {room, key:secret.toString('hex'), expires, addrs, hint};
-    if (!local && relay) invite.relay = relay;
-    emit('invite', 'WT1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
+    const hint = emitHostInvite();
     if (!local && !hint) emit('offline');
-    setTimeout(() => { if (!approved.size) fatal('Invite expired. Create a fresh room.'); },600000);
     return listen();
   }
   let hint = null;
@@ -356,47 +421,51 @@ async function start(opts) {
   address = new EndpointAddr(EndpointId.fromString(room), hint, code.addrs);
   return dial();
 }
-// A control upgrade can reveal a new public candidate for the separate
-// direct-only bulk socket. Never treat the room path as the file path.
-setInterval(()=>{
-  for(const s of sessions.values()) {
-    const link=links.get(s.remote);
-    if(!link?.bulk.busy) continue;
-    const direct=s.conn.paths().some(p=>p.isSelected && p.isIp);
-    if(direct && link.direct===false) link.bulk.upgraded();
-    link.direct=direct;
-  }
-},200);
-setInterval(() => {
-  const active=sessions.values().next().value;
-  if (!active) return;
-  roster();
-  const path = active.conn.paths().find(p => p.isSelected);
-  if (path) emit('path', path.isIp ? 'Direct' : path.isRelay ? 'Relayed' : 'Connecting');
-}, 1500);
-createInterface({input:process.stdin}).on('close', () => process.exit()).on('line', line => {
-  const cmd = JSON.parse(line);
-  if (cmd.op === 'start' && !started) {
-    started = true;
-    start(cmd).catch(() => fatal('Room unavailable. Check invite, connection and HTTPS relay.'));
-  } else if(cmd.op==='accept'||cmd.op==='decline') {
-    const first=pending.values().next().value;
-    if(first && (!cmd.peerId||first.remote===cmd.peerId)) first.resolve(cmd.op==='accept');
-  } else if(cmd.op==='send' && appEpoch && cmd.value.epoch===appEpoch) {
-    for(const s of sessions.values()) if(!cmd.to || cmd.to===s.remote)
-      queue(s,{...cmd.value,epoch:s.epoch});
-  } else if(cmd.op==='transfer') transfer(cmd);
-  else if(host && cmd.op==='quiesce') {
-    Promise.all([...links.values()].map(l=>l.bulk.drain())).then(()=>emit('quiesced'));
-  } else if(cmd.op==='drop') {
-    for(const s of sessions.values()) if(!cmd.peerId || s.remote===cmd.peerId) close(s.conn);
-  } else if(host && cmd.op==='kick') {
-    const s=sessions.get(cmd.peerId);
-    if(!s) return;
-    blocked.add(s.remote);approved.delete(s.remote);
-    links.get(s.remote)?.bulk.cancel();
-    queue(s,{epoch:s.epoch,kicked:true});
-    setTimeout(()=>close(s.conn),80);
-  } else if(host && cmd.op==='permissions') {hostOnly=!!cmd.hostOnly;roster();}
-  else if(host && cmd.op==='stats') {stats=cmd.stats;roster();}
-});
+if (require.main === module) {
+  // A control upgrade can reveal a new public candidate for the separate
+  // direct-only bulk socket. Never treat the room path as the file path.
+  setInterval(()=>{
+    for(const s of sessions.values()) {
+      const link=links.get(s.remote);
+      if(!link?.bulk.busy) continue;
+      const direct=s.conn.paths().some(p=>p.isSelected && p.isIp);
+      if(direct && link.direct===false) link.bulk.upgraded();
+      link.direct=direct;
+    }
+  },200);
+  setInterval(() => {
+    const active=sessions.values().next().value;
+    if (!active) return;
+    roster();
+    const path = active.conn.paths().find(p => p.isSelected);
+    if (path) emit('path', path.isIp ? 'Direct' : path.isRelay ? 'Relayed' : 'Connecting');
+  }, 1500);
+  createInterface({input:process.stdin}).on('close', () => process.exit()).on('line', line => {
+    const cmd = JSON.parse(line);
+    if (cmd.op === 'start' && !started) {
+      started = true;
+      start(cmd).catch(() => fatal('Room unavailable. Check invite, connection and HTTPS relay.'));
+    } else if(cmd.op==='accept'||cmd.op==='decline') {
+      const first=pending.values().next().value;
+      if(first && (!cmd.peerId||first.remote===cmd.peerId)) first.resolve(cmd.op==='accept');
+    } else if(cmd.op==='send' && appEpoch && cmd.value.epoch===appEpoch) {
+      for(const s of sessions.values()) if(!cmd.to || cmd.to===s.remote)
+        queue(s,{...cmd.value,epoch:s.epoch});
+    } else if(cmd.op==='transfer') transfer(cmd);
+    else if(host && cmd.op==='quiesce') {
+      Promise.all([...links.values()].map(l=>l.bulk.drain())).then(()=>emit('quiesced'));
+    } else if(cmd.op==='drop') {
+      for(const s of sessions.values()) if(!cmd.peerId || s.remote===cmd.peerId) close(s.conn);
+    } else if(host && cmd.op==='kick') {
+      const s=sessions.get(cmd.peerId);
+      if(!s) return;
+      blocked.add(s.remote);approved.delete(s.remote);
+      links.get(s.remote)?.bulk.cancel();
+      queue(s,{epoch:s.epoch,kicked:true});
+      setTimeout(()=>close(s.conn),80);
+    } else if(host && cmd.op==='permissions') {hostOnly=!!cmd.hostOnly;roster();}
+    else if(host && cmd.op==='renewInvite') {emitHostInvite();}
+    else if(host && cmd.op==='stats') {stats=cmd.stats;roster();}
+  });
+}
+module.exports = { parseInviteCode, redactInvites };

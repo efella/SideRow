@@ -227,7 +227,7 @@ public partial class MainWindow
     private void Step()
     {
         if(!loaded || holding || holdRequested) return;
-        if(peer==null) {player.SetPause(true);player.NextFrame();}
+        if(peer==null) {player.SetPause(true);player.NextFrame();NotifyDiscordPresence();}
         else
         {
             if(!ready) return;
