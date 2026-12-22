@@ -201,6 +201,28 @@ jobs:
         with:
           name: release-Windows
           path: artifacts
+      - name: Ensure Windows Docker service is running
+        shell: pwsh
+        run: |
+          $service = Get-Service -Name docker -ErrorAction SilentlyContinue
+          if ($service -and $service.Status -ne 'Running') {
+            Start-Service -Name docker
+          }
+          $deadline = (Get-Date).AddSeconds(60)
+          while ($true) {
+            $PSNativeCommandUseErrorActionPreference = $false
+            docker info *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host 'Docker daemon is ready.'
+              break
+            }
+            if ((Get-Date) -ge $deadline) {
+              $svc = Get-Service -Name docker -ErrorAction SilentlyContinue
+              $status = if ($svc) { "$($svc.Status) ($($svc.StartType))" } else { 'not found' }
+              throw "Docker daemon did not respond on //./pipe/docker_engine within 60s. Service status: $status"
+            }
+            Start-Sleep -Seconds 2
+          }
       - name: Verify installed and portable Windows runtimes
         shell: pwsh
         run: |
