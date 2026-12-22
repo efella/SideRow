@@ -1,114 +1,116 @@
 # Watch Together user guide
 
-[Installation and quick start](README.md)
+See [README.md](README.md) for downloads, first-launch notes, and build instructions.
 
 ## Local muxing tools
 
-Open **Tools → Track & Mux Editor** (Ctrl+M on Windows, ⇧⌘M on macOS) to choose streams, add audio or subtitles, adjust metadata and chapters, then save a copy or replace the original. Drop subtitle or audio files anywhere in the editor. Select a row to edit it and use **?** for the compatibility preview. Keep original preserves MKV, MP4, M4V or MOV. Other inputs default to MKV. Use MKV to preserve ASS styling and bitmap subtitles. **Batch Embed Season Subtitles** matches sidecars by episode or name and writes separate MKV copies. Review the matches before saving. Completed files remain if you cancel a batch.
+Open **Tools → Track & Mux Editor** (`Ctrl+M` on Windows, `⇧⌘M` on macOS) to pick streams, add audio or subtitle tracks, edit metadata and chapters, and save a new copy or replace the original file. You can drop subtitle or audio files anywhere in the editor, click a row to edit its properties, and click **?** for the compatibility preview. **Keep original** keeps MKV, MP4, M4V, or MOV containers as they are, while other input formats default to MKV. Use MKV if you want to keep ASS styling or bitmap subtitles.
 
-**Preferences → Tools** can locate an existing matching FFmpeg and ffprobe folder or explicitly download a verified build for your platform. The player searches that preference, the managed local installation, application bin and PATH in order. Startup never downloads FFmpeg. Soft subtitles and stream copy are the defaults. Burn-in requires a build with libx264 and the subtitles filter.
+**Batch Embed Season Subtitles** matches sidecar files by episode number or filename and writes separate MKV copies. Check the matched list before saving; if you cancel partway through, files that already finished stay on disk.
 
-### Replacing a video or sending one file
+Under **Preferences → Tools**, you can point Watch Together to an existing FFmpeg and ffprobe folder or download a verified build for your platform. The app checks that configured folder first, then its managed local install, the app `bin` directory, and finally `PATH`. Nothing is downloaded at startup. Soft subtitles and stream copy are the defaults; burning subtitles into the video requires an FFmpeg build with `libx264` and the `subtitles` filter.
 
-**Replace original…** in the editor verifies the merged file before swapping it in. If the video is open, playback pauses while the decoder releases the file. Close other applications if prompted, or choose **Save As** to keep the original. A backup is retained through reload. Restart Watch Together after an interrupted swap so it can recover the journal. Keep any unresolved backup until recovery succeeds.
+### Replacing a video or embedding before sending
 
-**Preferences → Transfer & Watch Together** has two independent opt-ins. Enable **Embed subtitles into 1 file before sending** to merge the selected subtitles for upload. Enable **Replace my local file with the merged copy** as well to keep the merged version in place. Both start off. With local replacement off, the upload uses a temporary copy. Without eligible subtitles and with the requested container already satisfied, the app sends the existing video directly.
+**Replace original...** in the editor checks the merged file before swapping it into place. If that video is open in Watch Together, playback pauses so the decoder releases the file lock. If prompted, close any other program holding the file, or use **Save As** to keep the original untouched. The app keeps a backup through reload, and if a swap gets interrupted, restart Watch Together so it can recover from its journal. Leave any unresolved backup alone until recovery finishes.
 
-- Choose **Keep original**, **Always MKV** or **Always MP4 faststart**. Keep original uses MKV when embedding into AVI, TS or WebM. MP4 can lose ASS formatting. Use MKV for image-based subtitles.
-- **Keep** leaves sidecars in place and suppresses matching embedded duplicates. Other cleanup choices send newly embedded files to the Recycle Bin or Trash or move them to `_original_subs/` after a successful local replacement. Shared files are preserved.
-- Use 5.2.0 on every device for season transfers. The sender prepares one video at a time, beginning with the selected episode. Total bytes are an estimate until each merged video is ready. Cancelling leaves completed replacements and verified downloads in place.
+**Preferences → Transfer & Watch Together** has two separate opt-in settings, both off by default. Turn on **Embed subtitles into 1 file before sending** to merge selected subtitles into the video for upload, and turn on **Replace my local file with the merged copy** as well if you want to keep that merged version in place. With local replacement off, uploads use a temporary copy. If there are no eligible subtitles to embed and the file is already in the chosen container, the app sends your existing video directly.
+
+- Container mode can be **Keep original**, **Always MKV**, or **Always MP4 faststart**. **Keep original** switches to MKV when embedding into AVI, TS, or WebM. MP4 can drop ASS formatting, so stick to MKV for styled text or image-based subtitles.
+- After a successful local replacement, **Keep** leaves sidecar files where they are and hides matching embedded duplicates during playback. The other cleanup choices send newly embedded sidecars to the Recycle Bin or Trash, or move them into `_original_subs/`. Shared sidecar files are left untouched.
+- Run 5.2.0 on every device for season transfers. The sender prepares one video at a time, starting with the selected episode, so the total byte count is an estimate until each merged file is ready. Cancelling leaves already-completed local replacements and verified downloads in place.
 
 ## Watching together
 
-Use **Create or join room** on the landing screen or toggle **Watch Together** in the title bar. In **Preferences → Transfer & Watch Together**, choose a display name, room size (8 including the host by default, maximum 16), playback permissions and simultaneous uploads (default 3). The default display name comes from your OS account. Check it before joining.
+Click **Create or join room** on the landing screen or toggle **Watch Together** in the title bar. Under **Preferences → Transfer & Watch Together**, you can change your display name (it defaults to your OS account name, so check it before joining), the room size (8 people including the host by default, up to 16), playback permissions, and simultaneous upload slots (default 3).
 
-Everyone uses the same invite. The host approves each guest separately and can expand **Participants** to see names, match and transfer status, switch to **Host only**, or kick a guest. A kick blocks that endpoint for the session. New viewers catch up to the host. In groups the host sends files directly to guests. **Send to missing** in Episodes offers that episode only to guests who need it. The upload limit is shared. Each guest should accept or decline a season so it can advance. If a grouped or temporary upload disconnects, offer it again to resume verified chunks.
+Everyone in a room uses the same invite code, and the host approves each guest individually. Expand **Participants** to see display names, file match status, and transfer progress, switch playback control to **Host only**, or kick a guest (kicking blocks that peer for the rest of the session). New guests catch up to the host automatically. In multi-person rooms, the host sends files directly to guests, and **Send to missing** in the Episodes list sends an episode only to guests who do not have it yet. Upload slots are shared across guests. Each guest needs to accept or decline a season offer so the queue can move on; if a grouped or temporary upload disconnects, send it again to resume from verified chunks.
 
-1. One person opens a movie. Select or drop optional external subtitles alongside it, or add them later. For a quick local check launch the executable twice and mute one player.
-2. Choose **Watch together** then **Create room** on one computer. Use **Copy invite** and share privately. The invite contains a secret and candidate network addresses. It expires in ten minutes. Do not post it in issues or screenshots.
-3. On the other computer choose **Watch together**, paste the code and select **Join room**. Compare the displayed joining ID over your existing private conversation. Only the host clicks **Accept**.
-4. Open your own copy of the same video or use **Transfer** as described below. **Exact Match** uses the transfer manifest or SHA-256 over the size and first and last 64 KiB. It is a quick identifier. Transfers still verify every chunk and the complete file. **Compatible** allows playback within 1.5 s and 0.05 fps. Different cuts can have the same duration. Use **Compare frame** on both machines to share a 160px JPEG each. Drag **Guest offset** to adjust guest time relative to the host in 0.1 s steps. **Mismatch** blocks sync until you switch files or both choose **Play anyway**. By default, everyone can play, pause, seek or change speed. Volume, subtitles and track selection stay local. **Sync now** realigns both players to the host.
-5. If the last guest drops, playback pauses. Keep both windows open to reconnect. Press Play again after verification. Open **Watch together** and select **Leave room** to return to solo playback. Closing the host ends the room. Make a new invite after restarting.
+1. Open a movie on one computer and optionally select or drop external subtitles alongside it (you can also add subtitles later). For a quick local test, launch Watch Together twice and mute one window.
+2. Open **Watch together**, click **Create room**, then use **Copy invite** and share the code privately. The invite contains a secret and candidate network addresses and expires in 10 minutes, so do not paste it into issues or screenshots.
+3. On the other computer, open **Watch together**, paste the invite code, and click **Join room**. Compare the displayed joining ID over your private chat; only the host clicks **Accept**.
+4. Open your own copy of the video, or transfer it as described below. **Exact Match** checks the transfer manifest or a SHA-256 hash of the file size plus the first and last 64 KiB as a quick check (file transfers still verify every chunk and the full file). **Compatible** allows sync within 1.5 s duration and 0.05 fps. Because different cuts can have the same duration, both sides can click **Compare frame** to exchange a 160px JPEG, and the guest can drag **Guest offset** in 0.1 s steps relative to the host. **Mismatch** blocks sync until you switch files or both sides choose **Play anyway**. By default, anyone can play, pause, seek, or change speed while volume, subtitles, and track selection stay local. Click **Sync now** to realign players to the host.
+5. If the last guest drops, playback pauses; keep both windows open to reconnect, then press Play once verification finishes. Open **Watch together** and select **Leave room** to return to solo playback. Closing the host window ends the room, so create a new invite after restarting.
 
-In **Preferences → Transfer & Watch Together**, leave **Advanced → Custom relay URL** empty for managed Iroh networking. For a custom Iroh relay enter the same HTTPS URL on both sides before pairing. Service availability and direct connectivity depend on the network. Room status shows the control path, round-trip time and readiness. Transfer has its own network path.
+In **Preferences → Transfer & Watch Together**, leave **Advanced → Custom relay URL** empty to use the managed Iroh relays. For a custom Iroh relay, enter the same HTTPS URL on both sides before pairing. Direct connectivity depends on your network. Room status shows the control path, round-trip time, and readiness, while file transfers use their own separate network path.
 
-## Send and receive
+## Sending and receiving files
 
-1. After pairing, open **Room & Transfer → Transfer options** on the sender. Optionally select **Include subtitles** and set the upload rate in MiB/s (0 means unlimited). Click **Send movie**. Only the open video and explicitly included external files are offered. Embedded subtitles remain part of the movie.
-2. The receiver can opt into the offered external subtitles or skip them. Choose **Save to…** and select a parent folder. A dedicated Watch Together subfolder keeps this package separate. Choose a trusted local folder with enough space. NTFS is recommended on Windows.
-3. Keep the sender open and leave the source files unchanged. Pause or resume on either side. During a network outage leave both windows open. The app reconnects and rechecks saved chunks automatically. If you quit or cancel, pair and offer the same package again, select the same subtitle option and destination, and the app reuses verified data. Cancel retains partials. To discard them, close the transfer and delete only its dedicated download subfolder.
-4. The app tries a direct connection for 2.75 seconds and keeps trying while the relay prompt is open. If a direct path opens, the prompt closes automatically. Choose **Use relay** for this transfer, **Always allow** for this device, or **Cancel** to stop. Both viewers must allow relay use. Change **Automatically allow relay fallback for file transfers** in Preferences at any time. The badge beside progress shows the file transfer path. Public relays can be slow or rate-limited. Room reconnect resets relay approvals. No movie or subtitle bytes travel on the control connection.
-5. For full downloads, select **Open movie** on the receiver after verification. You can independently select embedded tracks, use **Subtitles → Add subtitle file** for your own language, or turn subtitles off.
+1. After pairing, open **Room & Transfer → Transfer options** on the sender. You can check **Include subtitles** and set an upload speed limit in MiB/s (`0` means unlimited), then click **Send movie**. Only the currently open video and explicitly included external files are sent (embedded subtitles are already part of the video).
+2. On the receiver, opt into or skip the included external subtitles, click **Save to...**, and pick a parent folder. Watch Together creates a dedicated subfolder to keep this transfer separate. Pick a trusted local folder with enough free space (NTFS is recommended on Windows).
+3. Keep the sender open and do not change the source files while the transfer runs. Either side can pause or resume. During a network outage, leave both windows open so the app can reconnect and recheck saved chunks on its own. If you quit or cancel, pair again and send the same package with the same subtitle option and destination folder to reuse verified data. Cancelling keeps partial files on disk; to remove them, close the transfer and delete only its dedicated download subfolder.
+4. Watch Together tries a direct connection for 2.75 seconds and keeps trying while the relay prompt is open, closing the prompt automatically if a direct path opens. Otherwise, choose **Use relay** for this transfer, **Always allow** for this device, or **Cancel** to stop. Both peers have to allow relay use for it to engage, and you can change **Automatically allow relay fallback for file transfers** in Preferences at any time. The badge next to progress shows the transfer path. Public relays can be slow or rate-limited, and reconnecting to a room resets relay approvals. Video and subtitle bytes never travel on the control connection.
+5. For a full download, click **Open movie** on the receiver after verification completes. You can then choose embedded tracks, use **Subtitles → Add subtitle file** for another language, or turn subtitles off.
 
 ## Series and shared queues
 
-Open a folder with Ctrl+Shift+O or ⇧⌘O. If a standalone movie is already open, load an episode to reveal the season selector, episode drawer and Series preferences. Episode numbers such as S01E02, 1x02 and E02 sort naturally. The library remembers progress on this computer. Continue Watching resumes locally. In a room both players start paused and use the shared timeline.
+Open a folder with `Ctrl+Shift+O` (Windows) or `⇧⌘O` (macOS). If a standalone movie is already open, loading an episode reveals the season selector, episode drawer, and Series preferences. Episode numbers such as `S01E02`, `1x02`, and `E02` sort naturally. The library remembers playback progress on your computer for Continue Watching, while in a room both players start paused on the shared timeline.
 
-- Place captions alongside the video as `Show.S01E02.tr.srt`, under `Subs/S01E02.en.forced.ass`, or inside `Subtitles/Show.S01E02/2_English.srt`. SSA and VTT also work.
-- In **Preferences → Playback & Subtitles**, set priorities such as `tr, en, off`. Saved track choices for a particular file take precedence on reopen. Legacy Turkish and Western text detection is approximate. Use the encoding override and reopen the file if needed. The player converts a temporary copy and leaves the original intact.
-- Expand **Send season or episode range**, choose the group, range and starting episode, then select **Send selection**. Preferred languages only uses the sender's subtitle priorities before Off. An empty preference list sends no external captions in that mode.
-- On the receiving side choose a trusted destination. The app scans its subfolders for reusable media by size and SHA-256. It sends selected external subtitles first, followed by the starting episode, subsequent episodes and finally any earlier episodes. The transfer supports up to 128 episodes, 32 external tracks per video, 1,024 files and 512 GiB per package.
-- Up Next detects Credits, Ending and Outro chapters in the final 15% or uses the configured remaining time (90 seconds over 20 minutes, otherwise 45). The countdown needs both viewers ready and Up Next enabled. For videos shorter than the threshold it waits until the end. Cancel dismisses it for both viewers.
-- Hosts can choose **Next episode** before the transfer finishes. The host's player opens the episode paused and shows transfer progress. For an unsent episode, choose **Send this episode** or **Choose episodes…**. The receiver opens the host's matching episode when playable. Background downloads never advance playback. If you are still watching, finish the episode or press Space to join the host.
-- **Preferences → Storage** on Windows previews matching app-created files before permanent removal. Files count as watched at 95% or the end. Reused local files, changed files and active playback are excluded. Partial files are retained for resume.
+- Place external captions alongside the video as `Show.S01E02.tr.srt`, under `Subs/S01E02.en.forced.ass`, or inside `Subtitles/Show.S01E02/2_English.srt`. SSA and VTT files also work.
+- In **Preferences → Playback & Subtitles**, set language priorities such as `tr, en, off`. Track choices saved for a specific file take precedence when you reopen it. Automatic detection for legacy Turkish and Western text encodings is approximate, so if text looks wrong, pick an encoding override and reopen the file; Watch Together converts a temporary copy and leaves the original file intact.
+- Expand **Send season or episode range**, pick the group, range, and starting episode, then click **Send selection**. Preferred-languages mode uses the sender's subtitle priority list up to `Off` (an empty list sends no external captions in that mode).
+- On the receiver, choose a trusted destination folder. Watch Together scans subfolders there for reusable local media by size and SHA-256. Transfers send selected external subtitles first, followed by the starting episode, later episodes, and finally any earlier episodes. A transfer package supports up to 128 episodes, 32 external tracks per video, 1,024 files, and 512 GiB total.
+- Up Next detects `Credits`, `Ending`, and `Outro` chapters in the final 15% of the video, or uses the configured remaining time (90 seconds for videos over 20 minutes, 45 seconds otherwise). The countdown requires Up Next enabled and both viewers ready; for videos shorter than the threshold, it waits until the end. Clicking Cancel dismisses it for both viewers.
+- Hosts can choose **Next episode** before a transfer finishes, opening the episode paused with transfer progress shown. For an unsent episode, pick **Send this episode** or **Choose episodes...**. The receiver opens the host's matching episode once it is playable. Background downloads never advance playback on their own; if you are still watching an episode, finish it or press `Space` to join the host.
+- On Windows, **Preferences → Storage** previews matching app-created files before permanent removal. Files count as watched at 95% or the end, and cleanup skips reused local files, changed files, active playback, and partial downloads kept for resume.
 
 ## Early Start
 
-On the receiver, expand **Transfer options** and check **Early Start** before choosing **Save to…**. Leave the threshold at 25% or adjust it. Leave Early Start unchecked or set 100% to wait for completion. If you left it unchecked, you can still choose **Enable Early Start (25%)** while downloading. The reader starts with the next available movie chunk.
+On the receiver, expand **Transfer options** and check **Early Start** before clicking **Save to...**. Leave the threshold at 25% or adjust it, or leave Early Start unchecked (or set it to 100%) to wait for the complete download. If you left it unchecked at first, you can still click **Enable Early Start (25%)** while downloading, and playback starts reading from the next available movie chunk.
 
-The partial movie opens paused. When both players are ready, either viewer can choose **Start movie** in the transfer panel or press Space. The download continues in the background.
+The partial video opens paused. When both players are ready, either viewer can click **Start movie** in the transfer panel or press `Space`, while the download continues in the background.
 
-The threshold counts consecutive verified movie bytes from the beginning. Total transfer progress also includes subtitles and the movie tail. Verification rounds up to a 4 MiB chunk boundary. Very short files can finish first. In that case use **Open movie** after verification.
+The threshold counts contiguous verified movie bytes from the start of the file, while total transfer progress also includes subtitles and the tail of the video. Verification rounds up to 4 MiB chunk boundaries, so very short files can finish before Early Start triggers; in that case, click **Open movie** after verification.
 
-The receiver checks the authenticated manifest and each downloaded chunk before playback, then verifies the entire movie at completion. The buffer time is an estimate based on duration and verified byte ranges. Variable bitrate, slow connections and unusual indexes can cause additional pauses. Seeking into missing material prioritizes that area. Both players pause on a low buffer and resume together after refill. Press Space during a hold to cancel automatic resume. If a partial movie cannot open, let the download finish and open the verified file.
+The receiver verifies the authenticated manifest and each downloaded chunk before playback, then checks the entire movie once the download finishes. Buffer time is an estimate based on duration and verified byte ranges, so variable bitrate, slow links, and unusual container indexes can cause extra pauses. Seeking into an undownloaded area fetches that section next. Both players pause on a low buffer and resume together after refill (press `Space` during a hold to cancel automatic resume). If a partial file cannot open, wait for the download to finish and open the verified file.
 
 ## Local player settings
 
-* **Subtitles → Subtitle appearance** saves the font family, size, color, bold, outline, background opacity and bottom margin on this computer. Drag the CC size readout or use Ctrl+wheel for 5% steps. Size changes reload the local video. Incoming room commands wait for the decoder to finish reloading. External ASS/SSA is scaled using a temporary copy. Embedded ASS retains its authored size. Bitmap and burned-in subtitles cannot be restyled like text.
-* **Audio → Equalizer** selects a VLC preset or Off. Use the timing controls in Audio or Subtitles for local track delay. **View** includes aspect ratio, crop and zoom.
+- Under **Subtitles → Subtitle appearance**, you can save font family, size, color, bold, outline, background opacity, and bottom margin on this computer. Drag the CC size readout or use `Ctrl+wheel` for 5% steps. Changing size reloads the local video, and incoming room commands wait until the decoder finishes reloading. External ASS/SSA is scaled via a temporary copy, while embedded ASS keeps its original size. Bitmap and burned-in subtitles cannot be restyled like text.
+- **Audio → Equalizer** selects a VLC preset or Off. Use the timing controls in **Audio** or **Subtitles** for local track delay, and **View** for aspect ratio, crop, and zoom.
 
-## Windows x64
+## Playback interface and local state
 
-Movies open paused. In fullscreen, move the mouse to show the floating playback bar. It stays visible while paused or while the pointer is over the bar, then hides after three seconds of inactivity during playback. Click the timecode to switch between total and remaining time. Drag the speed or volume number horizontally. Double-click either number to reset it. **AUD** and **CC** change local tracks. Hover over the seek bar for time and chapter names. The second line shows transfer progress, which can run ahead of playable contiguous data.
+Videos open paused. In fullscreen, move the mouse to show the floating playback bar; it stays visible while paused or while the pointer is over it, then hides after 3 seconds of inactivity during playback. Click the timecode to switch between total and remaining time. Drag the speed or volume number horizontally to adjust it, or double-click either number to reset it. **AUD** and **CC** change local tracks. Hover over the seek bar for timestamps and chapter names; the second line shows transfer progress, which can run ahead of contiguous playable data.
 
-The inspector button opens **Room & Transfer**, **Sync & Filters** and **Media Info**. Use **Sync now** inside Room & Transfer. Night Mode enables the VLC compressor on the next movie load. Picture adjustments and equalization are local. When a room is active, seeking and speed changes affect both viewers.
+The inspector button opens **Room & Transfer**, **Sync & Filters**, and **Media Info**. Use **Sync now** inside **Room & Transfer**. Night Mode enables the VLC compressor on the next video load. Picture adjustments and equalization stay local, while seeking and speed changes affect both viewers when a room is active.
 
-Open a folder to browse supported video files recursively. Inaccessible entries and links are skipped. A single video opens paused. In a multiple-video folder click a row to open it paused, or use **Play** to start solo playback. **Send** offers the selected video to a connected partner. Without a connection it opens the room controls. The CC badge checks embedded tracks and matching sidecar names. Matching external subtitles attach automatically.
+Opening a folder scans recursively for supported video files and skips inaccessible entries and links. A folder with a single video opens it paused; in a multi-video folder, click a row to open it paused or click **Play** to start solo playback. **Send** starts a transfer of the selected video to a connected peer, or opens the room controls if you are not connected. The CC badge checks embedded tracks and matching sidecar filenames, and matching external subtitles attach automatically.
 
-The player keeps versioned preferences in `preferences.json` and a local fingerprint lookup in `library-index.json` under the app data directory. Room peers exchange display titles, episode tokens, media timing, fingerprints and queue readiness. An idle or waiting receiver can automatically open the exact local episode requested by the host. Enable auto-follow in Preferences to also replace a paused compatible copy with an exact local match. No file is sent in response to a request until you choose Send.
+Watch Together keeps versioned settings in `preferences.json` and a local fingerprint lookup in `library-index.json` under the app data directory. Room peers exchange display titles, episode tokens, media timing, fingerprints, and queue readiness. An idle or waiting receiver can automatically open an exact local match for the episode requested by the host, and enabling auto-follow in Preferences also lets it replace a paused compatible copy with an exact local match. No file is sent in response to a request until you click **Send**.
 
-The app stores per-file positions, track IDs and delays locally in `%LOCALAPPDATA%\WatchTogether\playback` on Windows. The key uses file path, size and modification time. Positions near the beginning and end are discarded. Position restore is solo only and partial downloads are excluded. Both windows on one Windows account share the same history.
+On Windows, per-file positions, track IDs, and delays are stored locally in `%LOCALAPPDATA%\WatchTogether\playback`, identified by file path, size, and modification time. Positions near the beginning and end are discarded, position restore only runs in solo playback, and partial downloads are excluded. Both windows under the same Windows account share this history.
 
-Play, pause and seek briefly display an icon over the movie. Each player shows who paused using the local subtitle font, color and scaled text size, even with subtitle tracks turned off. Buffering, stalled playback and reconnecting have separate messages. After reconnecting, wait for both players to be ready and press Play.
+Play, pause, and seek briefly show an icon over the video. Each player shows who paused using the local subtitle font, color, and scaled text size, even when subtitles are turned off. Buffering, stalled playback, and reconnecting each have their own status message; after reconnecting, wait for both players to be ready and press Play.
 
 ## Shortcuts
 
-On macOS use ⌘ for Ctrl and ⌥ for Alt. Use ⇧⌘H for minimal interface and ⇧⌘M for the editor. F and ⌃⌘F toggle fullscreen. ⌘W closes the editor, batch, preferences and command palette windows.
+On macOS, use `⌘` for `Ctrl` and `⌥` for `Alt`. Use `⇧⌘H` for the minimal interface and `⇧⌘M` for the editor. `F` and `⌃⌘F` toggle fullscreen. `⌘W` closes the editor, batch, preferences, and command palette windows.
 
 | Shortcut | Action |
 |---|---|
-| Ctrl+, | Open Preferences |
-| Shift+N / Shift+P | Switch to next / previous episode |
-| Shift+E | Toggle the episode drawer |
-| Ctrl+wheel or Ctrl+plus / minus | Adjust subtitle size |
-| Ctrl+O | Open a movie and optional subtitles |
-| Ctrl+Shift+O | Open a folder |
-| Ctrl+F | Search the current library, or choose a folder if the library is closed |
-| Ctrl+K | Search commands and shortcuts |
-| I or Tab | Show playback stats, peer RTT, drift and estimated buffer |
-| E | Advance a frame. Shared steps pause both players and seek by the nominal frame interval, which can be approximate on variable-frame-rate media. |
-| Shift+H, Shift+J, Shift+K | Mark the sound, mark its subtitle, then align subtitle timing |
-| A / C | Cycle aspect ratio or crop |
-| L | Set loop start, set end, clear loop. In a room the initiating player sends the repeated seeks. |
-| Shift+S | Save a full-resolution PNG under Pictures / Watch Together |
-| T | Toggle always on top |
-| Ctrl+L | Add subtitles during playback |
-| Space / K | Play or pause |
-| Left / Right | Jump 10 seconds, 3 with Shift or 60 with Ctrl |
-| M | Mute or restore volume |
-| Up / Down | Adjust local volume by 5 percentage points up to 200%. Drag the fader up to 125% or scrub the percentage up to 200%. The mark shows 100%. Boosting may distort loud audio. |
-| G / H | Subtitles 50 ms earlier / later |
-| J / U | Audio 50 ms earlier / later |
-| Ctrl+H | Hide or restore controls while staying in a window |
-| F or F11 | Toggle fullscreen |
-| Escape | Return to the regular player |
+| `Ctrl+,` | Open Preferences |
+| `Shift+N` / `Shift+P` | Switch to next / previous episode |
+| `Shift+E` | Toggle the episode drawer |
+| `Ctrl+wheel` or `Ctrl+plus` / `minus` | Adjust subtitle size |
+| `Ctrl+O` | Open a movie and optional subtitles |
+| `Ctrl+Shift+O` | Open a folder |
+| `Ctrl+F` | Search the current library, or choose a folder if the library is closed |
+| `Ctrl+K` | Search commands and shortcuts |
+| `I` or `Tab` | Show playback stats, peer RTT, drift, and estimated buffer |
+| `E` | Advance a frame. Shared steps pause both players and seek by the nominal frame interval, which can be approximate on variable-frame-rate media. |
+| `Shift+H`, `Shift+J`, `Shift+K` | Mark the sound, mark its subtitle, then align subtitle timing |
+| `A` / `C` | Cycle aspect ratio or crop |
+| `L` | Set loop start, set end, clear loop. In a room, the initiating player sends the repeated seeks. |
+| `Shift+S` | Save a full-resolution PNG under `Pictures / Watch Together` |
+| `T` | Toggle always on top |
+| `Ctrl+L` | Add subtitles during playback |
+| `Space` / `K` | Play or pause |
+| `Left` / `Right` | Jump 10 seconds, 3 with `Shift`, or 60 with `Ctrl` |
+| `M` | Mute or restore volume |
+| `Up` / `Down` | Adjust local volume by 5 percentage points up to 200%. Drag the fader up to 125% or scrub the percentage up to 200%. The mark shows 100%; boosting may distort loud audio. |
+| `G` / `H` | Subtitles 50 ms earlier / later |
+| `J` / `U` | Audio 50 ms earlier / later |
+| `Ctrl+H` | Hide or restore controls while staying in a window |
+| `F` or `F11` | Toggle fullscreen |
+| `Escape` | Return to the regular player |
