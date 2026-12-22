@@ -15,13 +15,13 @@ Include the app version, OS and architecture, steps to reproduce, and likely imp
 
 ## Protect room access
 
-Live `WT1-` invites contain room keys and peer endpoints. Share them privately with intended guests only. Redact the entire token before posting logs, screenshots or recordings. Verify joining IDs privately before admitting guests.
+Live `WT1-` invites contain room keys and peer endpoints, so share them privately with intended guests only and redact the entire token before posting logs, screenshots, or recordings. Verify joining IDs over a separate channel before admitting guests.
 
 ## Verify downloads
 
-Windows releases are currently unsigned. macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.2.0 publishes a combined `SHA256SUMS` file. For releases with individual `.sha256` files, use the matching file.
+Windows releases are currently unsigned, and macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.2.0 publishes a combined `SHA256SUMS` file; for releases that ship individual `.sha256` files, use the matching file instead.
 
-- Windows PowerShell — `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64.zip`
-- macOS Terminal — `shasum -a 256 WatchTogether-5.2.0-macos-arm64.zip`
+- Windows PowerShell: `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64.zip`
+- macOS Terminal: `shasum -a 256 WatchTogether-5.2.0-macos-arm64.zip`
 
-Substitute your downloaded filename. If the digest differs, do not run the file.
+Substitute your downloaded filename, and do not run the file if the digest differs.

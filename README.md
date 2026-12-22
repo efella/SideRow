@@ -134,6 +134,7 @@ If you use a VPN with split tunneling on Windows, exclude both `WatchTogether.De
 
 </details>
 
+<a id="building-from-source"></a>
 <details>
 <summary><strong>Optional FFmpeg / ffprobe setup and building from source</strong></summary>
 
