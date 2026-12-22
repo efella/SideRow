@@ -133,28 +133,10 @@ public partial class MainWindow : Window
             if (stopped) return;
             e.Cancel = true;
             if (closed || replacing) return;
+            CancelPendingUpdate();
             EndUpload();
             SavePlayback();
-            if (settingsEnabled && windowStateTracked)
-            {
-                var isMax = WindowState == WindowState.Maximized ||
-                    (WindowState == WindowState.FullScreen && previous == WindowState.Maximized);
-                if (WindowState == WindowState.Normal && Bounds.Width >= MinWidth && Bounds.Height >= MinHeight)
-                {
-                    normalWidth = Bounds.Width;
-                    normalHeight = Bounds.Height;
-                    normalX = Position.X;
-                    normalY = Position.Y;
-                }
-                prefs = prefs with
-                {
-                    WindowWidth = normalWidth,
-                    WindowHeight = normalHeight,
-                    WindowX = normalX,
-                    WindowY = normalY,
-                    WindowMaximized = isMax
-                };
-            }
+            CaptureWindowPlacement();
             FlushSettingsSave(force: true);
             closed = true;
             browser.Cancel();
@@ -545,6 +527,7 @@ public partial class MainWindow : Window
         minimal = false;
         inFullscreen = enter;
         if (enter) UpdateBanner.IsVisible = false;
+        else RefreshUpdateBanner();
         if (enter) Inspector.IsVisible=false;
         WakePointer();
         if (enter != TopHud.IsVisible)
@@ -601,6 +584,28 @@ public partial class MainWindow : Window
         Header.IsVisible = !minimal;
         UpdateSeriesDetailChrome();
         UpdateControlsVisibility();
+    }
+
+    private void CaptureWindowPlacement()
+    {
+        if (!settingsEnabled || !windowStateTracked) return;
+        var isMax = WindowState == WindowState.Maximized ||
+            (WindowState == WindowState.FullScreen && previous == WindowState.Maximized);
+        if (WindowState == WindowState.Normal && Bounds.Width >= MinWidth && Bounds.Height >= MinHeight)
+        {
+            normalWidth = Bounds.Width;
+            normalHeight = Bounds.Height;
+            normalX = Position.X;
+            normalY = Position.Y;
+        }
+        prefs = prefs with
+        {
+            WindowWidth = normalWidth,
+            WindowHeight = normalHeight,
+            WindowX = normalX,
+            WindowY = normalY,
+            WindowMaximized = isMax
+        };
     }
 
     private void RestoreWindowState()

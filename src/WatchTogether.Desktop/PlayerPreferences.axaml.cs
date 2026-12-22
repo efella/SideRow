@@ -48,7 +48,9 @@ public partial class PlayerPreferences : Window
     }
 
     internal PlayerPreferences(AppPreferences current, Func<string> summary,
-        Func<Window, bool, Task<string>> cleanup, bool series)
+        Func<Window, bool, Task<string>> cleanup, bool series,
+        Action<UpdateRelease>? onUpdateFound = null,
+        Action<UpdateRelease>? onInstallUpdate = null)
     {
         InitializeComponent();
         DesktopKeys.ConfigureDialog(this);
@@ -105,14 +107,32 @@ public partial class PlayerPreferences : Window
                 UpdateStatus.Text = availableUpdate == null
                     ? $"You're up to date (v{UpdateChecker.CurrentVersion})"
                     : $"Update available: v{availableUpdate.Version}";
-                GetUpdate.IsVisible = availableUpdate != null;
+                if (availableUpdate != null)
+                {
+                    onUpdateFound?.Invoke(availableUpdate);
+                    var canAuto = UpdateInstaller.ResolvePlan(availableUpdate).CanAutoUpdate;
+                    GetUpdate.Content = canAuto ? "Update now" : "Open Release";
+                    GetUpdate.IsVisible = true;
+                }
+                else
+                {
+                    GetUpdate.IsVisible = false;
+                }
             }
             catch (Exception) { UpdateStatus.Text = "Couldn't check right now"; }
             finally { CheckUpdates.IsEnabled = true; }
         };
         GetUpdate.Click += async (_, _) =>
         {
-            if (availableUpdate != null && !await UpdateChecker.DownloadAsync(this, availableUpdate))
+            if (availableUpdate == null) return;
+            var release = availableUpdate;
+            if (UpdateInstaller.ResolvePlan(release).CanAutoUpdate && onInstallUpdate != null)
+            {
+                Close(null);
+                onInstallUpdate(release);
+                return;
+            }
+            if (!await UpdateChecker.DownloadAsync(this, release))
                 UpdateStatus.Text = "Couldn't open the release page";
         };
         EmbedChoice.IsChecked=current.EmbedBeforeSend;

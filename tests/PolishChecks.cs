@@ -64,5 +64,6 @@ internal static class PolishChecks
         Require(!EpisodeSelection.CanSendNext(true,true,false,false,false), "receiver");
         Require(!EpisodeSelection.CanSendNext(true,false,true,false,false), "permissions");
         Require(!EpisodeSelection.CanSendNext(false,true,true,false,false), "disconnected");
+        await UpdateChecks.Run();
     }
 }

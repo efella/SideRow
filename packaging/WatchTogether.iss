@@ -19,8 +19,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DefaultDirName={autopf}\Watch Together
 DisableProgramGroupPage=yes
+AppMutex=WatchTogetherDesktopMutex
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 SetupIconFile=..\src\WatchTogether.Desktop\Assets\WatchTogether.ico
 UninstallDisplayIcon={app}\{#AppExe}
 OutputDir=..\artifacts
@@ -44,3 +45,23 @@ Name: "{userdesktop}\Watch Together"; Filename: "{app}\{#AppExe}"; WorkingDir: "
 
 [Run]
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch Watch Together"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterSilentUpdate
+
+[Code]
+function ShouldRelaunchAfterSilentUpdate: Boolean;
+var
+  I: Integer;
+  HasRestartFlag, IsVerySilent: Boolean;
+begin
+  HasRestartFlag := False;
+  IsVerySilent := False;
+  for I := 1 to ParamCount do
+  begin
+    if CompareText(ParamStr(I), '/RESTARTAPPLICATIONS') = 0 then
+      HasRestartFlag := True
+    else if CompareText(ParamStr(I), '/VERYSILENT') = 0 then
+      IsVerySilent := True;
+  end;
+  Result := WizardSilent and not IsVerySilent and HasRestartFlag and
+    not CheckForMutexes('WatchTogetherDesktopMutex');
+end;

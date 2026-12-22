@@ -232,11 +232,19 @@
             </StackPanel>
         </Grid>
       </Border>
-      <Border x:Name="UpdateBanner" Grid.Row="1" IsVisible="False" Background="#292620" Padding="14,5">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock x:Name="UpdateMessage" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-          <Button Grid.Column="1" x:Name="DownloadUpdate" Content="Download" Classes="primary"/>
-          <Button Grid.Column="2" x:Name="DismissUpdate" Content="Dismiss" Classes="flat"/>
+      <Border x:Name="UpdateBanner" Grid.Row="1" IsVisible="False" Background="#292620" BorderBrush="#403526" BorderThickness="0,0,0,1" Padding="14,7">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock x:Name="UpdateMessage" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="UpdateSubtext" Classes="caption" Foreground="#C4B9A8" IsVisible="False" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="UpdateProgress" IsVisible="False" Minimum="0" Maximum="100" Height="3" Margin="0,4,0,0" Foreground="#E59A38" Background="#3E362C"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button x:Name="UpdatePrimaryButton" Content="Update now" Classes="primary"/>
+            <Button x:Name="UpdateNotesButton" Content="Release notes" Classes="ghost"/>
+            <Button x:Name="UpdateCancelButton" Content="Cancel" Classes="ghost" IsVisible="False"/>
+            <Button x:Name="DismissUpdate" Content="Dismiss" Classes="ghost"/>
+          </StackPanel>
         </Grid>
       </Border>
       <Grid Grid.Row="2" ColumnDefinitions="*,Auto">

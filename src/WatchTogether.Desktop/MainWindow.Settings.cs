@@ -121,7 +121,7 @@ public partial class MainWindow
         settingsOpen=true;
         try
         {
-            var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,IsSeries);
+            var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,IsSeries,OnManualUpdateFound,StartUpdateFromPreferences);
             dialog.ConfigureTools(toolDiscovery,tools);
             if(await dialog.ShowDialog<AppPreferences?>(this) is not {} updated || closed) return;
             var changed=style!=updated.Style || nightMode!=updated.Night || prefs.Encoding!=updated.Encoding;

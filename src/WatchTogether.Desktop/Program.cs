@@ -10,8 +10,22 @@ namespace WatchTogether.Desktop;
 
 public class App : Application
 {
+    private static Mutex? _instanceMutex;
+
     [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "setenv", SetLastError = true)]
     private static extern int SetNativeEnvironment(string name, string value, int overwrite);
+
+    internal static void AcquireInstanceMutex()
+    {
+        if (!OperatingSystem.IsWindows() || _instanceMutex != null) return;
+        _instanceMutex = new Mutex(initiallyOwned: false, name: "WatchTogetherDesktopMutex");
+    }
+
+    internal static void ReleaseInstanceMutex()
+    {
+        _instanceMutex?.Dispose();
+        _instanceMutex = null;
+    }
 
     [STAThread]
     public static int Main(string[] args)
@@ -29,8 +43,16 @@ public class App : Application
         else if (OperatingSystem.IsWindows())
             Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
         else Core.Initialize();
-        return AppBuilder.Configure<App>().UsePlatformDetect()
-            .StartWithClassicDesktopLifetime(args);
+        AcquireInstanceMutex();
+        try
+        {
+            return AppBuilder.Configure<App>().UsePlatformDetect()
+                .StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            ReleaseInstanceMutex();
+        }
     }
 
     public override void Initialize()
