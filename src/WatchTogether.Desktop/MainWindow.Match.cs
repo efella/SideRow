@@ -98,6 +98,17 @@ public partial class MainWindow
         catch(OperationCanceledException) {}
     }
 
+    private bool ActiveSeasonTransfer => queueId != "" && transfer.Id == queueId &&
+        transfer.State is not ("idle" or "sent" or "received");
+
+    private int QueueIndexForFile(string file)
+    {
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var full = Path.GetFullPath(file);
+        return Array.FindIndex(queue, entry => entry.Files is { Length: > 0 } files &&
+            comparer.Equals(Path.GetFullPath(files[0]), full));
+    }
+
     private async Task LoadLocated(string file, bool automatic = false)
     {
         var key=remoteQuick;
@@ -106,11 +117,16 @@ public partial class MainWindow
         try
         {
             var item=await StorageProvider.TryGetFileFromPathAsync(file);
+            var queued = QueueIndexForFile(file);
             if (automatic && (host || running || scheduled != null || finishingEpisode || player.IsPlaying ||
-                operations.Busy || browser.IsVisible || remoteToken != Episode.Parse(file).Token)) return;
+                operations.Busy || browser.IsVisible || remoteToken != Episode.Parse(file).Token ||
+                !EpisodeFlow.CanAutoOpenLocated(ActiveSeasonTransfer, queued >= 0))) return;
             if (!closed && generation == operations.Generation && session == epoch && item != null &&
                 key == remoteQuick && episodeLookup.Matches(file, key) && MatchKind != "Exact Match")
-                OpenFiles([item]);
+            {
+                if (queued >= 0) SwitchHere(queued, false);
+                else OpenFiles([item]);
+            }
         }
         catch(Exception) { Notice("Matching file unavailable."); }
     }
@@ -128,10 +144,13 @@ public partial class MainWindow
         // receiver's playback queue. Resolve against the latest host frame.
         bool Matches(string name, string hash, string target, bool playable) =>
             EpisodeFlow.CanOpen(active, playable, hash, target, Episode.Parse(name).Token, remoteToken);
-        var index = Array.FindIndex(queue, item => item.Available &&
-            (Matches(item.Name, item.AdditionManifest != "" ? item.AdditionManifest : item.Hash, remoteManifest,
-                queueId != "" || item.AdditionManifest != "") ||
-             Matches(item.Name, item.Hash, remoteQuick, queueId == "")));
+        var index = Array.FindIndex(queue, item => EpisodeFlow.CanOpenQueued(
+            active, item.Available,
+            item.AdditionManifest != "" ? item.AdditionManifest : item.Hash, remoteManifest,
+            queueId != "" || item.AdditionManifest != "",
+            queueId == "" ? item.Hash : item.Files is { Length: > 0 } files ? MediaIdentity.Cached(files[0]) : "",
+            remoteQuick, queueId == "" || item.Files is { Length: > 0 },
+            Episode.Parse(item.Name).Token, remoteToken));
         if (index >= 0)
         {
             var entry = queue[index];
@@ -177,6 +196,7 @@ public partial class MainWindow
             return;
         }
         if (matchingFile != "" && (prefs.AutoFollow || !loaded || !ready || player.State == LibVLCSharp.Shared.VLCState.Ended)
+            && EpisodeFlow.CanAutoOpenLocated(ActiveSeasonTransfer, QueueIndexForFile(matchingFile) >= 0)
             && episodeLookup.Matches(matchingFile, remoteQuick)
             && Matches(matchingFile, remoteQuick, remoteQuick, true))
             _ = LoadLocated(matchingFile, automatic: true);

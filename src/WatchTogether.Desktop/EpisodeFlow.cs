@@ -25,6 +25,17 @@ internal readonly record struct EpisodeFlow(EpisodeStage Stage, int Percent = 0)
         !active && playable && key.Length == 64 && key == target &&
         (targetToken == "" || token == targetToken);
 
+    // A delivered queue file may match the host's quick fingerprint before the
+    // host's updated season manifest frame arrives across the control channel.
+    internal static bool CanOpenQueued(bool active, bool playable, string manifestKey, string remoteManifest,
+        bool useManifest, string quickKey, string remoteQuick, bool useQuick, string token, string targetToken) =>
+        (useManifest && CanOpen(active, playable, manifestKey, remoteManifest, token, targetToken)) ||
+        (useQuick && CanOpen(active, playable, quickKey, remoteQuick, token, targetToken));
+
+    // Never let automatic local-file opening overwrite an active season queue.
+    internal static bool CanAutoOpenLocated(bool activeSeasonTransfer, bool inQueue) =>
+        !activeSeasonTransfer && !inQueue;
+
     internal static bool CanAcceptSwitch(bool playing, bool scheduled, bool requested) =>
         requested || (!playing && !scheduled);
 

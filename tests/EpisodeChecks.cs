@@ -32,6 +32,15 @@ public partial class MainWindow
         Check(!EpisodeFlow.CanOpen(false, true, target, target, "S01E01", "S01E02") &&
             EpisodeFlow.CanOpen(false, true, target, target, "S01E02", "S01E02"),
             "Identical-byte episodes must still match the exact host episode token.");
+        Check(EpisodeFlow.CanOpenQueued(false, true, other, "", true, target, target, true, "S01E01", "S01E01") &&
+            !EpisodeFlow.CanOpenQueued(false, true, other, "", true, target, target, true, "S01E02", "S01E01") &&
+            !EpisodeFlow.CanOpenQueued(false, true, other, "", true, target, target, false, "S01E01", "S01E01"),
+            "Delivered season episodes must match by quick fingerprint before the manifest arrives while checking token and delivery.");
+        Check(!EpisodeFlow.CanAutoOpenLocated(true, false) &&
+            !EpisodeFlow.CanAutoOpenLocated(false, true) &&
+            !EpisodeFlow.CanAutoOpenLocated(true, true) &&
+            EpisodeFlow.CanAutoOpenLocated(false, false),
+            "Automatic local-file opening must never overwrite an active season transfer or queued episode.");
         Check(EpisodeFlow.MayAdvance(true, true, false) && !EpisodeFlow.MayAdvance(true, false, false),
             "Only the host can advance before both players have the file.");
         var queued = EpisodeFlow.Resolve(false, false, false, true, null);

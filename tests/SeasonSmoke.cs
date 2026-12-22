@@ -290,7 +290,7 @@ public partial class MainWindow
             }
             catch (Exception e)
             {
-                Log($"FAIL {e} {RoomStatus.Text} {StatusText.Text} transfer={transfer.State} index={currentIndex} ready={ready} running={running} player={player.State} subs={sidecars.Count} spu={player.Spu}");
+                Log($"FAIL {e} {RoomStatus.Text} {StatusText.Text} transfer={transfer.State} index={currentIndex} ready={ready} running={running} player={player.State} subs={sidecars.Count} spu={player.Spu} canAdvance={CanAdvance} q={queue.Length} qid={queueId.Length > 0}");
             }
             finally { Close(); }
         };

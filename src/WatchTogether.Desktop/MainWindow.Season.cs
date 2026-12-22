@@ -162,6 +162,7 @@ public partial class MainWindow
         // A receiver may still be watching an unrelated episode. Do not
         // assign it a position in the new batch until its host target opens.
         currentIndex = active >= 0 || !host && loaded ? active : plan.Start;
+        nextBeat = 0;
         if(currentIndex >= 0 && queue[currentIndex].Files is {Length:>0} paths && paths[0]!=movie)
             _=AssociateManifest(paths[0],queue[currentIndex].Hash);
         UpdateSeriesUi();
