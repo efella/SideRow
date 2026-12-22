@@ -45,7 +45,7 @@ Name: "{userdesktop}\Watch Together"; Filename: "{app}\{#AppExe}"; WorkingDir: "
 
 [Run]
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch Watch Together"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterSilentUpdate
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent runasoriginaluser; Check: ShouldRelaunchAfterSilentUpdate
 
 [Code]
 function ShouldRelaunchAfterSilentUpdate: Boolean;
