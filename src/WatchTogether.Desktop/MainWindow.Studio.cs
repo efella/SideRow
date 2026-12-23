@@ -232,7 +232,7 @@ public partial class MainWindow
         if(miniPlayer) UpdateMiniBarControls();
         WindowCaption.Text=loaded ? Display(MediaName) : "";
         bool connected=epoch!="";
-        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?"Watch Together":"Connecting…";
+        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?"WatchTogether":"Connecting…";
         LinkDot.Fill=connected?(holding || !ready ? Brushes.Goldenrod:Brushes.MediumSeaGreen):
             peer==null?Brushes.Gray:Brushes.Goldenrod;
         string drift=driftMs is long d?$"{d:+0;-0;0} ms":"—";

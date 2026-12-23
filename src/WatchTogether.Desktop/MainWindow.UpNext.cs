@@ -94,8 +94,8 @@ public partial class MainWindow
         }
         var state = Flow(currentIndex);
         var send = epoch != "" && state.CanSend && transfer.State is "idle" or "sent" or "received";
-        WaitingTitle.Text = $"Waiting for partner · {Episode.Parse(MediaName).Token}";
-        WaitingStatus.Text = send ? "Your partner needs this episode." :
+        WaitingTitle.Text = $"Waiting for room · {Episode.Parse(MediaName).Token}";
+        WaitingStatus.Text = send ? (Group ? "Some guests need this episode." : "Your guest needs this episode.") :
             state.CanSend ? "Waiting for connection or current transfer" : EpisodeStatus(currentIndex);
         SendCurrent.IsVisible = send;
         ChooseWaiting.IsVisible = send && queue.Length > 1;

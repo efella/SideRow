@@ -43,7 +43,28 @@ internal static class Phase1Checks
         };
         var union = VideoCropDetector.ComputeUnion(darkAndNormal, 1920, 1080);
         Require(union == new CropRect(1920, 804, 0, 138), $"union bounding box got {union}");
-        Require(union!.Value.ToVlcGeometry() == "1920x804+0+138", "VLC geometry format");
+        Require(union!.Value.ToVlcGeometry() == "1920:804", $"VLC centered ratio format got '{union!.Value.ToVlcGeometry()}'");
+
+        // Asymmetric dark-bottom sample clamps symmetrically to smaller bar (zero bottom picture loss).
+        var asymDarkBottom = new[]
+        {
+            new CropRect(1920, 778, 0, 102), // top=102, bottom=200
+        };
+        var symCrop = VideoCropDetector.ComputeUnion(asymDarkBottom, 1920, 1080);
+        Require(symCrop == new CropRect(1920, 876, 0, 102), $"asymmetric dark-bottom clamp got {symCrop}");
+        Require(symCrop!.Value.ToVlcGeometry() == "1920:876", $"expected 1920:876, got '{symCrop!.Value.ToVlcGeometry()}'");
+
+        // Odd bar heights round down to an even pixel count.
+        var oddBars = new[]
+        {
+            new CropRect(1920, 827, 0, 103), // top=103, bottom=150 -> trimY=102
+        };
+        var oddCrop = VideoCropDetector.ComputeUnion(oddBars, 1920, 1080);
+        Require(oddCrop == new CropRect(1920, 876, 0, 102) && oddCrop!.Value.ToVlcGeometry() == "1920:876",
+            $"odd bar even rounding got {oddCrop}");
+
+        // Pure 16:9 frame returns null.
+        Require(VideoCropDetector.ComputeUnion([new CropRect(1920, 1080, 0, 0)], 1920, 1080) is null, "pure 16:9 returns null");
 
         // Mixed IMAX + scope expands union to full 16:9 -> returns null (no crop).
         var mixedImax = new[]
@@ -67,13 +88,22 @@ internal static class Phase1Checks
         };
         Require(VideoCropDetector.ComputeUnion(validTrim, 1920, 1080) == new CropRect(1920, 1064, 0, 8), "apply 16px trim");
 
-        // Degenerate crop (< 40% width or height) rejected.
+        // Degenerate crop (< 40% width or height) rejected before unioning.
         var degenerate = new[]
         {
             new CropRect(400, 300, 760, 390),
             new CropRect(1920, 200, 0, 440),
         };
         Require(VideoCropDetector.ComputeUnion(degenerate, 1920, 1080) is null, "reject degenerate tiny crops");
+
+        var mixedDegenerate = new[]
+        {
+            new CropRect(1920, 200, 0, 440), // < 40% height, must be discarded before union
+            new CropRect(1920, 876, 0, 102),
+        };
+        var afterDiscard = VideoCropDetector.ComputeUnion(mixedDegenerate, 1920, 1080);
+        Require(afterDiscard == new CropRect(1920, 876, 0, 102) && afterDiscard!.Value.ToVlcGeometry() == "1920:876",
+            $"degenerate frame poisoned union: {afterDiscard}");
     }
 
     private static void CheckSeriesTrackStore()

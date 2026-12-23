@@ -56,7 +56,7 @@
                         <CheckBox x:Name="RememberChoice" Content="Remember position, tracks and delays" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBlock x:Name="UpdateVersion" Classes="section" VerticalAlignment="Center"/>
-                            <Button x:Name="CheckUpdates" Grid.Column="1" Content="Check for Updates"/>
+                            <Button x:Name="CheckUpdates" Grid.Column="1" Content="Check for updates"/>
                         </Grid>
                         <CheckBox x:Name="AutomaticUpdates" Content="Check for updates automatically"/>
                         <StackPanel Orientation="Horizontal" Spacing="10">
@@ -101,10 +101,10 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Transfer &amp; Watch Together">
+            <TabItem Header="Transfer &amp; WatchTogether">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="Watch Together · applies to new rooms"/>
+                        <TextBlock Classes="section" Text="WatchTogether · applies to new rooms"/>
                         <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
                             <TextBlock Text="Display name"/>
                             <TextBox x:Name="NameChoice" Grid.Column="1" MaxLength="32"/>
@@ -120,9 +120,9 @@
                             <TextBlock Text="Rich Presence" VerticalAlignment="Center" />
                             <ComboBox x:Name="DiscordPresenceChoice" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Discord Rich Presence" />
                         </Grid>
-                        <TextBlock Classes="hint" Text="Shows what you are watching on your Discord profile when Discord is open on this computer." />
+                        <TextBlock Classes="hint" Text="Shows playback status on your Discord profile while Discord is running." />
                         <CheckBox x:Name="DiscordInvitesChoice" Content="Allow Discord room invites" />
-                        <TextBlock Classes="hint" Text="Lets friends ask to join or use room invites you share on Discord while you host. Direct P2P connections may reveal your IP address to accepted peers; avoid sharing invites in public servers." />
+                        <TextBlock Classes="hint" Text="Lets friends request to join or use room invites you share on Discord while hosting. Direct P2P reveals your IP address to accepted peers, so share invites privately." />
                         <TextBlock Classes="section" Text="Files and playback" />
                         <CheckBox x:Name="IncludeChoice" Content="Include subtitle files with transfers" />
                         <CheckBox x:Name="PreferredChoice" Content="Include only preferred subtitle languages" />
@@ -168,7 +168,7 @@
                         </Grid>
                         <TextBlock Classes="hint" Text="Use 0 for an automatic port, or enter 1024–65535 when forwarding a port through your router or VPN (for example, Proton VPN P2P port forwarding)." />
                         <CheckBox x:Name="PortMappingChoice" Content="Automatic router port mapping (UPnP / NAT-PMP)" />
-                        <TextBlock Classes="hint" Text="Attempts a brief best-effort UDP mapping when hosting a room. Safely falls back if unavailable." />
+                        <TextBlock Classes="hint" Text="Tries UPnP / NAT-PMP for UDP when hosting. Falls back automatically if unavailable." />
                         <TextBlock Classes="section" Text="Custom relay" />
                         <TextBox x:Name="RelayChoice" Watermark="Default public n0 relays" AutomationProperties.Name="Custom iroh-relay URL" />
                         <TextBlock Classes="hint" Text="Leave blank to use the default public n0 relays. Accepts https://… (or http://localhost:… for local testing). Included automatically in room invites." />

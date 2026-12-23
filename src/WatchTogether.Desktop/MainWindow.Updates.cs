@@ -166,7 +166,7 @@ public partial class MainWindow
         var cts = new CancellationTokenSource();
         updateCts = cts;
         updateState = UpdateBannerState.Downloading;
-        updateStatusMessage = $"Downloading Watch Together v{release.Version}…";
+        updateStatusMessage = $"Downloading WatchTogether v{release.Version}…";
         updatePercent = 0;
         updateIndeterminate = true;
         RefreshUpdateBanner();
@@ -183,12 +183,12 @@ public partial class MainWindow
                     var percent = Math.Clamp((int)Math.Round(p.BytesReceived * 100d / total), 0, 100);
                     updatePercent = percent;
                     updateIndeterminate = false;
-                    updateStatusMessage = $"Downloading Watch Together v{release.Version}… {percent}% ({downloadedMb:0.0} / {totalMb:0.0} MB)";
+                    updateStatusMessage = $"Downloading WatchTogether v{release.Version}… {percent}% ({downloadedMb:0.0} / {totalMb:0.0} MB)";
                 }
                 else
                 {
                     updateIndeterminate = true;
-                    updateStatusMessage = $"Downloading Watch Together v{release.Version}… ({downloadedMb:0.0} MB)";
+                    updateStatusMessage = $"Downloading WatchTogether v{release.Version}… ({downloadedMb:0.0} MB)";
                 }
                 RefreshUpdateBanner();
             });
@@ -327,11 +327,11 @@ public partial class MainWindow
         switch (updateState)
         {
             case UpdateBannerState.Available:
-                UpdateMessage.Text = $"Watch Together v{version} is available";
+                UpdateMessage.Text = $"WatchTogether v{version} is available";
                 UpdateSubtext.Text = updatePlan?.Subtext ?? "";
                 UpdateSubtext.IsVisible = !string.IsNullOrEmpty(UpdateSubtext.Text);
                 UpdateProgress.IsVisible = false;
-                UpdatePrimaryButton.Content = canAuto ? "Update now" : "Open Release";
+                UpdatePrimaryButton.Content = canAuto ? "Update now" : "Open release";
                 UpdatePrimaryButton.IsVisible = true;
                 UpdatePrimaryButton.IsEnabled = true;
                 UpdateNotesButton.Content = "Release notes";
@@ -344,7 +344,7 @@ public partial class MainWindow
 
             case UpdateBannerState.ConfirmRoom:
                 UpdateMessage.Text = $"Disconnect from room and update to v{version}?";
-                UpdateSubtext.Text = "Applying this update will disconnect your active Watch Together room and restart the app.";
+                UpdateSubtext.Text = "Applying this update will disconnect your active WatchTogether room and restart the app.";
                 UpdateSubtext.IsVisible = true;
                 UpdateProgress.IsVisible = false;
                 UpdatePrimaryButton.Content = "Disconnect & update";
@@ -359,7 +359,7 @@ public partial class MainWindow
 
             case UpdateBannerState.ConfirmRoomBeforeRestart:
                 UpdateMessage.Text = $"Update v{version} is ready — disconnect and restart?";
-                UpdateSubtext.Text = "Applying this update will disconnect your active Watch Together room and restart the app.";
+                UpdateSubtext.Text = "Applying this update will disconnect your active WatchTogether room and restart the app.";
                 UpdateSubtext.IsVisible = true;
                 UpdateProgress.IsVisible = false;
                 UpdatePrimaryButton.Content = "Disconnect & restart";
@@ -417,7 +417,7 @@ public partial class MainWindow
                 UpdatePrimaryButton.Content = "Retry";
                 UpdatePrimaryButton.IsVisible = canAuto;
                 UpdatePrimaryButton.IsEnabled = canAuto;
-                UpdateNotesButton.Content = "Open Release";
+                UpdateNotesButton.Content = "Open release";
                 UpdateNotesButton.IsVisible = true;
                 UpdateNotesButton.IsEnabled = true;
                 UpdateCancelButton.IsVisible = false;

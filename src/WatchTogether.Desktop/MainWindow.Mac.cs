@@ -103,7 +103,7 @@ public partial class MainWindow
         applicationMenu.Items.Insert(0, MacItem(PreferencesMenu, "Settings…"));
         var quit = applicationMenu.Items.OfType<NativeMenuItem>().FirstOrDefault(i =>
             i.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta });
-        if (quit != null) quit.Header = "Quit Watch Together";
+        if (quit != null) quit.Header = "Quit WatchTogether";
         NativeMenu.SetMenu(app, applicationMenu);
         var menu = new NativeMenu();
         CopyMenu(MainMenu, menu);

@@ -118,7 +118,7 @@ public partial class PlayerPreferences : Window
                 {
                     onUpdateFound?.Invoke(availableUpdate);
                     var canAuto = UpdateInstaller.ResolvePlan(availableUpdate).CanAutoUpdate;
-                    GetUpdate.Content = canAuto ? "Update now" : "Open Release";
+                    GetUpdate.Content = canAuto ? "Update now" : "Open release";
                     GetUpdate.IsVisible = true;
                 }
                 else

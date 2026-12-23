@@ -244,7 +244,7 @@ public partial class MainWindow
             return;
         }
         Seek(pos, recordHistory: false);
-        Notice($"Rewound to {Clock(pos, Duration >= 3600000)}");
+        Notice($"Returned to {Clock(pos, Duration >= 3600000)}");
     }
 
     private void JumpChapter(int delta)

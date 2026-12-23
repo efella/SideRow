@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        This report is public. Remove entire `WT1-` invites from logs and screenshots before pasting or attaching them.
+        This report is public. Remove entire `WT1-` and `WT2-` invites from logs and screenshots before pasting or attaching them.
         [Report security vulnerabilities privately](https://github.com/efella/WatchTogether/security/advisories/new).
   - type: input
     id: version
     attributes:
-      label: Watch Together version
+      label: WatchTogether version
       placeholder: v5.2.0
     validations:
       required: true
@@ -58,5 +58,5 @@ body:
     id: logs
     attributes:
       label: Relevant logs
-      description: Remove complete WT1- invite tokens, peer addresses and personal paths before pasting.
+      description: Remove complete WT1- and WT2- invite tokens, peer addresses and personal paths before pasting.
       render: text

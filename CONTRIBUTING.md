@@ -1,4 +1,4 @@
-# Contributing to Watch Together
+# Contributing to WatchTogether
 
 The .NET 10 desktop app uses Avalonia and LibVLC. The Node.js sidecar in `native/peer` loads Iroh, the embedded Rust networking layer. The Track & Mux Editor uses Rust's `subbs-core` helper and FFmpeg/ffprobe. See the [architecture](ARCHITECTURE.md) and [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -38,7 +38,7 @@ The runtime identifier selects `packages.win-x64.lock.json` or `packages.osx-arm
 
 ```sh
 cargo test --locked --manifest-path subbs-core/Cargo.toml
-node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs
+node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
 node tests/peer.cjs
 ```
 

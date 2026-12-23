@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="Watch Together logo" width="96" />
+<img src="docs/images/logo.png" alt="WatchTogether logo" width="96" />
 
-# Watch Together
+# WatchTogether
 
 **Watch local video files in sync with friends on Windows and Apple Silicon macOS.**
 
@@ -17,7 +17,7 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 
 <br />
 
-<img src="docs/images/hero-player.png" alt="Watch Together video player with playback HUD and subtitles" width="100%" />
+<img src="docs/images/hero-player.png" alt="WatchTogether video player with playback HUD and subtitles" width="100%" />
 
 </div>
 
@@ -25,12 +25,15 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 
 ## Features
 
-- Sync playback for up to 8 people by default (configurable up to 16) over peer-to-peer Iroh connections. Play, pause, seek, and playback speed stay shared across the room while volume, audio tracks, and subtitles stay local to each person.
-- Browse movie and TV series folders in the built-in library, which has thumbnails, progress bars, watched badges, and automatic next-episode playback.
-- Send a movie, selected episodes, or a whole season directly to anyone in the room who does not have the files. Interrupted transfers can resume from verified chunks, and receivers can start watching before the full download finishes.
+- Sync playback for up to 8 people by default (configurable up to 16) over peer-to-peer Iroh connections. Play, pause, seek, and playback speed stay shared across the room while volume, audio tracks, and subtitles stay local.
+- Chat in-room with an overlay feed and quick pings (`Wait`, `Ready`, `Haha`, `Nice`), run a host ready check before pressing play, share external subtitle files directly to the room, and adjust per-guest sync offset when needed.
+- Browse movie and TV series folders in the built-in library with thumbnails, progress bars, watched badges, unified download discovery, and automatic next-episode playback.
+- Keep local playback tailored with per-series track and crop memory, optional FFmpeg black-bar auto-crop, Dialogue Boost and persistent custom EQ presets, a Skip intro button, chapter navigation, undo seek, and a floating always-on-top mini-player.
+- Show playback status on Discord via Rich Presence (title hidden by default) with optional auto-renewing compact `WT2-` room invites for hosts.
+- Send a movie, selected episodes, or a whole season directly to anyone in the room who needs the files. Interrupted transfers resume from verified chunks, and receivers can start watching before the full download finishes.
 - Edit tracks with the built-in **Track & Mux Editor** to add audio or subtitles, edit chapters, adjust delays, or batch-embed subtitles across a season. The editor uses lossless stream copy by default and keeps a backup in case a file swap fails.
-- Check GitHub Releases for updates at most once every 12 hours (you can turn this off in **Preferences → Playback & Subtitles**). Downloads are checked against `SHA256SUMS` before the app launches the update.
-- Invites expire after 10 minutes, the host approves each guest individually, and relay fallback for file transfers is off by default unless both peers agree to use it.
+- Check GitHub Releases for updates at most once every 12 hours (can be turned off in **Preferences → Playback & Subtitles**). Downloads are checked against `SHA256SUMS` before the app launches the update.
+- Invites expire after 10 minutes (auto-renewed while hosting with Discord invites enabled), the host approves each guest individually, and relay fallback for file transfers is off by default unless both peers agree to use it.
 
 ---
 
@@ -44,7 +47,7 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
       <sub>Media library and series view with thumbnails, watched badges, progress bars, and season tabs.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/room-sync.png" alt="Watch Together room panel showing synced participants and transfer controls" width="100%" />
+      <img src="docs/images/room-sync.png" alt="WatchTogether room panel showing synced participants and transfer controls" width="100%" />
       <br />
       <sub>Room and transfer panel showing file match checks, participant controls, and episode sending.</sub>
     </td>
@@ -74,7 +77,7 @@ Both Windows downloads include the Microsoft Visual C++ runtime needed by Iroh a
 ### Quick start
 
 1. Drop a movie file or series folder onto the window, or click **+ Add folder** to add it to your library.
-2. Click **Watch Together → Create room**, send the invite code to your friends privately, and approve each guest after comparing the joining IDs.
+2. Click **WatchTogether → Create room**, send the invite code to your friends privately, and approve each guest after comparing the joining IDs.
 3. Press `Space` once everyone has the video open. If someone does not have a copy yet, send it from the **Transfer** panel.
 
 For transfer recovery, frame comparison, subtitle timing, and the full shortcut list, see the [user guide](GUIDE.md).
@@ -86,6 +89,10 @@ For transfer recovery, frame comparison, subtitle timing, and the full shortcut 
 | Open movie / folder | `Ctrl+O` / `Ctrl+Shift+O` | `⌘O` / `⇧⌘O` |
 | Play or pause | `Space` | `Space` |
 | Seek 10 seconds | `←` / `→` | `←` / `→` |
+| Undo last seek | `Ctrl+Z` | `⌘Z` |
+| Previous / next chapter | `[` / `]` | `[` / `]` |
+| Room chat (in a room) | `Enter` | `Enter` |
+| Mini-player | `Shift+T` | `⇧T` |
 | Add subtitles | `Ctrl+L` | `⌘L` |
 | Track & Mux Editor | `Ctrl+M` | `⇧⌘M` |
 | Fullscreen | `F` or `F11` | `F` or `⌃⌘F` |
@@ -120,13 +127,13 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting and invite privacy gu
 
 <br />
 
-On macOS, drag **Watch Together** to **Applications**. When Gatekeeper warns that the app is unsigned, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security → Open Anyway**. You can also clear the quarantine flag from Terminal:
+On macOS, drag **WatchTogether** to **Applications**. When Gatekeeper warns that the app is unsigned, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security → Open Anyway**. You can also clear the quarantine flag from Terminal:
 
 ```sh
 xattr -cr "/Applications/Watch Together.app"
 ```
 
-The first time you open videos from **Movies**, **Downloads**, or an external drive on macOS, the system may ask for folder access so Watch Together can read subtitles and scan your library.
+The first time you open videos from **Movies**, **Downloads**, or an external drive on macOS, the system may ask for folder access so WatchTogether can read subtitles and scan your library.
 
 On Windows, click **More info → Run anyway** on the one-time SmartScreen prompt.
 
@@ -140,7 +147,7 @@ If you use a VPN with split tunneling on Windows, exclude both `WatchTogether.De
 
 <br />
 
-Watch Together only needs FFmpeg and ffprobe for library thumbnails, the **Track & Mux Editor**, and subtitle embedding. Nothing is downloaded at startup. If you want those tools, open **Preferences → Tools** to download a verified build or point the app to an existing FFmpeg folder.
+WatchTogether only needs FFmpeg and ffprobe for library thumbnails, auto-crop black bars, the **Track & Mux Editor**, and subtitle embedding. Nothing is downloaded at startup. If you want those tools, open **Preferences → Tools** to download a verified build or point the app to an existing FFmpeg folder.
 
 Building from source requires the .NET 10 SDK, Node.js 24, and stable Rust. Run the build script from the repository root; packages and checksums are written to `artifacts/`.
 
@@ -175,4 +182,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [tests/README.md](tests/README.md), and 
 - [Security policy (`SECURITY.md`)](SECURITY.md): private vulnerability reporting and download verification
 - [Third-party licenses (`THIRD_PARTY_LICENSES.md`)](THIRD_PARTY_LICENSES.md): LibVLC, .NET, Iroh, and bundled notices
 
-Watch Together is released under the [MIT License](LICENSE).
+WatchTogether is released under the [MIT License](LICENSE).

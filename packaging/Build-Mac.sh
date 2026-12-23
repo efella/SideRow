@@ -96,11 +96,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>WatchTogether.Desktop</string>
 <key>CFBundleIdentifier</key><string>local.watchtogether.desktop</string>
-<key>CFBundleName</key><string>Watch Together</string>
+<key>CFBundleName</key><string>WatchTogether</string>
 <key>CFBundleIconFile</key><string>WatchTogether.icns</string>
 <key>CFBundleVersion</key><string>$build</string>
 <key>CFBundleShortVersionString</key><string>$short</string>
-<key>CFBundleGetInfoString</key><string>Watch Together $version</string>
+<key>CFBundleGetInfoString</key><string>WatchTogether $version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -154,7 +154,7 @@ mv "$app" "$tmp/image/"
 ln -s /Applications "$tmp/image/Applications"
 # Use the same icon positions in headless CI as in local builds.
 cp packaging/FinderLayout.dsstore "$tmp/image/.DS_Store"
-hdiutil create -volname "Watch Together $version" -srcfolder "$tmp/image" -format UDZO "$tmp/$name.dmg"
+hdiutil create -volname "WatchTogether $version" -srcfolder "$tmp/image" -format UDZO "$tmp/$name.dmg"
 hdiutil verify "$tmp/$name.dmg"
 if [[ $identity != - ]]; then codesign --force --sign "$identity" --timestamp "$tmp/$name.dmg"; fi
 if [[ -n $profile ]]; then notarize "$tmp/$name.dmg" "$tmp/$name.dmg"; fi

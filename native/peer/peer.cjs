@@ -390,7 +390,7 @@ async function start(opts) {
   } catch (err) {
     if (host && hostPort > 0) {
       emit('portInUse', { port: hostPort });
-      fatal(`UDP port ${hostPort} is already in use. Choose another port in Settings → Network or retry with an automatic port.`);
+      fatal(`UDP port ${hostPort} is already in use. Choose another port in Preferences → Network or retry with an automatic port.`);
       return;
     }
     throw err;

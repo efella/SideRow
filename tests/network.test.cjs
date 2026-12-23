@@ -77,7 +77,7 @@ test('custom loopback relay URL is embedded in invite and rejected for non-loopb
   const host = startPeer(t);
   const relayUrl = 'http://127.0.0.1:3340/';
   host.send({ op: 'start', host: true, local: false, relay: relayUrl, portMapping: false });
-  const code = await host.wait('invite');
+  const code = await host.wait('invite', 10000);
   const payload = JSON.parse(Buffer.from(code.slice(4), 'base64url').toString());
   assert.equal(payload.relay, relayUrl);
   assert.equal(payload.hint, relayUrl);
@@ -227,26 +227,42 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
   assert.equal(parsedWt2.key, renewedPayload.key);
   assert.equal(parsedWt2.expires, Math.floor(renewedPayload.expires / 1000) * 1000);
 
-  // Online WT2 dial test against n0 relay (if relay is reachable from host).
-  const onlineHost = startPeer(t);
-  onlineHost.send({ op: 'start', host: true, local: false, capacity: 4 });
-  const onlineWt1 = await onlineHost.wait('invite', 10000);
-  const onlineParsed = parseInviteCode(onlineWt1);
-  if (onlineParsed.hint) {
-    await new Promise(r => setTimeout(r, 1100));
-    onlineHost.send({ op: 'renewInvite' });
-    const onlineRenewed = parseInviteCode(await onlineHost.wait('invite'));
-    assert.ok(onlineRenewed.expires > onlineParsed.expires);
-    const onlineWt2 = encodeWt2({
-      room: onlineRenewed.room,
-      key: onlineRenewed.key,
-      expiresSec: Math.floor(onlineRenewed.expires / 1000),
-    });
-    guest2.send({ op: 'start', host: false, local: false, code: onlineWt2 });
-    await onlineHost.wait('request', 15000);
-    onlineHost.send({ op: 'accept' });
-    const [ohEpoch, g2Epoch] = await Promise.all([onlineHost.wait('connected', 15000), guest2.wait('connected', 15000)]);
-    assert.equal(ohEpoch, g2Epoch);
+  // Offline/local second guest joins using renewed invite without disconnecting guest1.
+  guest2.send({ op: 'start', host: false, local: true, code: wt1Renewed });
+  await host.wait('request');
+  host.send({ op: 'accept' });
+  const [g2Epoch, joinedGuest2] = await Promise.all([guest2.wait('connected'), host.wait('joined')]);
+  assert.equal(joinedGuest2.epoch, g2Epoch);
+  assert.ok(joinedGuest2.peerId);
+
+  host.send({ op: 'send', value: { epoch: hEpoch1, seq: 100, type: 'ping' } });
+  const [g1Ping, g2Ping] = await Promise.all([guest1.wait('message'), guest2.wait('message')]);
+  assert.equal(g1Ping.seq, 100);
+  assert.equal(g2Ping.seq, 100);
+
+  // Online WT2 dial test against n0 relay (local runs only; skipped in CI to avoid external network flake).
+  if (!process.env.CI) {
+    const onlineHost = startPeer(t);
+    const onlineGuest = startPeer(t);
+    onlineHost.send({ op: 'start', host: true, local: false, capacity: 4 });
+    const onlineWt1 = await onlineHost.wait('invite', 10000);
+    const onlineParsed = parseInviteCode(onlineWt1);
+    if (onlineParsed.hint) {
+      await new Promise(r => setTimeout(r, 1100));
+      onlineHost.send({ op: 'renewInvite' });
+      const onlineRenewed = parseInviteCode(await onlineHost.wait('invite'));
+      assert.ok(onlineRenewed.expires > onlineParsed.expires);
+      const onlineWt2 = encodeWt2({
+        room: onlineRenewed.room,
+        key: onlineRenewed.key,
+        expiresSec: Math.floor(onlineRenewed.expires / 1000),
+      });
+      onlineGuest.send({ op: 'start', host: false, local: false, code: onlineWt2 });
+      await onlineHost.wait('request', 15000);
+      onlineHost.send({ op: 'accept' });
+      const [ohEpoch, ogEpoch] = await Promise.all([onlineHost.wait('connected', 15000), onlineGuest.wait('connected', 15000)]);
+      assert.equal(ohEpoch, ogEpoch);
+    }
   }
 });
 

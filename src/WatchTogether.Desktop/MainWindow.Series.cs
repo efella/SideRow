@@ -232,12 +232,12 @@ public partial class MainWindow
         var flow = Flow(i);
         return flow.Stage switch
         {
-            EpisodeStage.Verified => "Partner ready ✓",
-            EpisodeStage.Completed => "Sent · Waiting for partner",
+            EpisodeStage.Verified => Group ? "Everyone ready ✓" : "Ready in room ✓",
+            EpisodeStage.Completed => "Sent · Waiting for room",
             EpisodeStage.EarlyStartReady => "Early Start ready",
             EpisodeStage.Transferring => $"{(transfer.State=="paused"?"Paused":transfer.Sender?"Sending":"Receiving")}… {flow.Percent}%",
             EpisodeStage.Queued => "Queued",
-            _ when Group => $"{members.Count(m => m.PeerId != selfId && HasEpisode(m, i))}/{members.Length-1}",
+            _ when Group => $"{members.Count(m => m.PeerId != selfId && HasEpisode(m, i))}/{members.Length-1} ready",
             _ => queue[i].Files != null ? "Send" : "Not sent"
         };
     }
@@ -290,7 +290,7 @@ public partial class MainWindow
             if((uint)i<queue.Length && queue[i]==item && currentIndex==i && movie==item.Files[0]) OfferMovie();
             return;
         }
-        if(!ready || !BothReady || item.Hash.Length!=64) {Notice("Wait for both players to be ready.");return;}
+        if(!ready || !BothReady || item.Hash.Length!=64) {Notice("Wait for everyone to be ready.");return;}
         if (!host) requestedEpisode = (item.Hash, Now + 5000);
         Send(new(host?"switch":"select",Hash:identity,NextKey:item.Hash,Current:i));
         if(host) SwitchHere(i,true);

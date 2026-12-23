@@ -92,7 +92,7 @@ public partial class MainWindow
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible = true;
         CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = false;
-        HomeMenu.IsEnabled = false;
+        UpdateLibraryButtonVisibility();
         PauseRoom();
         Identify();
         pulse.Start();
@@ -131,7 +131,7 @@ public partial class MainWindow
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible =
             CopyInviteButton.IsVisible = AcceptButton.IsVisible = false;
         CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = true;
-        HomeMenu.IsEnabled = loaded;
+        UpdateLibraryButtonVisibility();
         RoomHelp.Text = message;
         RoomPanel.IsVisible = true;
         ShowInspector(0);
@@ -203,7 +203,7 @@ public partial class MainWindow
                 CopyInviteButton.IsVisible = true;
                 if (epoch == "")
                 {
-                    RoomStatus.Text = "Waiting for partner";
+                    RoomStatus.Text = "Waiting for guests";
                     RoomHelp.Text = "Private invite · expires in 10 min";
                 }
                 OnDiscordRoomInvite(text);
@@ -424,8 +424,8 @@ public partial class MainWindow
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
             !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
-            identity == "" ? "Verifying movie…" : remoteHash == "" ? "Waiting for partner · Use Transfer to send the movie." :
-            !ready ? (Inspector.IsVisible?"":"Check the media match in Watch Together.") :
+            identity == "" ? "Verifying movie…" : remoteHash == "" ? "Waiting for room · Use Transfer to send the movie." :
+            !ready ? (Inspector.IsVisible?"":"Check the media match in WatchTogether.") :
             holding ? (running ? "Buffering · Space cancels auto-resume" : "Paused · Buffering") :
             preview!=null && !previewComplete ? $"Early Start · {bufferSeconds:0} s buffered (est.)" :
             correction ? "Adjusting sync…" : "");

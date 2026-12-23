@@ -8,7 +8,7 @@ internal readonly record struct CropRect(int Width, int Height, int X, int Y)
 {
     public int Right => X + Width;
     public int Bottom => Y + Height;
-    public string ToVlcGeometry() => $"{Width}x{Height}+{X}+{Y}";
+    public string ToVlcGeometry() => $"{Width}:{Height}";
 }
 
 internal readonly record struct CropDetectResult(
@@ -31,7 +31,7 @@ internal static class VideoCropDetector
         @"Stream #.*Video:.*?,\s*(?<w>\d{2,5})x(?<h>\d{2,5})(?:\s|,|\[|$)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
-    private static readonly double[] SampleFractions = [0.15, 0.40, 0.65, 0.85];
+    private static readonly double[] SampleFractions = [0.12, 0.26, 0.42, 0.58, 0.74, 0.88];
 
     internal static CropRect[] ParseCropSamples(string stderr)
     {
@@ -90,12 +90,21 @@ internal static class VideoCropDetector
 
         if (validCount == 0) return null;
 
-        var unionW = maxR - minX;
-        var unionH = maxB - minY;
-        if ((sourceWidth - unionW) + (sourceHeight - unionH) < 16) return null;
-        if (unionW < sourceWidth * 0.40 || unionH < sourceHeight * 0.40) return null;
+        var topBar = Math.Max(0, minY);
+        var bottomBar = Math.Max(0, sourceHeight - maxB);
+        var leftBar = Math.Max(0, minX);
+        var rightBar = Math.Max(0, sourceWidth - maxR);
 
-        return new CropRect(unionW, unionH, minX, minY);
+        var trimY = Math.Min(topBar, bottomBar) & ~1;
+        var trimX = Math.Min(leftBar, rightBar) & ~1;
+
+        var croppedW = sourceWidth - 2 * trimX;
+        var croppedH = sourceHeight - 2 * trimY;
+
+        if ((sourceWidth - croppedW) + (sourceHeight - croppedH) < 16) return null;
+        if (croppedW < sourceWidth * 0.40 || croppedH < sourceHeight * 0.40) return null;
+
+        return new CropRect(croppedW, croppedH, trimX, trimY);
     }
 
     internal static async Task<string?> ResolveFfmpegAsync(Task<ToolPair?> discovery, string? preferredToolFolder)
@@ -180,7 +189,7 @@ internal static class VideoCropDetector
             psi.ArgumentList.Add("-frames:v");
             psi.ArgumentList.Add("5");
             psi.ArgumentList.Add("-vf");
-            psi.ArgumentList.Add("cropdetect=24:2:0");
+            psi.ArgumentList.Add("cropdetect=18:2:0");
             psi.ArgumentList.Add("-f");
             psi.ArgumentList.Add("null");
             psi.ArgumentList.Add("-");

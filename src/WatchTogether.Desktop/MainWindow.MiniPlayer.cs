@@ -131,6 +131,7 @@ public partial class MainWindow
         CloseChatInput(restoreFocus: false);
         RefreshChatOverlay();
         SkipIntroButton.IsVisible = false;
+        UpdateLibraryButtonVisibility();
         UpdateControlsVisibility();
 
         WindowState = WindowState.Normal;
@@ -200,6 +201,7 @@ public partial class MainWindow
         RefreshReadyCheckBanner();
         RefreshChatOverlay();
         UpdateSeriesDetailChrome();
+        UpdateLibraryButtonVisibility();
         UpdateControlsVisibility();
         RestoreFocus();
     }

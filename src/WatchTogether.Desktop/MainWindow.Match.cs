@@ -49,7 +49,7 @@ public partial class MainWindow
             if(matchingFile!="") await LoadLocated(matchingFile);
             else await Pick(false);
         };
-        RequestMedia.Click+=(_,_)=>{Send(new("request",Hash:identity,Target:remoteHash));Notice("Requested a copy from your partner.");};
+        RequestMedia.Click+=(_,_)=>{Send(new("request",Hash:identity,Target:remoteHash));Notice("Requested this file via P2P.");};
         OverrideMatch.Click+=(_,_)=>{
             localOverride=!localOverride;
             if(!localOverride) PauseRoom();
@@ -190,6 +190,7 @@ public partial class MainWindow
                 ReleasePreview();
                 var subs = paths.Skip(1).Where(p => SubtitleExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToArray();
                 var audios = paths.Skip(1).Where(p => Sidecar.IsAudio(p)).ToArray();
+                openedFromLibrary = false;
                 LoadVideo(paths[0], subs, audios: audios);
                 SetLocalQueue([], paths[0]);
                 singleManifest = transfer.VideoHash;
@@ -299,7 +300,8 @@ public partial class MainWindow
         if(f.Type=="request")
         {
             ShowInspector(0);
-            Notice("Partner requested this file. Choose Send to share it.");
+            var requester = members.FirstOrDefault(m => m.PeerId == f.FromId)?.Name;
+            Notice(string.IsNullOrEmpty(requester) ? "A viewer requested this file. Choose Send to share it." : $"{requester} requested this file. Choose Send to share it.");
         }
         else if(f.Type=="still" && ready) ReceiveStill(f);
         else if(f.Type=="offset" && host && ready && f.Offset is >=-30000 and <=30000)
@@ -329,7 +331,7 @@ public partial class MainWindow
             "Exact Match"=>"Quick fingerprint or verified transfer identity matches.",
             "Compatible"=>"Close duration and frame rate. Compare frames to check the cut.",
             "Mismatch"=>"Use matching files or agree to play with a manual offset.",
-            _=>"Waiting for both videos."
+            _=>"Waiting for videos to load."
         });
         HashStatus.Foreground=state switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,
             "Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};

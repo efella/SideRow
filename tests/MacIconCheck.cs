@@ -17,7 +17,7 @@ internal static class MacIconCheck
             Value("CFBundleExecutable") != "WatchTogether.Desktop" ||
             !File.Exists(Path.Combine(contents, "MacOS", Value("CFBundleExecutable"))) ||
             Value("CFBundleIconFile") != "WatchTogether.icns")
-            throw new Exception($"Incorrect bundle metadata for Watch Together {version}");
+            throw new Exception($"Incorrect bundle metadata for WatchTogether {version}");
 
         var icon = Path.Combine(contents, "Resources", Value("CFBundleIconFile"));
         var temp = Directory.CreateTempSubdirectory();
@@ -39,7 +39,7 @@ internal static class MacIconCheck
                     image.GetPixel(pixels / 2, pixels / 8).Red > 70)
                     throw new Exception("Invalid app mark in " + file);
             }
-            Console.WriteLine($"Verified Watch Together {version} bundle and all ten icon representations");
+            Console.WriteLine($"Verified WatchTogether {version} bundle and all ten icon representations");
         }
         finally { temp.Delete(true); }
     }

@@ -151,7 +151,7 @@ public partial class MainWindow
         var selfKey = string.IsNullOrEmpty(selfId) ? "self" : selfId;
         if (!chatRateLimiter.TryConsume(selfKey, nowMono))
         {
-            Notice("Sending messages too fast. Please wait a moment.");
+            Notice("Sending too fast. Wait a moment.");
             return;
         }
         var senderName = RoomChat.SanitizeSender(prefs.DisplayName, host ? "Host" : "Guest");
@@ -324,6 +324,6 @@ public partial class MainWindow
     {
         SaveSettings(prefs with { ShowRoomChatOverlay = !prefs.ShowRoomChatOverlay });
         RefreshChatOverlay();
-        Notice(prefs.ShowRoomChatOverlay ? "Room chat overlay enabled" : "Room chat overlay hidden");
+        Notice(prefs.ShowRoomChatOverlay ? "Room chat overlay shown" : "Room chat overlay hidden");
     }
 }

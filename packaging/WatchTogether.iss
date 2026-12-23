@@ -9,7 +9,7 @@
 
 [Setup]
 AppId={{E54C90A2-38D2-49DF-A47C-CC5E3E66372D}
-AppName=Watch Together
+AppName=WatchTogether
 AppVersion={#AppVersion}
 VersionInfoVersion={#GetVersionNumbersString(AddBackslash(PublishDir) + AppExe)}
 VersionInfoProductTextVersion={#AppVersion}
@@ -40,11 +40,15 @@ Source: "{#PublishDir}\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignore
 Source: "{#PublishDir}\*"; Excludes: "\LICENSE,\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Watch Together"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
-Name: "{userdesktop}\Watch Together"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\WatchTogether"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{userdesktop}\WatchTogether"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[InstallDelete]
+Type: files; Name: "{userprograms}\Watch Together.lnk"
+Type: files; Name: "{userdesktop}\Watch Together.lnk"
 
 [Run]
-Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch Watch Together"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch WatchTogether"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent runasoriginaluser; Check: ShouldRelaunchAfterSilentUpdate
 
 [Code]

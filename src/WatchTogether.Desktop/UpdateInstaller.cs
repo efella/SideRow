@@ -46,7 +46,7 @@ internal static class UpdateInstaller
     private const int MaxRedirects = 5;
     private const string ChecksumFailureMessage = "Checksum verification failed — update aborted.";
     private const string MacWritableSubtext = "Downloads, verifies, and restarts automatically. macOS may ask to re-confirm folder access after updating.";
-    private const string MacUnsupportedSubtext = "Cannot auto-update from this location. Move Watch Together to Applications, or download manually.";
+    private const string MacUnsupportedSubtext = "Cannot auto-update from this location. Move WatchTogether to Applications, or download manually.";
     private const string WinPortableWritableSubtext = "Downloads, verifies, and replaces this portable folder on restart.";
     private const string WinPortableReadOnlySubtext = "Portable folder is read-only. Download and extract the update manually.";
 

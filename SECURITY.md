@@ -1,4 +1,4 @@
-# Watch Together security policy
+# WatchTogether security policy
 
 | Version | Security fixes |
 | --- | --- |
@@ -15,7 +15,11 @@ Include the app version, OS and architecture, steps to reproduce, and likely imp
 
 ## Protect room access
 
-Live `WT1-` invites contain room keys and peer endpoints, so share them privately with intended guests only and redact the entire token before posting logs, screenshots, or recordings. Verify joining IDs over a separate channel before admitting guests.
+Live `WT1-` and compact `WT2-` invites contain room keys (and for `WT1-`, peer endpoints), so share them privately with intended guests only and redact the entire token before posting logs, screenshots, or recordings. Verify joining IDs over a separate channel before admitting guests.
+
+When **Allow Discord room invites** is enabled, Discord publishes a compact `WT2-` invite secret while you host. Direct peer-to-peer connections can reveal your IP address to accepted peers, so avoid sharing invites in public servers.
+
+Direct subtitle sharing (`subOnly`) accepts only `.srt`, `.ass`, `.ssa`, and `.vtt` files up to 25 MiB. Incoming filenames are sanitized to strip traversal segments, control characters, and bidi overrides, and files are written exclusively inside the app's managed subtitle directory.
 
 ## Verify downloads
 

@@ -47,7 +47,7 @@ public partial class MainWindow
         var app = NativeMenu.GetMenu(Application.Current!)!.Items.OfType<NativeMenuItem>();
         var media = menus.Single(m => m.Header == "Media").Menu!.Items.OfType<NativeMenuItem>();
         if (!app.Any(m => m.Gesture is { Key: Key.OemComma, KeyModifiers: KeyModifiers.Meta }) ||
-            !app.Any(m => m.Header == "Quit Watch Together" && m.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta }) ||
+            !app.Any(m => m.Header == "Quit WatchTogether" && m.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta }) ||
             !media.Any(m => m.Gesture is { Key: Key.O, KeyModifiers: KeyModifiers.Meta }) ||
             ToolTip.GetTip(Gear)?.ToString()?.Contains("⌘") != true)
             throw new Exception("Missing native Settings or Open gesture");

@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to Watch Together.
+description: Suggest an improvement to WatchTogether.
 labels: [enhancement]
 body:
   - type: textarea

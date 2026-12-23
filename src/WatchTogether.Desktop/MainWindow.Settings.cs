@@ -126,6 +126,7 @@ public partial class MainWindow
             if(await dialog.ShowDialog<AppPreferences?>(this) is not {} updated || closed) return;
             var changed=style!=updated.Style || nightMode!=updated.Night || prefs.Encoding!=updated.Encoding;
             var autoCropTurnedOn = !prefs.AutoCropBlackBars && updated.AutoCropBlackBars;
+            var autoCropTurnedOff = prefs.AutoCropBlackBars && !updated.AutoCropBlackBars;
             nightMode=updated.Night;
             Filters.NightMode.IsChecked=nightMode;
             style=updated.Style;
@@ -162,7 +163,24 @@ public partial class MainWindow
             if(!prefs.Remember) {pending=null;memoryFile=null;}
             else if(loaded && movie!="" && memoryFile==null && File.Exists(movie)) memoryFile=HistoryPath(movie);
             if(loaded && changed) reloadAt=Now+200;
-            if(loaded && autoCropTurnedOn && !manualCropActive) _ = RunAutoCropAsync(manual: false);
+            if (autoCropTurnedOn)
+            {
+                autoCropRanForMovie = false;
+                if (loaded && !manualCropActive) _ = RunAutoCropAsync(manual: false);
+            }
+            else if (autoCropTurnedOff)
+            {
+                autoCropRanForMovie = false;
+                CancelAutoCrop();
+                if (loaded && !manualCropActive && cropLabel == "Auto")
+                {
+                    crop = null;
+                    cropLabel = null;
+                    ApplyFraming();
+                    SyncCropMenuSelection();
+                    RefreshFraming();
+                }
+            }
             Notice(unsupportedVersion?"Session only · Unsupported preferences file":"Preferences saved");
         }
         finally {settingsOpen=false;}

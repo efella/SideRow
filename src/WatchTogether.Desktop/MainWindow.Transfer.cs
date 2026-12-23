@@ -285,7 +285,7 @@ public partial class MainWindow
         StartMovieButton.IsVisible = active && early && !running;
         StartMovieButton.IsEnabled = CanStartMovie;
         EarlyHint.Text=!early?"":holding?"Buffering":running?"Playing during download":
-            CanStartMovie?"Ready to play":$"Waiting for {threshold}% and both players";
+            CanStartMovie?"Ready to play":$"Waiting for {threshold}% and room readiness";
         EarlyHint.IsVisible=EarlyHint.Text!="";
     }
 
@@ -304,7 +304,7 @@ public partial class MainWindow
         if (IsSeries && !Flow(currentIndex).CanSend) return;
         if (!loaded || epoch == "" || movie.Length == 0)
         {
-            TransferInfo.Text = "Connect a partner and open the movie you want to send.";
+            TransferInfo.Text = "Connect to a room and open the video you want to send.";
             return;
         }
         _=StartUpload([movie],0,false,prefs.PreferredOnly,host && Group?guests.Where(x=>!Matched(x.Value)).Select(x=>x.Key).ToArray():null);
@@ -471,7 +471,7 @@ public partial class MainWindow
         TransferInfo.Text=next.CanRelay ?
             $"Direct connection unavailable — send {Math.Max(0,next.RelayBytes ?? (next.Total-next.Done))/1048576d:0.##} MiB via encrypted relay? (Slower than direct)" :
             state=="moving" ? $"{Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
-            incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Saved by partner"):next.Detail??"";
+            incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Transfer complete"):next.Detail??"";
         TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
         UpdateEarlyNotice();
         UpdateShareSubtitleUi();

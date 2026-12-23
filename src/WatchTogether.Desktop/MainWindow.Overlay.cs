@@ -112,7 +112,7 @@ public partial class MainWindow
             "refill" when playing => ("PlayIcon","Resuming together"),
             "lost" => ("PauseIcon","Connection lost · Reconnecting…"),
             "offline" => ("PauseIcon","Room closed · Rejoin to continue"),
-            "waiting" => ("PauseIcon","Paused · Waiting for partner"),
+            "waiting" => ("PauseIcon","Paused · Waiting for room"),
             "stall" => ("PauseIcon","Paused · Playback stalled"),
             _ => ("","")
         };

@@ -1,4 +1,4 @@
-# Watch Together architecture specification
+# WatchTogether architecture specification
 
 ## Milestone 3.5 implementation notes
 
@@ -120,8 +120,8 @@ Below 10 seconds of estimated playable buffer, or immediately on a blocked criti
 
 * Windows x64 ships as one self-contained installer plus portable ZIP with replaceable `libvlc.dll`, `libvlccore.dll`, and matching plugins, with no global VLC, Rust, or .NET install required. Disable trimming and native single-file extraction, load from the app directory, and smoke-test on a fresh Windows 11 VM.
 * Build the M4 preview on a native GitHub Actions macOS ARM runner and verify arm64 slices and dylib paths for the host, sidecar, engine, and plugins. Package a `.app` ZIP, sign nested libraries before the app, and notarize for public distribution when credentials exist; label unsigned previews clearly. Linux and Intel macOS remain separate qualification targets.
-* `release.yml` runs on version tags and manual dispatch. Both OS jobs must pass before the release job verifies SHA-256 sums and publishes the installers and ZIPs for the matching version. Only the publishing job gets `contents:write`, and no private signing secrets run in PR jobs.
-* Include `THIRD_PARTY_LICENSES.md`, actual license texts, copyright notices, exact source versions, patches, and corresponding source access for distributed native components, auditing transitive codec and plugin licenses individually. Preserve replacement and debugging rights under LGPL 2.1 (dynamic linking alone is insufficient), and block public release on unresolved obligations. Watch Together is MIT licensed.
+* `release.yml` runs on version tags and manual dispatch. Independent parallel `build-windows` and `build-macos` jobs (plus `windows-runtime` after `build-windows`) must pass before the release job verifies SHA-256 sums and publishes the installers and ZIPs for the matching version. Only the publishing job gets `contents:write`, and no private signing secrets run in PR jobs.
+* Include `THIRD_PARTY_LICENSES.md`, actual license texts, copyright notices, exact source versions, patches, and corresponding source access for distributed native components, auditing transitive codec and plugin licenses individually. Preserve replacement and debugging rights under LGPL 2.1 (dynamic linking alone is insufficient), and block public release on unresolved obligations. WatchTogether is MIT licensed.
 
 | Gate | Required evidence before advancing |
 |---|---|
@@ -142,7 +142,7 @@ Below 10 seconds of estimated playable buffer, or immediately on a blocked criti
 
 These are future implementation constraints; Track A ships without a muxer.
 
-* Milestone 2 uses native Avalonia Tools and an in-repository MIT Rust core bundled as `bin/subbs-core.exe`. Ship from Watch Together releases only, support `-SkipSubbsBuild` for C# development, and never contact the standalone Subbs repository at runtime.
+* Milestone 2 uses native Avalonia Tools and an in-repository MIT Rust core bundled as `bin/subbs-core.exe`. Ship from WatchTogether releases only, support `-SkipSubbsBuild` for C# development, and never contact the standalone Subbs repository at runtime.
 * Resolve the Windows x64 LGPL FFmpeg ZIP and `checksums.sha256` from the same GitHub release response over HTTPS on explicit download. Verify the exact asset name, SHA-256, license, and capabilities before activation, and fail closed if assets rotate or disappear (no startup FFmpeg downloads).
 * Milestone 3 bypasses FFmpeg when the container already meets the preference and no eligible sidecars remain; otherwise it processes and hands off one episode at a time.
 * Skip pause acknowledgement when alone. Bound a connected wait to 1.5 seconds, or end it early on disconnect.
@@ -157,3 +157,10 @@ This revision supersedes the earlier one-guest assumption. All guests use the sa
 `RoomRoster.cs` tracks per-guest media, clock, offsets, and readiness. Host-only mode restricts playback commands, while local audio, subtitle, volume, and offset changes remain available. Replacement waits at most 1.5 seconds for the aggregate pause acknowledgment, and a replacement affecting an active group upload stops that transfer and drains readers before reserving the file.
 
 Each receiver has an independent bulk link, and `scheduler.cjs` meters a shared upload budget while admitting up to three active senders by default. A shared offer prepares one manifest per episode, and all remaining consumers must finish or decline before the next episode is prepared. Temporary files have a lease for startup recovery and are released when the final consumer leaves. Re-offer a disconnected group transfer to reuse verified chunks.
+
+## v5.3.0 additions (Discord IPC, WT2 invites, subtitle sharing, room overlay, series tracks)
+
+- **Discord Rich Presence & compact `WT2-` invites:** `DiscordIpcClient.cs` and `DiscordIpcFrame.cs` speak Discord's local IPC socket/named-pipe protocol (opcode + u32 LE length, 1 MiB cap). `DiscordMediaFormatter.cs` defaults to `ActivityOnly` (hiding titles and filenames) and switches to `type: 0` with `instance: true` only when the host attaches an active invite secret. `DiscordInviteCodec.cs` and `native/peer/peer.cjs` encode compact binary `WT2-` invites (96 chars for default relays, up to 128 chars with a short custom relay URL). The host calls `renewInvite` to extend TTL before expiry without disconnecting existing guests.
+- **Direct subtitle sharing (`subOnly`):** `SubtitleShare.cs` validates extensions (`.srt`, `.ass`, `.ssa`, `.vtt`), enforces a 25 MiB cap, strips path/bidi/control characters, and confines received files to the app's managed subtitle directory. Offers travel over the existing `watch-together/files/1` data plane with `subOnly: true`, bypassing video replacement and media matching; in group rooms, the host relays received subtitles to other guests.
+- **Additive `Frame.V = 1` room features:** `chat` (sanitized 240-char messages and quick pings, rate-limited at 5 per 4 s per peer), `ready_check` / `ready_reply` / `ready_state` (host-initiated with 35 s timeout, cleared on play or guest departure), and 1-on-1 expandable manual sync offset (`±30 s` clamp) extend `Frame` without breaking `Frame.V = 1`.
+- **Series memory & auto-crop:** `SeriesTrackStore.cs` stores per-series audio/subtitle language and crop preferences in `series-tracks.json` (keyed by normalized series name, separate from `playback/<hash>.json`). `VideoCropDetector.cs` samples keyframes via FFmpeg `cropdetect` and takes the bounding-box union so dark scenes do not over-crop.

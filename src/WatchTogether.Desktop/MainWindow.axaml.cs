@@ -267,12 +267,12 @@ public partial class MainWindow : Window
                     TransferPanel.IsVisible=true;
                     OfferMovie();
                 }
-                else Notice("Connect a partner and finish any active transfer before sending.");
+                else Notice("Connect to a room and finish any active transfer before sending.");
             }
             else if (browser.PlaySelected)
             {
                 if (peer==null) playOnLoad=true;
-                else Notice("Press Play when both viewers are ready.");
+                else Notice("Press Play when everyone is ready.");
             }
         }
         catch (Exception) { Notice("Could not read this folder. Check access and try again."); }
@@ -294,7 +294,7 @@ public partial class MainWindow : Window
         else OpenFiles(items);
     }
 
-    private void OpenFiles(IEnumerable<IStorageItem> items)
+    private void OpenFiles(IEnumerable<IStorageItem> items, bool fromLibrary = false)
     {
         var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().Where(File.Exists).Distinct().ToList();
         var movies = paths.Where(IsMovie).ToList();
@@ -320,6 +320,7 @@ public partial class MainWindow : Window
             else
             {
                 ReleasePreview();
+                openedFromLibrary = fromLibrary;
                 var match=Sidecar.Find(movies[0]).Select(s=>s.Path);
                 LoadVideo(movies[0],subs.Concat(match).Where(s=>!EmbeddedSubtitleRegistry.Suppressed(movies[0],s)).Distinct(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal).ToArray());
                 SetLocalQueue([],movies[0]);
@@ -413,7 +414,7 @@ public partial class MainWindow : Window
                 .ToArray();
             foreach (var audioPath in attachedAudios)
                 media.AddSlave(MediaSlaveType.Audio, 4, new Uri(PlaybackPath(audioPath)));
-            Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — Watch Together";
+            Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — WatchTogether";
             ApplyDesiredAudio(player);
             audioSync.ArmReapply();
             SetLoaded(player.Play(media));
@@ -589,6 +590,7 @@ public partial class MainWindow : Window
             ((TranslateTransform)TopHud.RenderTransform!).Y = -TopHud.Height;
         }
         UpdateSeriesDetailChrome();
+        UpdateLibraryButtonVisibility();
         Header.IsVisible = !enter;
         UpdateControlsVisibility();
         FloatingBar.IsVisible = enter;
@@ -612,7 +614,7 @@ public partial class MainWindow : Window
             SubButton.IsEnabled = SubTracks.IsEnabled = SubtitleTiming.IsEnabled =
             AspectMenu.IsEnabled = CropMenu.IsEnabled = AutoCropMenu.IsEnabled = ZoomMenu.IsEnabled =
             FullMenu.IsEnabled = CompactMenu.IsEnabled = MiniPlayerMenu.IsEnabled = value;
-        HomeMenu.IsEnabled = value && peer == null;
+        UpdateLibraryButtonVisibility();
         UpdateControlsVisibility();
     }
 

@@ -14,6 +14,7 @@ public partial class MainWindow
 {
     private ThumbnailService thumbnails = null!;
     private LibrarySnapshot librarySnapshot = new([], [], [], []);
+    private bool openedFromLibrary;
     private string libraryFilter = "All";
     private string librarySearch = "";
     private string[] libraryKnownPaths = [];
@@ -62,7 +63,7 @@ public partial class MainWindow
         LibRoomButton.Click += (_, _) => ShowInspector(0);
         LibRefreshButton.Click += (_, _) => RefreshLibrary();
         LibFoldersButton.Click += (_, _) => ShowLibraryFoldersFlyout();
-        HomeMenu.Click += (_, _) => ReturnToLibrary();
+        LibraryHeaderButton.Click += (_, _) => ReturnToLibrary();
         LibrarySearchBox.TextChanged += (_, _) =>
         {
             librarySearch = LibrarySearchBox.Text?.Trim() ?? "";
@@ -753,7 +754,7 @@ public partial class MainWindow
             if (closed || file == null) return;
             libraryKnownPaths = knownPaths ?? librarySnapshot.AllEntries.Select(e => e.Path).ToArray();
             if (startFromBeginning) skipNextResume = true;
-            OpenFiles([file]);
+            OpenFiles([file], fromLibrary: true);
             if (loaded && movie == path)
             {
                 if (knownPaths is { Length: > 0 })
@@ -772,10 +773,17 @@ public partial class MainWindow
         LibrarySearchBox.SelectAll();
     }
 
+    private void UpdateLibraryButtonVisibility()
+    {
+        LibraryHeaderButton.IsVisible = loaded && openedFromLibrary && peer == null &&
+            !miniPlayer && !inFullscreen && WindowState != WindowState.FullScreen;
+    }
+
     private void ReturnToLibrary()
     {
         if (closed || peer != null) return;
         if (miniPlayer) ExitMiniPlayer();
+        openedFromLibrary = false;
         CancelAutoCrop();
         seekHistory.Clear();
         parsedChapters = [];
@@ -803,7 +811,8 @@ public partial class MainWindow
         CloseSeriesDetail(refreshLibrary: false);
         EmptyState.IsVisible = true;
         SetLoaded(false);
-        Title = "Watch Together";
+        UpdateLibraryButtonVisibility();
+        Title = "WatchTogether";
         UpdateSeriesUi();
         discordLastKnownDuration = 0;
         NotifyDiscordPresence();

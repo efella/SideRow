@@ -1,6 +1,6 @@
-# Accessibility in Watch Together
+# Accessibility in WatchTogether
 
-Watch Together runs on Windows x64 and Apple Silicon Macs. This page covers keyboard and subtitle controls, known limitations, and how to report accessibility issues.
+WatchTogether runs on Windows x64 and Apple Silicon Macs. This page covers keyboard and subtitle controls, known limitations, and how to report accessibility issues.
 
 ## Using the player
 
@@ -14,4 +14,4 @@ Screen-reader announcements and keyboard focus may be incomplete on custom overl
 
 ## Report a barrier
 
-[Open an accessibility issue](https://github.com/efella/WatchTogether/issues/new?template=bug_report.yml&labels=accessibility) with the `accessibility` label (if you cannot apply labels, mention accessibility in the title so a maintainer can add it). Include the app and OS versions, input method or assistive technology, window mode, the step where you got stuck, and what you expected to hear, see, or do. Remove any `WT1-` invites from attachments.
+[Open an accessibility issue](https://github.com/efella/WatchTogether/issues/new?template=bug_report.yml&labels=accessibility) with the `accessibility` label (if you cannot apply labels, mention accessibility in the title so a maintainer can add it). Include the app and OS versions, input method or assistive technology, window mode, the step where you got stuck, and what you expected to hear, see, or do. Remove any `WT1-` or `WT2-` invites from attachments.

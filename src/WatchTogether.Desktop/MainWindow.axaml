@@ -3,7 +3,7 @@
         xmlns:local="using:WatchTogether.Desktop"
         xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
         x:Class="WatchTogether.Desktop.MainWindow"
-        Title="Watch Together" Width="1180" SystemDecorations="BorderOnly" Height="706" MinWidth="780" MinHeight="410"
+        Title="WatchTogether" Width="1180" SystemDecorations="BorderOnly" Height="706" MinWidth="780" MinHeight="410"
         WindowStartupLocation="CenterScreen" FontSize="13"
         RequestedThemeVariant="Dark" Background="#1E1E1E" Foreground="#ECEEF1">
     <Window.Resources>
@@ -197,7 +197,6 @@
                 <MenuItem Header="_Media">
                     <MenuItem x:Name="OpenButton" Header="_Open file…" InputGesture="Ctrl+O"/>
                     <MenuItem x:Name="OpenFolderButton" Header="Open _folder…" InputGesture="Ctrl+Shift+O"/>
-                    <MenuItem x:Name="HomeMenu" Header="Return to _Library" IsEnabled="False"/>
                     <Separator/>
                     <MenuItem x:Name="QuitMenu" Header="E_xit" InputGesture="Alt+F4"/>
                 </MenuItem>
@@ -256,11 +255,15 @@
                            VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0" IsHitTestVisible="False"/>
             </Border>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3">
-                <Button x:Name="RoomButton" CornerRadius="12" Padding="9,2" Height="24" VerticalAlignment="Center">
+                <Button x:Name="RoomButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="#929292"/>
-                        <TextBlock x:Name="PillText" Classes="mono" Text="Watch Together" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PillText" Classes="mono" Text="WatchTogether" VerticalAlignment="Center"/>
                     </StackPanel>
+                </Button>
+                <Button x:Name="LibraryHeaderButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center"
+                        Focusable="False" IsVisible="False" ToolTip.Tip="Return to Library" AutomationProperties.Name="Return to Library">
+                    <TextBlock Classes="mono" Text="Library" VerticalAlignment="Center"/>
                 </Button>
                 <Button x:Name="Gear" Classes="flat" ToolTip.Tip="Preferences (Ctrl+,)" AutomationProperties.Name="Preferences">
                     <PathIcon Width="16" Height="16" Data="M10 1 H14 L15 4 17 5 20 4 22 8 20 10 V14 L22 16 20 20 17 19 15 20 14 23 H10 L9 20 7 19 4 20 2 16 4 14 V10 L2 8 4 4 7 5 9 4 Z M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 Z"/>
@@ -402,7 +405,7 @@
                             </Grid>
                         </Border>
                     </Grid>
-                    <Button x:Name="SkipIntroButton" Classes="skip-intro" Content="Skip Intro →" Focusable="False" IsVisible="False"
+                    <Button x:Name="SkipIntroButton" Classes="skip-intro" Content="Skip intro →" Focusable="False" IsVisible="False"
                             VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,18,24" Cursor="Hand"/>
                     <Border x:Name="MiniBar" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
                             Background="#E6161619" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" Padding="8,4,8,6">
@@ -450,7 +453,7 @@
             <Grid x:Name="EmptyState" Background="#0B0B0D">
                 <StackPanel x:Name="EmptyHero" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
                     <Path Fill="#E59A38" Width="31" Height="35" Stretch="Uniform" HorizontalAlignment="Center" Data="{StaticResource PlayIcon}"/>
-                    <TextBlock HorizontalAlignment="Center" Text="Watch Together" FontWeight="SemiBold" FontSize="21"/>
+                    <TextBlock HorizontalAlignment="Center" Text="WatchTogether" FontWeight="SemiBold" FontSize="21"/>
                     <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                         <Button x:Name="WelcomeButton" Content="Open file" ToolTip.Tip="Ctrl+O"/>
                         <Button x:Name="LibraryButton" Content="Open folder" ToolTip.Tip="Ctrl+Shift+O"/>
@@ -601,7 +604,7 @@
                     </StackPanel>
                     <WrapPanel x:Name="RoomActionRow" IsVisible="False">
                         <Button x:Name="ReadyCheckButton" Content="Ready check" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="ShareSubtitleButton" Content="Share subtitle" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="ShareSubtitleButton" Content="Share subtitle" ToolTip.Tip="Share the active subtitle file with the room" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
                     </WrapPanel>
                     <Border x:Name="ReadyCheckStatusBox" IsVisible="False" Background="#292620" BorderBrush="#55E59A38" BorderThickness="1" CornerRadius="4" Padding="8,6">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -643,10 +646,10 @@
                             <Button x:Name="OffsetPlus" Content="+" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="Shift guest offset +100 ms"/>
                             <Button x:Name="ResetOffset" Content="Reset" Classes="flat" Focusable="False" Padding="6,2"/>
                         </StackPanel>
-                        <Button x:Name="CompareButton" Content="Compare frame" ToolTip.Tip="Share a small still of your current frame with your partner"/>
+                        <Button x:Name="CompareButton" Content="Compare frame" ToolTip.Tip="Share a still of your current frame to check sync"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="6" x:Name="Stills" IsVisible="False">
                             <StackPanel><Image x:Name="LocalStill" Height="86"/><TextBlock Text="You" Classes="caption"/></StackPanel>
-                            <StackPanel Grid.Column="1"><Image x:Name="RemoteStill" Height="86"/><TextBlock Text="Partner" Classes="caption"/></StackPanel>
+                            <StackPanel Grid.Column="1"><Image x:Name="RemoteStill" Height="86"/><TextBlock Text="Peer" Classes="caption"/></StackPanel>
                         </Grid>
                     </StackPanel>
                     <Expander x:Name="RoomChatPanel" Header="Room chat" HorizontalAlignment="Stretch" IsVisible="False">
@@ -661,7 +664,7 @@
                                 </ScrollViewer>
                             </Border>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                <TextBox x:Name="RoomChatInput" MaxLength="240" Watermark="Send a message…" FontFamily="Default" FontSize="12" Padding="7,4"/>
+                                <TextBox x:Name="RoomChatInput" MaxLength="240" Watermark="Message room…" FontFamily="Default" FontSize="12" Padding="7,4"/>
                                 <Button Grid.Column="1" x:Name="RoomChatSend" Content="Send" Focusable="False" Padding="10,4" FontSize="12"/>
                             </Grid>
                         </StackPanel>
