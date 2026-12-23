@@ -242,6 +242,26 @@ public partial class MainWindow
         };
     }
 
+    private void NavigateEpisode(int delta)
+    {
+        if (!CanControl || operations.Busy || !IsSeries || delta == 0) return;
+        var nextIndex = currentIndex + delta;
+        if ((uint)nextIndex < queue.Length)
+        {
+            SelectEpisode(nextIndex);
+            return;
+        }
+        if (peer == null && detectedSeasons.Length >= 2 && activeSeasonIndex >= 0)
+        {
+            var adjSeason = activeSeasonIndex + Math.Sign(delta);
+            if ((uint)adjSeason < detectedSeasons.Length && detectedSeasons[adjSeason].VideoPaths.Length > 0)
+            {
+                var epIdx = delta > 0 ? 0 : detectedSeasons[adjSeason].VideoPaths.Length - 1;
+                SwitchToSeasonEpisode(adjSeason, epIdx);
+            }
+        }
+    }
+
     private async void SelectEpisode(int i)
     {
         if(!CanControl || operations.Busy || !IsSeries || (uint)i>=queue.Length) return;

@@ -149,11 +149,11 @@ public partial class MainWindow
             if (e.Property == MenuItem.HeaderProperty || e.Property == IsEnabledProperty ||
                 e.Property == MenuItem.IsCheckedProperty) Sync();
         };
-        if (source.ItemCount > 0 || source == AudioTracks || source == SubTracks)
+        if (source.ItemCount > 0 || source == AudioTracks || source == SubTracks || source == ChaptersMenu)
         {
             native.Menu = new NativeMenu();
             CopyMenu(source, native.Menu);
-            if (source == AudioTracks || source == SubTracks)
+            if (source == AudioTracks || source == SubTracks || source == ChaptersMenu)
                 trackMenus[source] = native.Menu;
         }
         else native.Click += (_, _) =>

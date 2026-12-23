@@ -54,12 +54,27 @@ internal static class PreferencesStore
             ShortSeconds = Math.Clamp(value.ShortSeconds, 0, 3600),
             HostUdpPort = NetworkConfig.IsValidHostPort(value.HostUdpPort) ? value.HostUdpPort : 0,
             DiscordPresence = Enum.IsDefined(value.DiscordPresence) ? value.DiscordPresence : DiscordPresenceMode.ActivityOnly,
+            EqualizerPreset = string.IsNullOrWhiteSpace(value.EqualizerPreset) ? "Off" : value.EqualizerPreset.Trim(),
+            CustomEqualizerBands = SanitizeEqBands(value.CustomEqualizerBands),
             Volume = Math.Clamp(value.Volume, 0, 200),
             LastAudioLanguage = value.LastAudioLanguage?.Trim() ?? "",
             LastSubtitleLanguage = value.LastSubtitleLanguage?.Trim() ?? "",
             WindowWidth = width,
             WindowHeight = height,
         };
+    }
+
+    private static float[] SanitizeEqBands(float[]? bands)
+    {
+        if (bands == null || bands.Length == 0) return [];
+        var result = new float[10];
+        var count = Math.Min(bands.Length, 10);
+        for (var i = 0; i < count; i++)
+        {
+            var value = bands[i];
+            result[i] = float.IsFinite(value) ? Math.Clamp(value, -20f, 20f) : 0f;
+        }
+        return result;
     }
 
     public static PreferencesLoadResult Load(

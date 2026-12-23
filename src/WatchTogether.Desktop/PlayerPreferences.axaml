@@ -52,6 +52,7 @@
                     <StackPanel Margin="0,2,12,10" Spacing="6">
                         <TextBlock Classes="section" Text="Playback" />
                         <CheckBox x:Name="NightChoice" Content="Night mode" />
+                        <CheckBox x:Name="AutoCropChoice" Content="Automatically crop black bars (requires FFmpeg)" />
                         <CheckBox x:Name="RememberChoice" Content="Remember position, tracks and delays" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBlock x:Name="UpdateVersion" Classes="section" VerticalAlignment="Center"/>

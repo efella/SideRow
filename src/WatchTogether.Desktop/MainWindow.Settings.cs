@@ -125,7 +125,7 @@ public partial class MainWindow
             dialog.ConfigureTools(toolDiscovery,tools);
             if(await dialog.ShowDialog<AppPreferences?>(this) is not {} updated || closed) return;
             var changed=style!=updated.Style || nightMode!=updated.Night || prefs.Encoding!=updated.Encoding;
-            if(nightMode!=updated.Night) filtersDirty=!filtersDirty;
+            var autoCropTurnedOn = !prefs.AutoCropBlackBars && updated.AutoCropBlackBars;
             nightMode=updated.Night;
             Filters.NightMode.IsChecked=nightMode;
             style=updated.Style;
@@ -139,6 +139,8 @@ public partial class MainWindow
             {
                 LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
                 DismissedUpdateVersion = prefs.DismissedUpdateVersion,
+                EqualizerPreset = prefs.EqualizerPreset,
+                CustomEqualizerBands = prefs.CustomEqualizerBands,
                 Volume = prefs.Volume,
                 Muted = prefs.Muted,
                 SubtitlesEnabled = subsEnabled,
@@ -159,6 +161,7 @@ public partial class MainWindow
             if(!prefs.Remember) {pending=null;memoryFile=null;}
             else if(loaded && movie!="" && memoryFile==null && File.Exists(movie)) memoryFile=HistoryPath(movie);
             if(loaded && changed) reloadAt=Now+200;
+            if(loaded && autoCropTurnedOn && !manualCropActive) _ = RunAutoCropAsync(manual: false);
             Notice(unsupportedVersion?"Session only · Unsupported preferences file":"Preferences saved");
         }
         finally {settingsOpen=false;}
@@ -214,6 +217,9 @@ public partial class MainWindow
             if(sub>=-1) player.SetSpu(sub);
             player.SetAudioDelay(audioDelay);
             player.SetSpuDelay(subDelay);
+            ApplyFraming();
+            ApplyPicture();
+            ApplyFilterEqualizer();
             if(session!=peer || peer!=null && (!ready || !oldReady || !running)) wasRunning=false;
             SeekLocal(position+(wasRunning && peer!=null?(long)((Now-before)*baseRate):0));
             if(wasRunning && scheduled==null && !holding && !holdRequested) player.SetPause(false);

@@ -765,9 +765,26 @@ public partial class MainWindow
         catch (Exception) { Notice("Unable to open this file."); }
     }
 
+    private void FocusLibrarySearch()
+    {
+        LibrarySearchBox.IsVisible = true;
+        LibrarySearchBox.Focus();
+        LibrarySearchBox.SelectAll();
+    }
+
     private void ReturnToLibrary()
     {
         if (closed || peer != null) return;
+        if (miniPlayer) ExitMiniPlayer();
+        CancelAutoCrop();
+        seekHistory.Clear();
+        parsedChapters = [];
+        introChapter = null;
+        SkipIntroButton.IsVisible = false;
+        ChaptersMenu.Items.Clear();
+        ChaptersMenu.IsEnabled = false;
+        activeSeriesKey = null;
+        activeSeriesTrackPref = null;
         SavePlayback();
         HideDrawer();
         ResetNext();

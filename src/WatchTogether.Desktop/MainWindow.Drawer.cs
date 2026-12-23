@@ -13,9 +13,10 @@ namespace WatchTogether.Desktop;
 
 public partial class MainWindow
 {
-    private sealed class DrawerRow(QueueItem item, Button open, Button send, Border activeBar, Border watchedBadge, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
+    private sealed class DrawerRow(QueueItem item, Border card, Button open, Button send, Border activeBar, Border watchedBadge, TextBlock detail, Image thumb, Control placeholder, int seasonIndex, int episodeIndex)
     {
         public readonly QueueItem Item = item;
+        public readonly Border Card = card;
         public readonly Button Open = open, Send = send;
         public readonly Border ActiveBar = activeBar;
         public readonly Border WatchedBadge = watchedBadge;
@@ -270,13 +271,13 @@ public partial class MainWindow
             if (row.Detail.Text != detail) row.Detail.Text = detail;
             row.ActiveBar.IsVisible = current;
             row.WatchedBadge.IsVisible = row.Watched;
-            row.Open.Background = current ? currentEpisodeBrush : episodeBrush;
-            row.Open.BorderBrush = current ? currentEpisodeBorderBrush : episodeBorderBrush;
+            row.Card.Background = current ? currentEpisodeBrush : episodeBrush;
+            row.Card.BorderBrush = current ? currentEpisodeBorderBrush : episodeBorderBrush;
             row.Send.IsVisible = !viewingOtherSeason && epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
                 transfer.State is "idle" or "sent" or "received";
             row.Send.Content = Group ? "Send to missing" : "Send";
             if (Group && !viewingOtherSeason)
-                ToolTip.SetTip(row.Open, string.Join("\n", members.Where(m => m.PeerId != selfId).Select(m => $"{m.Name} · {(HasEpisode(m, index) ? "Ready" : "Missing")}")));
+                ToolTip.SetTip(row.Card, string.Join("\n", members.Where(m => m.PeerId != selfId).Select(m => $"{m.Name} · {(HasEpisode(m, index) ? "Ready" : "Missing")}")));
         }
 
         if (drawerParse == null && pendingParse?.Path is string pendingPath)
@@ -323,35 +324,51 @@ public partial class MainWindow
             CornerRadius = new CornerRadius(4),
             ClipToBounds = true,
             VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
             Child = thumbHost
         };
 
         var watchedBadge = BuildWatchedBadge(fontSize: 10, padding: new Thickness(6, 1));
         watchedBadge.IsVisible = false;
-        var labelRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 6,
-            Children = { label }
-        };
-        Grid.SetColumn(watchedBadge, 1);
-        labelRow.Children.Add(watchedBadge);
+        watchedBadge.HorizontalAlignment = HorizontalAlignment.Right;
 
         var textStack = new StackPanel
         {
             Spacing = 3,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { labelRow, detail }
+            IsHitTestVisible = false,
+            Children = { label, detail }
+        };
+
+        var send = new Button
+        {
+            Content = "Send",
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Focusable = false,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            IsVisible = false
+        };
+        send.Classes.Add("drawer-send");
+
+        var rightColumn = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { watchedBadge, send }
         };
 
         var rowContent = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
             ColumnSpacing = 10,
             Margin = new Thickness(10, 6, 10, 6),
-            Children = { thumbBorder, textStack }
+            Children = { thumbBorder, textStack, rightColumn }
         };
         Grid.SetColumn(textStack, 1);
+        Grid.SetColumn(rightColumn, 2);
 
         var activeBar = new Border
         {
@@ -363,29 +380,31 @@ public partial class MainWindow
             IsVisible = false,
             IsHitTestVisible = false
         };
-        var buttonBody = new Grid { Children = { rowContent, activeBar } };
 
         var open = new Button
         {
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(4),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Focusable = false,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+
+        var cardBody = new Grid { Children = { open, activeBar, rowContent } };
+        var card = new Border
+        {
             Background = episodeBrush,
             BorderBrush = episodeBorderBrush,
             BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(5),
+            ClipToBounds = true,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-            Content = buttonBody
+            Child = cardBody
         };
-        var send = new Button
-        {
-            Content = "Send",
-            Margin = new Thickness(5, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            IsVisible = false
-        };
-        send.Classes.Add("flat");
-        ToolTip.SetTip(open, item.Name);
+        ToolTip.SetTip(card, item.Name);
         open.Click += (_, _) =>
         {
             if (seasonIndex >= 0 && seasonIndex != activeSeasonIndex && seasonIndex < detectedSeasons.Length)
@@ -393,8 +412,9 @@ public partial class MainWindow
             else
                 SelectEpisode(index);
         };
-        send.Click += (_, _) =>
+        send.Click += (_, e) =>
         {
+            e.Handled = true;
             if (seasonIndex != activeSeasonIndex) return;
             if (!Group) { SelectEpisode(index); return; }
             if (!host || item.Files is not { Length: > 0 } paths) return;
@@ -402,13 +422,10 @@ public partial class MainWindow
             HideDrawer();
             ShowInspector(0);
             _ = StartUpload([paths[0]], 0, false, prefs.PreferredOnly, missing);
+            RestoreFocus();
         };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(send, 1);
-        grid.Children.Add(open);
-        grid.Children.Add(send);
-        EpisodeRows.Children.Add(grid);
-        drawerRows.Add(new DrawerRow(item, open, send, activeBar, watchedBadge, detail, thumbImage, playGlyph, seasonIndex, index));
+        EpisodeRows.Children.Add(card);
+        drawerRows.Add(new DrawerRow(item, card, open, send, activeBar, watchedBadge, detail, thumbImage, playGlyph, seasonIndex, index));
     }
 
     private void SwitchToSeasonEpisode(int seasonIdx, int episodeIdx)

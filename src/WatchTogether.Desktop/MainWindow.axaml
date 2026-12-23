@@ -80,6 +80,42 @@
             <Setter Property="Background" Value="#2D2D34"/>
             <Setter Property="BorderBrush" Value="#484852"/>
         </Style>
+        <Style Selector="Button.drawer-send">
+            <Setter Property="Background" Value="#2B231A"/>
+            <Setter Property="Foreground" Value="#F0C88A"/>
+            <Setter Property="BorderBrush" Value="#66E59A38"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector="Button.drawer-send:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#3A2E1F"/>
+            <Setter Property="BorderBrush" Value="#A6E59A38"/>
+        </Style>
+        <Style Selector="Button.drawer-send:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#4A3923"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+        </Style>
+        <Style Selector="Button.skip-intro">
+            <Setter Property="Background" Value="#E61C1C20"/>
+            <Setter Property="Foreground" Value="#F2F2F2"/>
+            <Setter Property="BorderBrush" Value="#99E59A38"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.skip-intro:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F22A241C"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+        </Style>
+        <Style Selector="Button.skip-intro:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F23A2E1F"/>
+            <Setter Property="BorderBrush" Value="#F0AA4B"/>
+        </Style>
         <Style Selector="Button.libtab">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -174,7 +210,9 @@
                     <MenuItem x:Name="LoopMenu" Header="A–B loop" InputGesture="L"/>
                     <MenuItem x:Name="SnapshotMenu" Header="Save snapshot" InputGesture="Shift+S"/>
                     <MenuItem x:Name="Speed" Header="Speed"/>
+                    <MenuItem x:Name="ChaptersMenu" Header="Chapters" IsEnabled="False"/>
                 </MenuItem>
+                <MenuItem x:Name="PreferencesMenu" Header="Preferences" InputGesture="Ctrl+OemComma"/>
                 <MenuItem x:Name="AudioMenu" Header="_Audio">
                     <MenuItem x:Name="AudioTracks" Header="Audio track"/>
                     <MenuItem x:Name="AudioTiming" Header="Audio delay"/>
@@ -196,17 +234,18 @@
                     <MenuItem x:Name="DependenciesMenu" Header="Tool Dependencies…"/>
                 </MenuItem>
                 <MenuItem Header="_View">
-                    <MenuItem x:Name="PreferencesMenu" Header="Preferences…" InputGesture="Ctrl+OemComma"/>
                     <MenuItem x:Name="CommandMenu" Header="Command palette…" InputGesture="Ctrl+K"/>
                     <MenuItem x:Name="StatsMenu" Header="Stats for nerds" InputGesture="I"/>
                     <MenuItem x:Name="TopMenu" Header="Always on top" InputGesture="T"/>
                     <Separator/>
                     <MenuItem x:Name="AspectMenu" Header="Aspect ratio"/>
                     <MenuItem x:Name="CropMenu" Header="Crop"/>
+                    <MenuItem x:Name="AutoCropMenu" Header="Auto-crop black bars" IsEnabled="False"/>
                     <MenuItem x:Name="ZoomMenu" Header="Zoom"/>
                     <Separator/>
                     <MenuItem x:Name="FullMenu" Header="Fullscreen" InputGesture="F"/>
                     <MenuItem x:Name="CompactMenu" Header="Minimal interface" InputGesture="Ctrl+H"/>
+                    <MenuItem x:Name="MiniPlayerMenu" Header="Mini-player" InputGesture="Shift+T" IsEnabled="False"/>
                 </MenuItem>
             </Menu>
             <Border Grid.Column="1" x:Name="DragArea" Background="Transparent">
@@ -324,10 +363,41 @@
                                         <StackPanel x:Name="SeasonTabs" Orientation="Horizontal" Spacing="14"/>
                                     </ScrollViewer>
                                 </Border>
-                                <ScrollViewer Grid.Row="2"><StackPanel x:Name="EpisodeRows" Spacing="4"/></ScrollViewer>
+                                <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="EpisodeRows" Spacing="5" Margin="0,0,14,0"/>
+                                </ScrollViewer>
                             </Grid>
                         </Border>
                     </Grid>
+                    <Button x:Name="SkipIntroButton" Classes="skip-intro" Content="Skip Intro →" Focusable="False" IsVisible="False"
+                            VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,18,24" Cursor="Hand"/>
+                    <Border x:Name="MiniBar" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                            Background="#E6161619" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" Padding="8,4,8,6">
+                        <Grid RowDefinitions="14,Auto" RowSpacing="2">
+                            <local:SeekTrack x:Name="MiniTimeline" Focusable="False" Height="14" AutomationProperties.Name="Mini-player seek"/>
+                            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="5">
+                                <Button x:Name="MiniPlayButton" Focusable="False" Width="28" Height="26" Padding="0"
+                                        Background="#262629" BorderBrush="#3C3C42" BorderThickness="1" CornerRadius="4"
+                                        ToolTip.Tip="Play or pause" AutomationProperties.Name="Play or pause">
+                                    <Viewbox Width="14" Height="14">
+                                        <Canvas Width="24" Height="24">
+                                            <Path x:Name="MiniPlayGlyph" Data="{StaticResource PlayIcon}" Stretch="None" Fill="#E59A38"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
+                                <Button Grid.Column="1" x:Name="MiniMuteButton" Focusable="False" Width="26" Height="26" Padding="0"
+                                        Background="#262629" BorderBrush="#3C3C42" BorderThickness="1" CornerRadius="4"
+                                        ToolTip.Tip="Mute or unmute" AutomationProperties.Name="Mute or unmute">
+                                    <PathIcon x:Name="MiniVolumeGlyph" Data="{StaticResource VolumeIcon}" Width="13" Height="13"/>
+                                </Button>
+                                <local:VolumeWedge Grid.Column="2" x:Name="MiniVolume" Focusable="False" Width="54" Height="18" Value="100"
+                                                   VerticalAlignment="Center" AutomationProperties.Name="Mini-player volume"/>
+                                <Button Grid.Column="4" x:Name="MiniExitButton" Focusable="False" Content="Exit mini"
+                                        Classes="ghost" Padding="8,3" Height="26" FontSize="11"
+                                        ToolTip.Tip="Exit mini-player (Shift+T)" AutomationProperties.Name="Exit mini-player"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
                     <Border x:Name="FloatingBar" Background="#F21E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="6" MaxWidth="860" Margin="12,0,12,22" VerticalAlignment="Bottom" IsVisible="False">
                         <local:TransportBar x:Name="Hud"/>
                     </Border>
@@ -419,7 +489,7 @@
                         </Grid>
                     </Border>
                     <ScrollViewer x:Name="SeriesDetailScroll" Grid.Row="1">
-                        <StackPanel Margin="24,20,24,28" Spacing="18">
+                        <StackPanel Margin="24,20,28,28" Spacing="18">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
                                 <Border Width="248" Height="140" CornerRadius="6" ClipToBounds="True"
                                         Background="#121215" BorderBrush="#2D2D32" BorderThickness="1">

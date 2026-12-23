@@ -430,6 +430,6 @@ public partial class MainWindow
             updateState != UpdateBannerState.Available ||
             manualUpdateCheck ||
             (prefs.CheckForUpdatesOnStartup && prefs.DismissedUpdateVersion != startupUpdate.Version);
-        UpdateBanner.IsVisible = WindowState != WindowState.FullScreen && !minimal && shouldShow;
+        UpdateBanner.IsVisible = WindowState != WindowState.FullScreen && !minimal && !miniPlayer && shouldShow;
     }
 }

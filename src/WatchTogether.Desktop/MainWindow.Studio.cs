@@ -13,6 +13,7 @@ public partial class MainWindow
 {
     private VolumeWedge Volume => Bar.Volume;
     private SeekTrack? activeDrag;
+    private long dragSeekOrigin = -1;
     private string? libraryRoot;
     private long? driftMs;
     private bool remaining,playOnLoad;
@@ -51,6 +52,7 @@ public partial class MainWindow
         SubtitleMinus.Click+=(_,_)=>Delay(true,-50);
         SubtitlePlus.Click+=(_,_)=>Delay(true,50);
         SubtitleReset.Click+=(_,_)=>Delay(true,0);
+        SkipIntroButton.Click+=(_,_)=>{ if(introChapter is {} intro) { Seek(intro.EndMs); RestoreFocus(); } };
         SetupBar(Bar);
         SetupBar(Hud);
         updating = true;
@@ -113,13 +115,25 @@ public partial class MainWindow
         bar.RateText.ResetRequested+=()=>{rateDue=0;SelectRate(1);};
         var slider=bar.Timeline;
         slider.AddHandler(PointerPressedEvent,(_,e)=>{
-            if(e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) activeDrag=slider;
+            if(e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed)
+            {
+                activeDrag=slider;
+                dragSeekOrigin=Math.Max(0,player.Time);
+            }
         },RoutingStrategies.Tunnel);
         void Finish()
         {
             if(activeDrag!=slider) return;
             activeDrag=null;
-            if(!closed && loaded) Seek((long)(slider.Value*Duration/1000));
+            var origin=dragSeekOrigin;
+            dragSeekOrigin=-1;
+            if(!closed && loaded)
+            {
+                var target=(long)(slider.Value*Duration/1000);
+                if(origin>=0 && Math.Abs(target-origin)>=500 && (peer==null || (ready && BothReady && CanControl)))
+                    seekHistory.Push(origin);
+                Seek(target, recordHistory: false);
+            }
         }
         slider.PointerCaptureLost+=(_,_)=>Finish();
         slider.AddHandler(PointerReleasedEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,true);
@@ -144,9 +158,10 @@ public partial class MainWindow
         ApplyDesiredAudio(player);
         if (loaded && !updating) ShowAction("volume", position: v);
         Hud.Volume.Value = v;
+        MiniVolume.Value = v;
         Bar.VolumePercent.Text = Hud.VolumePercent.Text = $"{v}%";
         Bar.VolumePercent.Foreground = Hud.VolumePercent.Foreground = v > 100 ? Brush.Parse("#E59A38") : Brushes.LightGray;
-        Bar.VolumeGlyph.Data = Hud.VolumeGlyph.Data = PlayerIcon(v == 0 ? "MutedIcon" : "VolumeIcon");
+        Bar.VolumeGlyph.Data = Hud.VolumeGlyph.Data = MiniVolumeGlyph.Data = PlayerIcon(v == 0 ? "MutedIcon" : "VolumeIcon");
         MuteMenu.Header = v == 0 ? "Unmute" : "Mute";
         if (persist && settingsEnabled)
             ScheduleSaveSettings(prefs with { Volume = targetVol, Muted = muted });
@@ -214,6 +229,7 @@ public partial class MainWindow
         if(rateDue>0 && Now>=rateDue) { rateDue=0; if(loaded) SelectRate(rates[rateIndex]); }
         UpdateBar(Bar);
         if(FloatingBar.IsVisible) UpdateBar(Hud);
+        if(miniPlayer) UpdateMiniBarControls();
         WindowCaption.Text=loaded ? Display(MediaName) : "";
         bool connected=epoch!="";
         PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?"Watch Together":"Connecting…";
@@ -223,8 +239,32 @@ public partial class MainWindow
         string ping=connected?$"{clock.Ping} ms":"—";
         UpdateMatchUi(ping,drift);
         UpdateSeriesUi();
-        if(!loaded) {MediaInfo.Text="Open a video to inspect it."; StatsBox.IsVisible=false;return;}
+        if(!loaded) {MediaInfo.Text="Open a video to inspect it."; StatsBox.IsVisible=false; SkipIntroButton.IsVisible=false; return;}
         RememberTick();
+        if(introChapter is {} intro && player.Time >= intro.StartMs && player.Time < intro.EndMs - 1000 &&
+           !NextCard.IsVisible && !EpisodeDrawer.IsVisible && !miniPlayer && (peer == null || (ready && CanControl)))
+        {
+            var bottomMargin = FloatingBar.IsVisible ? FloatingBar.Bounds.Height + 34 : 24;
+            SkipIntroButton.Margin = new Thickness(0, 0, 18, bottomMargin);
+            SkipIntroButton.IsVisible = true;
+        }
+        else if (SkipIntroButton.IsVisible)
+        {
+            SkipIntroButton.IsVisible = false;
+        }
+        if (parsedChapters.Length > 0 && !MainMenu.IsOpen && ticks % 5 == 0)
+        {
+            var curTime = Math.Max(0, player.Time);
+            var activeIdx = -1;
+            for (var ci = 0; ci < parsedChapters.Length; ci++)
+            {
+                if (parsedChapters[ci].StartMs <= curTime) activeIdx = ci;
+                else break;
+            }
+            var chItems = ChaptersMenu.Items.OfType<MenuItem>().ToArray();
+            for (var ci = 0; ci < chItems.Length; ci++)
+                chItems[ci].IsChecked = ci == activeIdx;
+        }
         if(playOnLoad && pending==null && player.State==VLCState.Paused)
         {
             playOnLoad=false;
@@ -252,6 +292,8 @@ public partial class MainWindow
             if(t.TrackType==TrackType.Video)
             {
                 var v=t.Data.Video;
+                videoWidth=(int)v.Width;
+                videoHeight=(int)v.Height;
                 fps=v.FrameRateDen>0?(double)v.FrameRateNum/v.FrameRateDen:0;
                 videoDetails=$"{v.Width}×{v.Height} · {fps:0.###} fps";
             }
@@ -261,7 +303,18 @@ public partial class MainWindow
         {
             var chapters=player.FullChapterDescriptions(-1);
             if(chapters!=null)
-                Bar.Timeline.Chapters=Hud.Timeline.Chapters=chapters.Select((c,i)=>(c.TimeOffset,string.IsNullOrWhiteSpace(c.Name)?$"Chapter {i+1}":c.Name.Trim())).ToArray();
+            {
+                var mapped=chapters.Select((c,i)=>(c.TimeOffset,string.IsNullOrWhiteSpace(c.Name)?$"Chapter {i+1}":c.Name.Trim())).ToArray();
+                Bar.Timeline.Chapters=Hud.Timeline.Chapters=MiniTimeline.Chapters=mapped;
+                parsedChapters=ChapterNavigation.Build(mapped,Duration);
+                introChapter=ChapterNavigation.FindIntroChapter(parsedChapters,Duration);
+                PopulateChaptersMenu();
+            }
+        }
+        if(prefs.AutoCropBlackBars && !manualCropActive && !autoCropRanForMovie &&
+           Duration>0 && videoWidth>0 && videoHeight>0 && !string.IsNullOrEmpty(movie) && File.Exists(movie))
+        {
+            _ = RunAutoCropAsync(manual: false);
         }
         MediaInfo.Text=$"{MediaName}\n\n{videoDetails}\nDuration  {Clock(Duration,true)}\nChapters  {Bar.Timeline.Chapters.Length}\n\n"+string.Join("\n\n",lines)+(identity!=""?"\n\nQuick fingerprint\n"+identity:"");
         var dur = Duration;
@@ -269,6 +322,29 @@ public partial class MainWindow
         {
             discordLastKnownDuration = dur;
             NotifyDiscordPresence();
+        }
+    }
+
+    private void PopulateChaptersMenu()
+    {
+        ChaptersMenu.Items.Clear();
+        ChaptersMenu.IsEnabled = parsedChapters.Length > 0;
+        for (var i = 0; i < parsedChapters.Length; i++)
+        {
+            var ch = parsedChapters[i];
+            var item = new MenuItem
+            {
+                Header = $"{Clock(ch.StartMs, Duration >= 3600000)}  {ch.Name}",
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "ChaptersMenu"
+            };
+            item.Click += (_, _) => Seek(ch.StartMs);
+            ChaptersMenu.Items.Add(item);
+        }
+        if (trackMenus.TryGetValue(ChaptersMenu, out var native))
+        {
+            native.Items.Clear();
+            CopyMenu(ChaptersMenu, native);
         }
     }
 }

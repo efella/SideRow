@@ -98,7 +98,12 @@ public partial class MainWindow
             canvas = WindowFromPoint(cursor) == OverlayWindow?.TryGetPlatformHandle()?.Handle;
         }
         if (moved) WakePointer();
-        if (WindowState == WindowState.FullScreen)
+        if (miniPlayer)
+        {
+            if (moved) miniControlsUntil = now + 2200;
+            UpdateMiniBarVisibility(point, now);
+        }
+        else if (WindowState == WindowState.FullScreen)
         {
             ShowTopBar(point, now);
             if (!Inspector.IsVisible) UpdateFullscreenBar(point, moved, now);

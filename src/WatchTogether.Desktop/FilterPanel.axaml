@@ -33,7 +33,7 @@
                 <TextBlock Classes="section" Text="Audio"/>
                 <CheckBox x:Name="NightMode" Content="Night Mode"/>
                 <TextBlock Foreground="#AEAEAE" FontSize="11" TextWrapping="Wrap"
-                           Text="Reduces loud peaks. Changes take effect on the next media load."/>
+                           Text="Reduces loud peaks and boosts quiet dialogue."/>
                 <TextBlock Classes="section" Text="Equalizer"/>
                 <ComboBox x:Name="EqPreset" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="Equalizer preset"/>

@@ -12,10 +12,21 @@ public partial class MainWindow
     private static readonly string PreferencesFile = Path.Combine(
         ToolPlatform.DataRoot,"subtitles.json");
     private long noticeUntil;
-    private string? aspect,crop;
+    private string? aspect,crop,cropLabel;
     private float scale;
     private int equalizer = -1;
     private readonly PlaybackAudioSync audioSync = new();
+    private static readonly (string Label, string? Geometry)[] CropPresets =
+    [
+        ("Default", null),
+        ("16:9", "16:9"),
+        ("2:1", "2:1"),
+        ("2.21:1", "221:100"),
+        ("2.35:1", "235:100"),
+        ("2.39:1", "239:100"),
+        ("4:3", "4:3"),
+        ("16:10", "16:10")
+    ];
 
     private void ApplyDesiredAudio(MediaPlayer instance)
     {
@@ -40,7 +51,7 @@ public partial class MainWindow
         Video.MediaPlayer=null;
         player?.Dispose();
         engine?.Dispose();
-        filtersDirty=false;
+        engineNightMode=nightMode;
         engine=next;
         engineStyle=style;
         player=instance;
@@ -86,12 +97,19 @@ public partial class MainWindow
         TimingMenu(AudioTiming,false,"J","U");
         string[] ratios=["Default","16:9","4:3","1:1","16:10","21:9","185:100","239:100"];
         Choices(AspectMenu,ratios,i=>{aspect=i==0?null:ratios[i];ApplyFraming();});
-        Choices(CropMenu,ratios,i=>{crop=i==0?null:ratios[i];ApplyFraming();});
+        Choices(CropMenu,CropPresets.Select(p=>p.Label).ToArray(),i=>SelectCropPreset(i,userInitiated:true));
+        AutoCropMenu.Click+=(_,_)=>_ = RunAutoCropAsync(manual:true);
         Choices(ZoomMenu,["Fit window","50%","100%","150%","200%"],i=>{scale=i*.5f;ApplyFraming();});
-        var presets=new List<string>{"Off"};
+        var presets=new List<string>{"Off",DialogueBoostPresetName};
         using var catalog=new Equalizer();
         for(uint i=0;i<catalog.PresetCount;i++) presets.Add(catalog.PresetName(i)??$"Preset {i+1}");
-        Choices(Equalizers,presets,i=>{equalizer=i-1;ApplyEqualizer();});
+        Choices(Equalizers,presets,i=>{
+            equalizer = i == 0 ? -1 : i == 1 ? DialogueBoostEqualizer : i - 2;
+            ApplyFilterEqualizer();
+            RefreshEqualizer();
+            PersistEqualizerSelection();
+        });
+        RestoreEqualizerPreference();
     }
 
     private static void Choices(MenuItem parent,IReadOnlyList<string> labels,Action<int> select)
@@ -129,7 +147,7 @@ public partial class MainWindow
     {
         Banner(text);
         OsdText.Text=text;
-        if(loaded && WindowState==WindowState.FullScreen) noticeMotion.Show(2400);
+        if(loaded && (WindowState==WindowState.FullScreen || minimal || miniPlayer)) noticeMotion.Show(2400);
         noticeUntil=TimelineSync.Now+2400;
     }
 }

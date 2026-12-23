@@ -6,13 +6,22 @@ namespace WatchTogether.Desktop;
 public partial class MainWindow
 {
     private const int CustomEqualizer = -2;
+    private const int DialogueBoostEqualizer = -3;
+    internal const string DialogueBoostPresetName = "Dialogue Boost";
+    internal const float DialogueBoostPreamp = 1.0f;
+    internal static readonly float[] DialogueBoostBands = [-3.0f, -2.0f, -0.5f, 1.5f, 4.0f, 4.5f, 2.0f, -1.0f, -1.5f, -2.0f];
     private readonly List<Slider> eqBandSliders = [];
     private readonly Dictionary<VideoAdjustOption, Slider> pictureSliders = [];
+    private float[] customEqBands = new float[10];
     private bool syncingEqualizer;
     private bool resettingPicture;
     private bool nightMode;
-    private bool filtersDirty;
+    private bool engineNightMode;
     private float eqPreamp;
+    private CancellationTokenSource? autoCropCts;
+    private bool autoCropRanForMovie;
+    private bool manualCropActive;
+    private int videoWidth, videoHeight;
 
     private void SetupFilters()
     {
@@ -22,28 +31,30 @@ public partial class MainWindow
         {
             if (syncingEqualizer || Filters.EqPreset.SelectedIndex < 0) return;
             var index = Filters.EqPreset.SelectedIndex;
-            equalizer = index == presets.Length ? CustomEqualizer : index - 1;
+            equalizer = index == presets.Length ? CustomEqualizer : index == 0 ? -1 : index == 1 ? DialogueBoostEqualizer : index - 2;
             ApplyFilterEqualizer();
             RefreshEqualizer();
+            PersistEqualizerSelection();
         };
-
-        foreach (var preset in presets)
-            preset.Click += (_, _) => RefreshEqualizer();
 
         using var catalog = new Equalizer();
         for (uint band = 0; band < catalog.BandCount; band++)
         {
+            var bandIndex = (int)band;
             var slider = Filters.AddBand(catalog.BandFrequency(band));
             eqBandSliders.Add(slider);
             slider.ValueChanged += (_, _) =>
             {
                 if (syncingEqualizer) return;
+                if (bandIndex < customEqBands.Length) customEqBands[bandIndex] = (float)slider.Value;
                 equalizer = CustomEqualizer;
                 ApplyFilterEqualizer();
                 RefreshEqualizer();
+                PersistEqualizerSelection();
             };
         }
         RefreshEqualizer();
+        ApplyFilterEqualizer();
 
         AddPictureControl(VideoAdjustOption.Brightness, "Brightness", 0, 2);
         AddPictureControl(VideoAdjustOption.Contrast, "Contrast", 0, 2);
@@ -60,23 +71,93 @@ public partial class MainWindow
 
         Filters.AspectButton.Click += (_, _) => CycleAspect(false);
         Filters.CropButton.Click += (_, _) => CycleAspect(true);
-        foreach (var choice in AspectMenu.Items.OfType<MenuItem>().Concat(CropMenu.Items.OfType<MenuItem>()))
+        foreach (var choice in AspectMenu.Items.OfType<MenuItem>())
             choice.Click += (_, _) => RefreshFraming();
 
         Filters.NightMode.Click += (_, _) => ToggleNight();
         RefreshFraming();
     }
 
+    private void RestoreEqualizerPreference()
+    {
+        if (prefs.CustomEqualizerBands is { Length: > 0 } saved)
+        {
+            customEqBands = new float[10];
+            Array.Copy(saved, customEqBands, Math.Min(saved.Length, 10));
+        }
+
+        var presetName = prefs.EqualizerPreset?.Trim() ?? "Off";
+        if (string.Equals(presetName, "Off", StringComparison.OrdinalIgnoreCase))
+        {
+            equalizer = -1;
+            return;
+        }
+        if (string.Equals(presetName, DialogueBoostPresetName, StringComparison.OrdinalIgnoreCase))
+        {
+            equalizer = DialogueBoostEqualizer;
+            return;
+        }
+        if (string.Equals(presetName, "Custom", StringComparison.OrdinalIgnoreCase))
+        {
+            equalizer = CustomEqualizer;
+            return;
+        }
+        var items = Equalizers.Items.OfType<MenuItem>().ToArray();
+        var match = Array.FindIndex(items, i => string.Equals(i.Header?.ToString(), presetName, StringComparison.OrdinalIgnoreCase));
+        equalizer = match >= 2 ? match - 2 : -1;
+    }
+
+    private string CurrentEqualizerPresetName()
+    {
+        if (equalizer == -1) return "Off";
+        if (equalizer == DialogueBoostEqualizer) return DialogueBoostPresetName;
+        if (equalizer == CustomEqualizer) return "Custom";
+        var items = Equalizers.Items.OfType<MenuItem>().ToArray();
+        var menuIdx = equalizer + 2;
+        return (uint)menuIdx < items.Length ? items[menuIdx].Header?.ToString() ?? "Off" : "Off";
+    }
+
+    private void PersistEqualizerSelection()
+    {
+        if (!settingsEnabled || syncingEqualizer) return;
+        var bands = equalizer == CustomEqualizer
+            ? customEqBands.ToArray()
+            : prefs.CustomEqualizerBands;
+        ScheduleSaveSettings(prefs with
+        {
+            EqualizerPreset = CurrentEqualizerPresetName(),
+            CustomEqualizerBands = bands
+        });
+    }
+
     private void RefreshEqualizer()
     {
         syncingEqualizer = true;
         var menu = Equalizers.Items.OfType<MenuItem>().ToArray();
-        var selection = equalizer == CustomEqualizer ? menu.Length : equalizer + 1;
+        var selection = equalizer == CustomEqualizer
+            ? menu.Length
+            : equalizer == DialogueBoostEqualizer
+                ? 1
+                : equalizer == -1
+                    ? 0
+                    : equalizer + 2;
         Filters.EqPreset.SelectedIndex = selection;
         for (var index = 0; index < menu.Length; index++)
             menu[index].IsChecked = index == selection;
 
-        if (equalizer != CustomEqualizer)
+        if (equalizer == DialogueBoostEqualizer)
+        {
+            eqPreamp = DialogueBoostPreamp;
+            for (var band = 0; band < eqBandSliders.Count; band++)
+                eqBandSliders[band].Value = band < DialogueBoostBands.Length ? DialogueBoostBands[band] : 0;
+        }
+        else if (equalizer == CustomEqualizer)
+        {
+            eqPreamp = 0;
+            for (var band = 0; band < eqBandSliders.Count; band++)
+                eqBandSliders[band].Value = band < customEqBands.Length ? customEqBands[band] : 0;
+        }
+        else
         {
             using var preset = equalizer >= 0 ? new Equalizer((uint)equalizer) : null;
             eqPreamp = preset?.Preamp ?? 0;
@@ -88,6 +169,15 @@ public partial class MainWindow
 
     private void ApplyFilterEqualizer()
     {
+        if (equalizer == DialogueBoostEqualizer)
+        {
+            using var boost = new Equalizer();
+            boost.SetPreamp(DialogueBoostPreamp);
+            for (var band = 0; band < DialogueBoostBands.Length; band++)
+                boost.SetAmp(DialogueBoostBands[band], (uint)band);
+            player.SetEqualizer(boost);
+            return;
+        }
         if (equalizer != CustomEqualizer)
         {
             ApplyEqualizer();
@@ -96,8 +186,8 @@ public partial class MainWindow
 
         using var custom = new Equalizer();
         custom.SetPreamp(eqPreamp);
-        for (var band = 0; band < eqBandSliders.Count; band++)
-            custom.SetAmp((float)eqBandSliders[band].Value, (uint)band);
+        for (var band = 0; band < customEqBands.Length; band++)
+            custom.SetAmp(band < eqBandSliders.Count ? (float)eqBandSliders[band].Value : customEqBands[band], (uint)band);
         player.SetEqualizer(custom);
     }
 
@@ -121,27 +211,155 @@ public partial class MainWindow
             player.SetAdjustFloat(option, (float)slider.Value);
     }
 
+    private void SelectCropPreset(int index, bool userInitiated)
+    {
+        if ((uint)index >= CropPresets.Length) return;
+        var (label, geometry) = CropPresets[index];
+        crop = geometry;
+        cropLabel = geometry == null ? null : label;
+        if (userInitiated)
+        {
+            manualCropActive = true;
+            CancelAutoCrop();
+            if (useHistory && activeSeriesKey != null)
+            {
+                activeSeriesTrackPref = SeriesTrackStore.Update(HistoryRoot, activeSeriesKey, prev => prev with
+                {
+                    CropGeometry = geometry,
+                    CropPreset = geometry == null ? null : label
+                });
+            }
+        }
+        ApplyFraming();
+        SyncCropMenuSelection();
+        RefreshFraming();
+    }
+
+    private void SyncCropMenuSelection()
+    {
+        var choices = CropMenu.Items.OfType<MenuItem>().ToArray();
+        var matched = Array.FindIndex(CropPresets, p => string.Equals(p.Geometry, crop, StringComparison.OrdinalIgnoreCase));
+        if (matched < 0 && crop == null) matched = 0;
+        for (var i = 0; i < choices.Length; i++)
+            choices[i].IsChecked = i == matched;
+    }
+
+    private void ApplySeriesCropOrReset()
+    {
+        if (activeSeriesTrackPref?.CropGeometry is { Length: > 0 } savedCrop)
+        {
+            crop = savedCrop;
+            cropLabel = string.IsNullOrWhiteSpace(activeSeriesTrackPref.CropPreset) ? savedCrop : activeSeriesTrackPref.CropPreset;
+            manualCropActive = true;
+        }
+        else
+        {
+            crop = null;
+            cropLabel = null;
+            manualCropActive = false;
+        }
+        SyncCropMenuSelection();
+        RefreshFraming();
+    }
+
+    private void CancelAutoCrop()
+    {
+        autoCropCts?.Cancel();
+        autoCropCts?.Dispose();
+        autoCropCts = null;
+    }
+
+    private async Task RunAutoCropAsync(bool manual)
+    {
+        if (!loaded || closed || string.IsNullOrEmpty(movie) || !File.Exists(movie))
+        {
+            if (manual) Notice("Open a local video to auto-crop.");
+            return;
+        }
+        if (!manual && (manualCropActive || autoCropRanForMovie)) return;
+
+        var targetMovie = movie;
+        var durSeconds = Duration > 0 ? Duration / 1000.0 : 0;
+        var w = videoWidth;
+        var h = videoHeight;
+
+        CancelAutoCrop();
+        var cts = autoCropCts = new CancellationTokenSource();
+        if (!manual) autoCropRanForMovie = true;
+
+        try
+        {
+            var ffmpeg = await VideoCropDetector.ResolveFfmpegAsync(toolDiscovery, prefs.ToolFolder);
+            if (cts.IsCancellationRequested || closed || movie != targetMovie) return;
+            if (ffmpeg == null)
+            {
+                if (manual) Notice("FFmpeg is required for auto-crop.");
+                return;
+            }
+
+            var result = await VideoCropDetector.DetectAsync(targetMovie, durSeconds, w, h, ffmpeg, cts.Token);
+            if (cts.IsCancellationRequested || closed || movie != targetMovie) return;
+            if (!manual && manualCropActive) return;
+
+            if (result.FfmpegMissing)
+            {
+                if (manual) Notice("FFmpeg is required for auto-crop.");
+                return;
+            }
+
+            if (result.Detected && result.Geometry is { } geometry)
+            {
+                crop = geometry;
+                cropLabel = "Auto";
+                ApplyFraming();
+                SyncCropMenuSelection();
+                RefreshFraming();
+                Notice("Auto-crop applied");
+            }
+            else if (manual)
+            {
+                crop = null;
+                cropLabel = null;
+                ApplyFraming();
+                SyncCropMenuSelection();
+                RefreshFraming();
+                Notice("No black bars detected");
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (manual && !closed) Notice("Auto-crop failed for this file.");
+        }
+    }
+
     private void CycleAspect(bool cropMode)
     {
-        var menu = cropMode ? CropMenu : AspectMenu;
-        var choices = menu.Items.OfType<MenuItem>().ToArray();
+        if (cropMode)
+        {
+            var currentCrop = Array.FindIndex(CropPresets, p => string.Equals(p.Geometry, crop, StringComparison.OrdinalIgnoreCase));
+            var nextCrop = currentCrop < 0 ? 1 : (currentCrop + 1) % CropPresets.Length;
+            SelectCropPreset(nextCrop, userInitiated: true);
+            Notice($"Crop {CropPresets[nextCrop].Label}");
+            return;
+        }
+        var choices = AspectMenu.Items.OfType<MenuItem>().ToArray();
         var current = Array.FindIndex(choices, choice => choice.IsChecked);
         var next = (current + 1) % choices.Length;
         for (var index = 0; index < choices.Length; index++)
             choices[index].IsChecked = index == next;
 
         var ratio = next == 0 ? null : choices[next].Header?.ToString();
-        if (cropMode) crop = ratio;
-        else aspect = ratio;
+        aspect = ratio;
         ApplyFraming();
         RefreshFraming();
-        Notice($"{(cropMode ? "Crop" : "Aspect")} {ratio ?? "Default"}");
+        Notice($"Aspect {ratio ?? "Default"}");
     }
 
     private void RefreshFraming()
     {
         Filters.AspectButton.Content = $"Aspect {aspect ?? "Default"}";
-        Filters.CropButton.Content = $"Crop {crop ?? "Default"}";
+        Filters.CropButton.Content = $"Crop {cropLabel ?? crop ?? "Default"}";
     }
 
     private void ToggleNight()
@@ -149,8 +367,9 @@ public partial class MainWindow
         nightMode = !nightMode;
         SaveSettings(prefs with {Night=nightMode});
         Filters.NightMode.IsChecked = nightMode;
-        filtersDirty = !filtersDirty;
-        Notice($"Night Mode {(nightMode ? "on" : "off")} for the next media load.");
+        if (loaded && !operations.Busy)
+            reloadAt = TimelineSync.Now + 150;
+        Notice($"Night Mode {(nightMode ? "on" : "off")}");
     }
 
     private IEnumerable<string> NightOptions()

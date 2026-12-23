@@ -27,6 +27,9 @@ internal sealed record AppPreferences
     public string[] Subtitles { get; init; } = [];
     public int Encoding { get; init; }
     public bool Night { get; init; }
+    public string EqualizerPreset { get; init; } = "Off";
+    public float[] CustomEqualizerBands { get; init; } = [];
+    public bool AutoCropBlackBars { get; init; }
     public bool CheckForUpdatesOnStartup { get; init; } = true;
     public DateTimeOffset LastUpdateCheckUtc { get; init; }
     public string DismissedUpdateVersion { get; init; } = "";

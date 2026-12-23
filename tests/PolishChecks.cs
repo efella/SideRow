@@ -66,5 +66,6 @@ internal static class PolishChecks
         Require(!EpisodeSelection.CanSendNext(false,true,true,false,false), "disconnected");
         await UpdateChecks.Run();
         await DiscordChecks.Run();
+        Phase1Checks.Run();
     }
 }

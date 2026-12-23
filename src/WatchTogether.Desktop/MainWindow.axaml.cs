@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         CreateEngine();
         SetupFilters();
         SetupStudio();
+        SetupMiniPlayer();
         SetupRooms();
         SetupLanguages();
         SetupSeason();
@@ -70,14 +71,8 @@ public partial class MainWindow : Window
         }
         if (OperatingSystem.IsMacOS()) SetupMacWindow();
         DragDrop.SetAllowDrop(this, true);
-        AddHandler(DragDrop.DragOverEvent, (_, e) =>
-            e.DragEffects = e.DataTransfer.TryGetFiles() is null ? DragDropEffects.None : DragDropEffects.Copy);
-        AddHandler(DragDrop.DropEvent, async (_, e) =>
-        {
-            var items = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
-            if (items is [IStorageFolder folder]) await OpenFolder(folder.TryGetLocalPath());
-            else OpenFiles(items);
-        });
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         timer.Tick += (_, _) => Refresh();
         timer.Start();
@@ -85,7 +80,7 @@ public partial class MainWindow : Window
         Opened += (_, _) => { if (settingsEnabled) RestoreWindowState(); };
         PropertyChanged += (_, e) =>
         {
-            if (!windowStateTracked || !settingsEnabled || closed) return;
+            if (!windowStateTracked || !settingsEnabled || closed || miniPlayer) return;
             if (e.Property == WindowStateProperty && WindowState is WindowState.Normal or WindowState.Maximized)
             {
                 ScheduleSaveSettings(prefs with
@@ -116,7 +111,7 @@ public partial class MainWindow : Window
         };
         PositionChanged += (_, e) =>
         {
-            if (!windowStateTracked || !settingsEnabled || closed || WindowState != WindowState.Normal) return;
+            if (!windowStateTracked || !settingsEnabled || closed || miniPlayer || WindowState != WindowState.Normal) return;
             normalX = e.Point.X;
             normalY = e.Point.Y;
             ScheduleSaveSettings(prefs with
@@ -135,6 +130,7 @@ public partial class MainWindow : Window
             e.Cancel = true;
             if (closed || replacing) return;
             CancelPendingUpdate();
+            CancelAutoCrop();
             EndUpload();
             SavePlayback();
             CaptureWindowPlacement();
@@ -282,6 +278,22 @@ public partial class MainWindow : Window
         catch (Exception) { Notice("Could not read this folder. Check access and try again."); }
     }
 
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (e.Handled) return;
+        e.DragEffects = e.DataTransfer.TryGetFiles() is null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (e.Handled) return;
+        e.Handled = true;
+        var items = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
+        if (items is [IStorageFolder folder]) await OpenFolder(folder.TryGetLocalPath());
+        else OpenFiles(items);
+    }
+
     private void OpenFiles(IEnumerable<IStorageItem> items)
     {
         var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().Where(File.Exists).Distinct().ToList();
@@ -336,6 +348,15 @@ public partial class MainWindow : Window
         if(!reloading) {resumeReplacement="";operations.ChangeMedia();ResetMatch();HideDrawer();discordLastKnownDuration=0;}
         if(!reloading)
         {
+            CancelAutoCrop();
+            seekHistory.Clear();
+            videoWidth = videoHeight = 0;
+            autoCropRanForMovie = false;
+            activeSeriesKey = early == null ? SeriesTrackStore.SeriesKey(source) : null;
+            activeSeriesTrackPref = useHistory && activeSeriesKey != null
+                ? SeriesTrackStore.Load(HistoryRoot, activeSeriesKey)
+                : null;
+            ApplySeriesCropOrReset();
             SavePlayback();
             ResetPrecision(source,early!=null);
         }
@@ -347,7 +368,7 @@ public partial class MainWindow : Window
         ReleasePlaybackMedia(player);
         subtitleChoices.Clear();
         chooseAudio=chooseSubs=pending==null;
-        if (engineStyle!=style || filtersDirty) CreateEngine();
+        if (engineStyle!=style || engineNightMode!=nightMode) CreateEngine();
         SetLoaded(false);
         Video.IsVisible = true;
         EmptyState.IsVisible = false;
@@ -506,6 +527,7 @@ public partial class MainWindow : Window
 
     private void Fullscreen()
     {
+        if (miniPlayer) ExitMiniPlayer();
         var enter = WindowState != WindowState.FullScreen;
         if (OperatingSystem.IsMacOS())
         {
@@ -519,9 +541,9 @@ public partial class MainWindow : Window
 
     private void UpdateControlsVisibility()
     {
-        Bar.IsVisible = loaded;
-        var showBar = loaded && (!inFullscreen ? !minimal : Inspector.IsVisible);
-        var showStatus = !inFullscreen && !minimal && !string.IsNullOrEmpty(banner);
+        Bar.IsVisible = loaded && !miniPlayer;
+        var showBar = loaded && !miniPlayer && (!inFullscreen ? !minimal : Inspector.IsVisible);
+        var showStatus = !inFullscreen && !minimal && !miniPlayer && !string.IsNullOrEmpty(banner);
         Controls.IsVisible = showBar || showStatus;
     }
 
@@ -572,8 +594,8 @@ public partial class MainWindow : Window
     {
         loaded = PlaybackMenu.IsEnabled = AudioMenu.IsEnabled =
             SubButton.IsEnabled = SubTracks.IsEnabled = SubtitleTiming.IsEnabled =
-            AspectMenu.IsEnabled = CropMenu.IsEnabled = ZoomMenu.IsEnabled =
-            FullMenu.IsEnabled = CompactMenu.IsEnabled = value;
+            AspectMenu.IsEnabled = CropMenu.IsEnabled = AutoCropMenu.IsEnabled = ZoomMenu.IsEnabled =
+            FullMenu.IsEnabled = CompactMenu.IsEnabled = MiniPlayerMenu.IsEnabled = value;
         HomeMenu.IsEnabled = value && peer == null;
         UpdateControlsVisibility();
     }
@@ -582,7 +604,7 @@ public partial class MainWindow : Window
 
     private void Minimal()
     {
-        if (WindowState == WindowState.FullScreen) return;
+        if (WindowState == WindowState.FullScreen || miniPlayer) return;
         minimal = !minimal;
         RefreshUpdateBanner();
         RefreshDiscordBanner();
@@ -594,6 +616,18 @@ public partial class MainWindow : Window
     private void CaptureWindowPlacement()
     {
         if (!settingsEnabled || !windowStateTracked) return;
+        if (miniPlayer && miniSnapshot is { } snap)
+        {
+            prefs = prefs with
+            {
+                WindowWidth = snap.Width,
+                WindowHeight = snap.Height,
+                WindowX = snap.Position.X,
+                WindowY = snap.Position.Y,
+                WindowMaximized = snap.WindowState == WindowState.Maximized
+            };
+            return;
+        }
         var isMax = WindowState == WindowState.Maximized ||
             (WindowState == WindowState.FullScreen && previous == WindowState.Maximized);
         if (WindowState == WindowState.Normal && Bounds.Width >= MinWidth && Bounds.Height >= MinHeight)
@@ -679,9 +713,16 @@ public partial class MainWindow : Window
         else if (player.Play()) { ShowAction("play"); NotifyDiscordPresence(); }
     }
 
-    private void Seek(long ms)
+    private void Seek(long ms, bool recordHistory = true)
     {
         resumePosition=false;
+        var target = Math.Clamp(ms, 0, Math.Max(0, Duration - 1));
+        if (recordHistory && loaded && Duration > 0 && (peer == null || (ready && BothReady && CanControl)))
+        {
+            var current = Math.Max(0, player.Time);
+            if (Math.Abs(target - current) >= 500)
+                seekHistory.Push(current);
+        }
         if (peer != null) Intent("seek", ms);
         else if (player.IsSeekable) { ShowAction("seek", position:Math.Clamp(ms,0,Math.Max(0,player.Length-1))); SeekLocal(ms); NotifyDiscordPresence(); }
     }

@@ -506,7 +506,7 @@ public partial class MainWindow
         DiscordToastSecondary.Content = secondaryLabel;
 
         var fullscreen = WindowState == WindowState.FullScreen || inFullscreen;
-        DiscordBanner.IsVisible = !fullscreen && !minimal;
-        DiscordToast.IsVisible = fullscreen;
+        DiscordBanner.IsVisible = !fullscreen && !minimal && !miniPlayer;
+        DiscordToast.IsVisible = fullscreen && !miniPlayer;
     }
 }

@@ -11,6 +11,9 @@ public partial class MainWindow
 {
     private long? heard,seen,loopA,loopB;
     private long loopGate;
+    private readonly SeekHistory seekHistory = new(10);
+    private ChapterInfo[] parsedChapters = [];
+    private ChapterInfo? introChapter;
     private string? memoryFile;
     private string HistoryRoot => testStorage ?? Path.GetDirectoryName(PreferencesFile)!;
     private string HistoryPath(string source) => PlaybackHistory.HistoryFilePath(HistoryRoot, source);
@@ -43,7 +46,14 @@ public partial class MainWindow
         fps=0;
         rateDue=0;
         videoDetails="";
-        Bar.Timeline.Chapters=Hud.Timeline.Chapters=[];
+        Bar.Timeline.Chapters=Hud.Timeline.Chapters=MiniTimeline.Chapters=[];
+        parsedChapters=[];
+        introChapter=null;
+        SkipIntroButton.IsVisible=false;
+        ChaptersMenu.Items.Clear();
+        ChaptersMenu.IsEnabled=false;
+        if (trackMenus.TryGetValue(ChaptersMenu, out var macChapters))
+            macChapters.Items.Clear();
         pending=null;
         watched=false;
         resumeAttempt=0;
@@ -174,7 +184,7 @@ public partial class MainWindow
         if (loopA is long a && loopB is long b && player.IsPlaying && player.Time>=b && Now>=loopGate)
         {
             loopGate=Now+Math.Max(600,clock.Ping*2+300);
-            Seek(a);
+            Seek(a, recordHistory: false);
         }
     }
 
@@ -187,20 +197,24 @@ public partial class MainWindow
             return Handle(()=>AdjustScale(e.Key is Key.Add or Key.OemPlus ? 5:-5));
         if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.K) return Handle(()=>_ = Palette());
         if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.F && browser.IsVisible) return Handle(browser.FocusSearch);
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.F && !loaded && !browser.IsVisible && LibraryView.IsVisible) return Handle(FocusLibrarySearch);
         if(browser.IsVisible) return false;
+        if(e.Key==Key.Escape && miniPlayer) return Handle(ExitMiniPlayer);
         if(e.KeyModifiers==(DesktopKeys.Primary|KeyModifiers.Shift) && e.Key==Key.O) return Handle(()=>_ = PickFolder());
         if(e.Key==Key.Escape && Inspector.IsVisible) return Handle(ToggleInspector);
         if(e.Key==Key.Escape && !loaded && !browser.IsVisible && SeriesDetailView.IsVisible) return Handle(()=>CloseSeriesDetail());
         if(e.KeyModifiers==KeyModifiers.None && e.Key==Key.T) return Handle(Pin);
         if(!loaded) return false;
+        if(e.KeyModifiers==DesktopKeys.Primary && e.Key==Key.Z) return Handle(UndoSeek);
         if(e.Key is Key.Left or Key.Right && (e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == DesktopKeys.Primary))
             return Handle(()=>Seek(player.Time+(e.Key==Key.Left?-1:1)*(e.KeyModifiers==KeyModifiers.Shift?3000:60000)));
         if(e.KeyModifiers==KeyModifiers.Shift)
         {
             if(e.Key is Key.H or Key.J or Key.K) return Handle(()=>Align(e.Key));
             if(e.Key==Key.S) return Handle(Snapshot);
+            if(e.Key==Key.T) return Handle(ToggleMiniPlayer);
             if(IsSeries && e.Key==Key.E) return Handle(ToggleDrawer);
-            if(IsSeries && e.Key is Key.N or Key.P) return Handle(()=>SelectEpisode(currentIndex+(e.Key==Key.N?1:-1)));
+            if(IsSeries && e.Key is Key.N or Key.P) return Handle(()=>NavigateEpisode(e.Key==Key.N?1:-1));
         }
         if(e.KeyModifiers!=KeyModifiers.None) return false;
         return e.Key switch
@@ -210,8 +224,45 @@ public partial class MainWindow
             Key.C=>Handle(()=>CycleAspect(true)),
             Key.L=>Handle(Loop),
             Key.E=>Handle(Step),
+            Key.OemOpenBrackets=>Handle(()=>JumpChapter(-1)),
+            Key.OemCloseBrackets=>Handle(()=>JumpChapter(1)),
             _=>false
         };
+    }
+
+    private void UndoSeek()
+    {
+        if (!loaded || Duration <= 0) return;
+        if (peer != null && (!ready || !BothReady || !CanControl))
+        {
+            Notice("Only the host can control playback.");
+            return;
+        }
+        if (!seekHistory.TryPop(out var pos))
+        {
+            Notice("Nothing to undo");
+            return;
+        }
+        Seek(pos, recordHistory: false);
+        Notice($"Rewound to {Clock(pos, Duration >= 3600000)}");
+    }
+
+    private void JumpChapter(int delta)
+    {
+        if (!loaded || parsedChapters.Length == 0) return;
+        var current = Math.Max(0, player.Time);
+        var target = delta < 0
+            ? ChapterNavigation.FindPrevious(parsedChapters, current)
+            : ChapterNavigation.FindNext(parsedChapters, current);
+        if (target is { } chapter)
+        {
+            Seek(chapter.StartMs);
+            Notice(chapter.Name);
+        }
+        else
+        {
+            Notice(delta < 0 ? "Already at first chapter" : "No next chapter");
+        }
     }
 
     private void Align(Key key)
@@ -273,20 +324,47 @@ public partial class MainWindow
     private async Task Palette()
     {
         var commands=new List<(string Name,string Key,Action Run)> {
-            ("Open file","Ctrl+O",()=>_ = Pick(false)),("Open folder","Ctrl+Shift+O",()=>_ = PickFolder()),
-            ("Room and transfer","",()=>ShowInspector(0)),("Sync and filters","",()=>ShowInspector(1)),
-            ("Media info","",()=>ShowInspector(2)),("Toggle inspector","",ToggleInspector),
-            ("Always on top","T",Pin),("Night Mode","",ToggleNight),
+            ("Open file","Ctrl+O",()=>_ = Pick(false)),
+            ("Open folder","Ctrl+Shift+O",()=>_ = PickFolder()),
+            ("Preferences","Ctrl+,",()=>_ = Settings()),
+            ("Track & Mux Editor","Ctrl+M",()=>_ = OpenTools(false)),
+            ("Room and transfer","",()=>ShowInspector(0)),
+            ("Sync and filters","",()=>ShowInspector(1)),
+            ("Media info","",()=>ShowInspector(2)),
+            ("Toggle inspector","",ToggleInspector),
+            ("Always on top","T",Pin),
+            ("Night Mode","",ToggleNight),
             ("Subtitle appearance","",()=>StyleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)))};
         if(browser.IsVisible) commands.Add(("Search library","Ctrl+F",browser.FocusSearch));
+        else if(!loaded && LibraryView.IsVisible) commands.Add(("Search library","Ctrl+F",FocusLibrarySearch));
         if(loaded) commands.AddRange([
-            ("Play / pause","Space",Toggle),("Toggle fullscreen","F",Fullscreen),("Frame step","E",Step),
-            ("A–B loop","L",Loop),("Save PNG snapshot","Shift+S",Snapshot),("Stats for nerds","I / Tab",ToggleStats),
-            ("Cycle aspect ratio","A",()=>CycleAspect(false)),("Cycle crop","C",()=>CycleAspect(true)),
-            ("Add subtitle file","Ctrl+L",()=>_ = Pick(true)),("Mark sound","Shift+H",()=>Align(Key.H)),
-            ("Mark subtitle","Shift+J",()=>Align(Key.J)),("Align subtitle","Shift+K",()=>Align(Key.K)),
-            ("Reset subtitle timing","",()=>Delay(true,0)),("Reset audio timing","",()=>Delay(false,0)),
-            ("Mute / unmute","M",ToggleMute),("Reset speed","",()=>SelectRate(1))]);
+            ("Play / pause","Space",Toggle),
+            ("Toggle fullscreen","F",Fullscreen),
+            ("Minimal interface","Ctrl+H",Minimal),
+            ("Toggle mini-player","Shift+T",ToggleMiniPlayer),
+            ("Undo last seek","Ctrl+Z",UndoSeek),
+            ("Previous chapter","[",()=>JumpChapter(-1)),
+            ("Next chapter","]",()=>JumpChapter(1)),
+            ("Frame step","E",Step),
+            ("A–B loop","L",Loop),
+            ("Save PNG snapshot","Shift+S",Snapshot),
+            ("Stats for nerds","I / Tab",ToggleStats),
+            ("Cycle aspect ratio","A",()=>CycleAspect(false)),
+            ("Cycle crop","C",()=>CycleAspect(true)),
+            ("Auto-crop black bars","",()=>_ = RunAutoCropAsync(manual:true)),
+            ("Add subtitle file","Ctrl+L",()=>_ = Pick(true)),
+            ("Mark sound","Shift+H",()=>Align(Key.H)),
+            ("Mark subtitle","Shift+J",()=>Align(Key.J)),
+            ("Align subtitle","Shift+K",()=>Align(Key.K)),
+            ("Reset subtitle timing","",()=>Delay(true,0)),
+            ("Reset audio timing","",()=>Delay(false,0)),
+            ("Mute / unmute","M",ToggleMute),
+            ("Reset speed","",()=>SelectRate(1))]);
+        if(IsSeries) commands.AddRange([
+            ("Next episode","Shift+N",()=>NavigateEpisode(1)),
+            ("Previous episode","Shift+P",()=>NavigateEpisode(-1)),
+            ("Episode drawer","Shift+E",ToggleDrawer)]);
+        if(loaded && peer == null) commands.Add(("Return to library","",ReturnToLibrary));
         if(ready) commands.Add(("Sync now","",()=>Intent("sync")));
         var choice=await new CommandPalette(commands.Select(c=>(c.Name,c.Key)).ToArray()).ShowDialog<string?>(this);
         if(!closed && choice!=null) commands.First(c=>c.Name==choice).Run();

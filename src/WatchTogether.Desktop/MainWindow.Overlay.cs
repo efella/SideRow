@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 
@@ -48,6 +49,9 @@ public partial class MainWindow
         // VideoView hosts this content in a separate native surface above VLC.
         // Some VideoView descendants route through the logical content root
         // without reaching the floating Window. Handled events short-circuit.
+        DragDrop.SetAllowDrop(Overlay, true);
+        Overlay.AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        Overlay.AddHandler(DragDrop.DropEvent, OnDrop);
         Overlay.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Overlay.AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, true);
         Overlay.AttachedToVisualTree += (_, _) => BindSurface(OverlayWindow);
@@ -75,6 +79,8 @@ public partial class MainWindow
         if (boundSurface == surface) return;
         if (boundSurface != null)
         {
+            boundSurface.RemoveHandler(DragDrop.DragOverEvent, OnDragOver);
+            boundSurface.RemoveHandler(DragDrop.DropEvent, OnDrop);
             boundSurface.RemoveHandler(KeyDownEvent, OnShortcut);
             boundSurface.RemoveHandler(KeyUpEvent, ReleaseKey);
             boundSurface.Deactivated -= LeaveSurface;
@@ -82,6 +88,9 @@ public partial class MainWindow
         }
         boundSurface = surface == this ? null : surface;
         if (boundSurface == null) return;
+        DragDrop.SetAllowDrop(boundSurface, true);
+        boundSurface.AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        boundSurface.AddHandler(DragDrop.DropEvent, OnDrop);
         boundSurface.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         boundSurface.AddHandler(KeyUpEvent, ReleaseKey, RoutingStrategies.Tunnel, true);
         boundSurface.Deactivated += LeaveSurface;

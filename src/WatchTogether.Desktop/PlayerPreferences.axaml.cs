@@ -100,6 +100,7 @@ public partial class PlayerPreferences : Window
         SubtitleChoice.Text = string.Join(", ", current.Subtitles);
         EncodingChoice.SelectedItem = FindChoice(Encodings, current.Encoding, 0);
         NightChoice.IsChecked = current.Night;
+        AutoCropChoice.IsChecked = current.AutoCropBlackBars;
         RememberChoice.IsChecked = current.Remember;
         UpdateVersion.Text = $"Updates · v{UpdateChecker.CurrentVersion}";
         AutomaticUpdates.IsChecked = current.CheckForUpdatesOnStartup;
@@ -365,6 +366,7 @@ public partial class PlayerPreferences : Window
             Subtitles = subtitles,
             Encoding = (EncodingChoice.SelectedItem as Choice<int>)?.Value ?? 0,
             Night = NightChoice.IsChecked == true,
+            AutoCropBlackBars = AutoCropChoice.IsChecked == true,
             CheckForUpdatesOnStartup = AutomaticUpdates.IsChecked == true,
             Remember = RememberChoice.IsChecked == true,
             EmbedBeforeSend=EmbedChoice.IsChecked==true,
