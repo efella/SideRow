@@ -1,4 +1,4 @@
-# WatchTogether 5.2.0 third-party licenses
+# WatchTogether 5.3.0 third-party licenses
 
 The [MIT license](LICENSE) covers WatchTogether's own code. The components below retain their respective licenses. Additional notices are in `packaging/licenses/` in the repository and `licenses/` beside this file in distributions. Only the native assets matching the target platform ship in each package.
 

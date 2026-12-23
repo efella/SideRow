@@ -18,7 +18,7 @@ Under **Preferences → Tools**, you can point WatchTogether to an existing FFmp
 
 - Container mode can be **Keep original**, **Always MKV**, or **Always MP4 faststart**. **Keep original** switches to MKV when embedding into AVI, TS, or WebM. MP4 can drop ASS formatting, so stick to MKV for styled text or image-based subtitles.
 - After a successful local replacement, **Keep** leaves sidecar files where they are and hides matching embedded duplicates during playback. The other cleanup choices send newly embedded sidecars to the Recycle Bin or Trash, or move them into `_original_subs/`. Shared sidecar files are left untouched.
-- Run 5.2.0 on every device for season transfers. The sender prepares one video at a time, starting with the selected episode, so the total byte count is an estimate until each merged file is ready. Cancelling leaves already-completed local replacements and verified downloads in place.
+- Run 5.3.0 on every device for season transfers. The sender prepares one video at a time, starting with the selected episode, so the total byte count is an estimate until each merged file is ready. Cancelling leaves already-completed local replacements and verified downloads in place.
 
 ## Watching together
 

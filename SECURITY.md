@@ -23,9 +23,9 @@ Direct subtitle sharing (`subOnly`) accepts only `.srt`, `.ass`, `.ssa`, and `.v
 
 ## Verify downloads
 
-Windows releases are currently unsigned, and macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.2.0 publishes a combined `SHA256SUMS` file; for releases that ship individual `.sha256` files, use the matching file instead.
+Windows releases are currently unsigned, and macOS builds use ad hoc signing by default. Before opening an installer or archive, compare its full SHA-256 digest with the entry for that exact filename on the release page. Version 5.3.0 publishes a combined `SHA256SUMS` file; for releases that ship individual `.sha256` files, use the matching file instead.
 
-- Windows PowerShell: `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64.zip`
-- macOS Terminal: `shasum -a 256 WatchTogether-5.2.0-macos-arm64.zip`
+- Windows PowerShell: `Get-FileHash -Algorithm SHA256 .\WatchTogether-5.3.0-win-x64.zip`
+- macOS Terminal: `shasum -a 256 WatchTogether-5.3.0-macos-arm64.zip`
 
 Substitute your downloaded filename, and do not run the file if the digest differs.

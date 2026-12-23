@@ -65,12 +65,12 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 
 ## Download
 
-Get the latest build (`v5.2.0`) from [GitHub Releases](https://github.com/efella/WatchTogether/releases/latest). Everyone in the room should run the same version.
+Get the latest build (`v5.3.0`) from [GitHub Releases](https://github.com/efella/WatchTogether/releases/latest). Everyone in the room should run the same version.
 
 | Platform | Recommended | Alternative |
 | --- | --- | --- |
-| Windows (x64) | [WatchTogether-5.2.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64-Setup.exe) (installer) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-win-x64.zip) |
-| macOS (Apple Silicon) | [WatchTogether-5.2.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.dmg) (DMG) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.2.0/WatchTogether-5.2.0-macos-arm64.zip) |
+| Windows (x64) | [WatchTogether-5.3.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-win-x64-Setup.exe) (installer) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-win-x64.zip) |
+| macOS (Apple Silicon) | [WatchTogether-5.3.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-macos-arm64.dmg) (DMG) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-macos-arm64.zip) |
 
 Both Windows downloads include the Microsoft Visual C++ runtime needed by Iroh and `subbs-core`. If you use the Windows portable ZIP, extract the full archive before running `WatchTogether.Desktop.exe`.
 
@@ -106,16 +106,16 @@ For transfer recovery, frame comparison, subtitle timing, and the full shortcut 
 
 <br />
 
-Releases are currently unsigned. Before opening an installer or archive, compare its SHA-256 digest with the matching entry in [`SHA256SUMS`](https://github.com/efella/WatchTogether/releases/download/v5.2.0/SHA256SUMS) on the [v5.2.0 release page](https://github.com/efella/WatchTogether/releases/tag/v5.2.0).
+Releases are currently unsigned. Before opening an installer or archive, compare its SHA-256 digest with the matching entry in [`SHA256SUMS`](https://github.com/efella/WatchTogether/releases/download/v5.3.0/SHA256SUMS) on the [v5.3.0 release page](https://github.com/efella/WatchTogether/releases/tag/v5.3.0).
 
 ```powershell
 # Windows PowerShell
-Get-FileHash -Algorithm SHA256 .\WatchTogether-5.2.0-win-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\WatchTogether-5.3.0-win-x64-Setup.exe
 ```
 
 ```sh
 # macOS Terminal
-shasum -a 256 WatchTogether-5.2.0-macos-arm64.dmg
+shasum -a 256 WatchTogether-5.3.0-macos-arm64.dmg
 ```
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and invite privacy guidance.
@@ -153,13 +153,13 @@ Building from source requires the .NET 10 SDK, Node.js 24, and stable Rust. Run 
 
 ```powershell
 # Windows x64 (requires MSVC x64 CRT redistributables + Inno Setup 6)
-./packaging/Build-Windows.ps1 -Version 5.2.0 -RequireInstaller
+./packaging/Build-Windows.ps1 -Version 5.3.0 -RequireInstaller
 ```
 
 ```sh
 # macOS Apple Silicon (requires Xcode Command Line Tools + arm64 .NET & Node.js 24)
 rustup target add aarch64-apple-darwin
-./packaging/Build-Mac.sh --version 5.2.0
+./packaging/Build-Mac.sh --version 5.3.0
 ```
 
 | Directory | Purpose |

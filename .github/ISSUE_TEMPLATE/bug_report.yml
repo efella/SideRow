@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: WatchTogether version
-      placeholder: v5.2.0
+      placeholder: v5.3.0
     validations:
       required: true
   - type: dropdown
