@@ -714,14 +714,40 @@ internal static class UpdateInstaller
             throw new InvalidDataException(errorMessage);
     }
 
+    internal static string BuildWindowsInstallerArguments(bool autoLaunch = true) =>
+        autoLaunch
+            ? "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /AUTOLAUNCH=1"
+            : "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS";
+
+    internal static ProcessStartInfo BuildWindowsInstallerStartInfo(string setupPath, bool autoLaunch = true) =>
+        new(setupPath, BuildWindowsInstallerArguments(autoLaunch))
+        {
+            UseShellExecute = true
+        };
+
+    internal static async Task<bool> ExecuteInstallHandoffAsync(
+        Func<Task> prepareForExitAsync,
+        Action launchInstaller,
+        Action? onLaunchFailed = null)
+    {
+        await prepareForExitAsync();
+        try
+        {
+            launchInstaller();
+            return true;
+        }
+        catch (Exception)
+        {
+            onLaunchFailed?.Invoke();
+            return false;
+        }
+    }
+
     internal static void LaunchPreparedUpdate(PreparedUpdate prepared)
     {
         if (prepared.Kind == UpdateInstallKind.WindowsInstaller)
         {
-            var psi = new ProcessStartInfo(prepared.PackagePath, "/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /NORESTART")
-            {
-                UseShellExecute = true
-            };
+            var psi = BuildWindowsInstallerStartInfo(prepared.PackagePath, autoLaunch: true);
             _ = Process.Start(psi) ?? throw new IOException("Could not start installer.");
             return;
         }

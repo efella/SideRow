@@ -91,7 +91,15 @@ internal sealed class RoomPeer : IDisposable
         if (disposed) return;
         disposed = true;
         output.Writer.TryComplete();
-        try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { }
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(1500);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         process.Dispose();
     }
 }

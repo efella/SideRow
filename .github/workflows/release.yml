@@ -328,6 +328,7 @@ jobs:
           - Fixed `Invalid transfer metadata` errors when sending episodes or seasons from folders with more than 32 sidecar subtitle or audio files. Companion files are now deduplicated, validated, prioritized by preferred language, and capped safely per episode (32) and per season (1024 total files).
           - Omitted `subOnly` on regular video and season transfer offers so `v5.3.1` rooms remain wire-compatible with `v5.2.0` peers.
           - Kept the Room inspector scroll position stable when starting or cancelling transfers.
+          - Improved Windows in-app updates so background processes close cleanly, the installer runs with a compact silent progress bar (no setup wizard prompts), and WatchTogether relaunches automatically when finished.
 
           ---
 

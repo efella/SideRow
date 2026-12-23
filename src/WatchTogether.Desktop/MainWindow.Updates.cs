@@ -274,9 +274,9 @@ public partial class MainWindow
         }
     }
 
-    private Task ApplyPreparedUpdateAndExitAsync()
+    private async Task ApplyPreparedUpdateAndExitAsync()
     {
-        if (closed || pendingPreparedUpdate == null) return Task.CompletedTask;
+        if (closed || pendingPreparedUpdate == null) return;
 
         var prepared = pendingPreparedUpdate;
         updateState = UpdateBannerState.Applying;
@@ -284,33 +284,47 @@ public partial class MainWindow
         updateStatusMessage = "Installing update and restarting…";
         RefreshUpdateBanner();
 
-        EndUpload();
-        SavePlayback();
-        CaptureWindowPlacement();
-        FlushSettingsSave(force: true);
-        if (settingsEnabled) MediaIdentity.Save(IndexPath);
+        var launched = await UpdateInstaller.ExecuteInstallHandoffAsync(
+            prepareForExitAsync: async () =>
+            {
+                CancelAutoCrop();
+                EndUpload();
+                SavePlayback();
+                CaptureWindowPlacement();
+                FlushSettingsSave(force: true);
+                pulse.Stop();
+                hashing?.Cancel();
+                indexCancel.Cancel();
+                browser.Cancel();
+                if (settingsEnabled) MediaIdentity.Save(IndexPath);
+                await DisposeDiscordPresenceAsync();
+                peer?.Dispose();
+                peer = null;
+                await Task.Yield();
+                await Task.Run(player.Stop);
+                ReleasePlaybackMedia(player);
+                await browser.StopParser();
+                Video.MediaPlayer = null;
+                App.ReleaseInstanceMutex();
+            },
+            launchInstaller: () => UpdateInstaller.LaunchPreparedUpdate(prepared),
+            onLaunchFailed: () =>
+            {
+                App.AcquireInstanceMutex();
+                pendingPreparedUpdate = null;
+                UpdateInstaller.CleanupPreparedUpdate(prepared);
+                SetLoaded(false);
+                Video.IsVisible = false;
+                EmptyState.IsVisible = true;
+                updateState = UpdateBannerState.Error;
+                updateStatusMessage = "Update could not be applied automatically.";
+                RefreshUpdateBanner();
+            });
 
-        App.ReleaseInstanceMutex();
-        try
-        {
-            UpdateInstaller.LaunchPreparedUpdate(prepared);
-        }
-        catch (Exception)
-        {
-            App.AcquireInstanceMutex();
-            pendingPreparedUpdate = null;
-            UpdateInstaller.CleanupPreparedUpdate(prepared);
-            updateState = UpdateBannerState.Error;
-            updateStatusMessage = "Update could not be applied automatically.";
-            RefreshUpdateBanner();
-            return Task.CompletedTask;
-        }
+        if (!launched) return;
 
         pendingPreparedUpdate = null;
-        peer?.Dispose();
-        peer = null;
         Close();
-        return Task.CompletedTask;
     }
 
     private void RefreshUpdateBanner()

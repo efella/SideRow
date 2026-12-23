@@ -55,6 +55,7 @@ internal static class UpdateChecks
         CheckMacEligibilityAndPlist();
         await CheckLoopbackDownloadAndVerification();
         await CheckSwapScriptsAndDryRuns();
+        await CheckWindowsInstallerArgumentsAndHandoff();
     }
 
     private static async Task CheckSha256SumsParsingAndVerification()
@@ -631,5 +632,51 @@ internal static class UpdateChecks
         {
             root.Delete(recursive: true);
         }
+    }
+
+    private static async Task CheckWindowsInstallerArgumentsAndHandoff()
+    {
+        const string expectedSilentArgs = "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /AUTOLAUNCH=1";
+        var autoArgs = UpdateInstaller.BuildWindowsInstallerArguments(autoLaunch: true);
+        Require(autoArgs == expectedSilentArgs, $"expected '{expectedSilentArgs}', got '{autoArgs}'");
+        Require(!autoArgs.Contains("/VERYSILENT", StringComparison.OrdinalIgnoreCase), "must never use /VERYSILENT");
+
+        var externalArgs = UpdateInstaller.BuildWindowsInstallerArguments(autoLaunch: false);
+        Require(externalArgs == "/SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS",
+            $"unexpected non-autolaunch args '{externalArgs}'");
+        Require(!externalArgs.Contains("AUTOLAUNCH", StringComparison.OrdinalIgnoreCase), "external args omit AUTOLAUNCH");
+
+        const string setupPath = @"C:\Temp\WatchTogether-5.3.1-win-x64-Setup.exe";
+        var psi = UpdateInstaller.BuildWindowsInstallerStartInfo(setupPath);
+        Require(psi.FileName == setupPath && psi.Arguments == expectedSilentArgs && psi.UseShellExecute,
+            "BuildWindowsInstallerStartInfo fields");
+
+        var happyOrder = new List<string>();
+        var happyOk = await UpdateInstaller.ExecuteInstallHandoffAsync(
+            prepareForExitAsync: async () =>
+            {
+                await Task.Yield();
+                happyOrder.Add("shutdown");
+            },
+            launchInstaller: () => happyOrder.Add("launch"),
+            onLaunchFailed: () => happyOrder.Add("failed"));
+        Require(happyOk && happyOrder.SequenceEqual(["shutdown", "launch"]),
+            $"handoff happy order was [{string.Join(", ", happyOrder)}]");
+
+        var failOrder = new List<string>();
+        var failOk = await UpdateInstaller.ExecuteInstallHandoffAsync(
+            prepareForExitAsync: () =>
+            {
+                failOrder.Add("shutdown");
+                return Task.CompletedTask;
+            },
+            launchInstaller: () =>
+            {
+                failOrder.Add("launch");
+                throw new IOException("launch failed");
+            },
+            onLaunchFailed: () => failOrder.Add("failed"));
+        Require(!failOk && failOrder.SequenceEqual(["shutdown", "launch", "failed"]),
+            $"handoff fail order was [{string.Join(", ", failOrder)}]");
     }
 }
