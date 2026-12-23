@@ -5,7 +5,7 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const {randomBytes}=require('node:crypto');
 const {createPreview}=require('./preview.cjs');
 const {advance,prepareSeason,receiveSeason,LIMIT}=require('./season.cjs');
-const {CHUNK,validate,prepare,openStore,order,sha,readAt,sizeOf,requireOk:check,safeName}=require('./storage.cjs');
+const {CHUNK,MAX_SUBTITLE_SHARE_SIZE,validate,prepare,openStore,openSubtitleStore,order,sha,readAt,sizeOf,requireOk:check,safeName,safeSubtitleName}=require('./storage.cjs');
 const protocol=[...Buffer.from('watch-together/files/1')];
 const slice=65536;
 const hex=s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s);
@@ -114,7 +114,8 @@ function createBulk(emit,control,settings) {
     }
     emit('transfer',{state,detail,id:j.id,sender:j.sender,title:j.name,subs:j.subs||0,
       total:j.total||0,done,speed:Math.round(j.speed),canRelay:!!j.blocked && !j.allowed && !j.paused && state!=='idle' && !settings().local,
-      route:j.route||'',threshold:j.threshold||0,count:j.count||0,current:j.current??-1,episodePercent:j.episodePercent||0,...extra});
+      route:j.route||'',threshold:j.threshold||0,count:j.count||0,current:j.current??-1,episodePercent:j.episodePercent||0,
+      subOnly:!!j.subOnly,fromPeerId:peerId,...extra});
   }
   function clear(j,message) {
     if(job!==j) return;
@@ -141,20 +142,29 @@ function createBulk(emit,control,settings) {
   }
   function announce(j) {
     if(!j.manifest || !online || j!==job) return;
-    signal(j,'offer',{transient:!!(j.shared?.group||j.shared?.temporary),name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start});
-    report(j,'offered','Waiting for your partner to choose a folder.');
+    signal(j,'offer',{transient:!!(j.shared?.group||j.shared?.temporary||j.subOnly),subOnly:!!j.subOnly,name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start});
+    report(j,'offered',j.subOnly?'Sharing subtitle…':'Waiting for your partner to choose a folder.');
   }
   async function offer(cmd) {
     check(!job && online && (Array.isArray(cmd.paths)||Array.isArray(cmd.season)));
-    const j=job={sender:true,id:'',paths:cmd.paths,cap:uploadCap(cmd.cap),shared:cmd.shared};
+    const subOnly=cmd.subOnly===true;
+    const j=job={sender:true,subOnly,id:'',paths:cmd.paths,cap:uploadCap(cmd.cap),shared:cmd.shared};
     const once=fn=>j.shared?j.shared.once(fn):fn();
     if(scheduler) scheduler.cap=j.cap;
-    report(j,'preparing','Hashing the selected files…');
+    report(j,'preparing',subOnly?'Preparing subtitle…':'Hashing the selected files…');
     let last=0;
     const progress=(n,size)=>{
       if(job!==j && !j.shared?.ids.size) throw networkError();
       if(Date.now()-last>400) {report(j,'preparing','Preparing files… '+Math.floor(n/size*100)+'%');last=Date.now();}
     };
+    if(subOnly) {
+      check(Array.isArray(cmd.paths) && cmd.paths.length===1);
+      const m=await once(()=>prepare(j.paths,progress,cmd.names,false,{subOnly:true})).catch(e=>{if(job===j) fail(j,e);});
+      if(job!==j || !m) return;
+      Object.assign(j,{manifest:m,id:sha(bytes(m)),name:m.files[0].name,subs:1,total:total(m)});
+      announce(j);
+      return;
+    }
     if(cmd.season) {
       const plan=await once(()=>prepareSeason(cmd,progress)).catch(e=>{if(job===j) fail(j,e);});
       if(job!==j || !plan) return;
@@ -440,6 +450,44 @@ function createBulk(emit,control,settings) {
       job=null;
       return;
     }
+    if(j.subOnly) {
+      check(original.subOnly===true);
+      validate(original);
+      check(original.files[0].name===j.name && total(original)===j.offerSize);
+      j.total=total(original);
+      started(j,a);
+      report(j,'checking','Checking subtitle…');
+      const store=await openSubtitleStore(j.directory,original,()=>alive(a));
+      try {
+        const todo=order(original).filter(([f,i])=>!store.has(f,i));
+        j.done=j.total-todo.reduce((n,[f,i])=>n+sizeOf(original.files[f],i),0);
+        report(j,j.paused?'paused':'moving');
+        while(todo.length) {
+          await waitPaused(j,a);
+          const [f,i]=todo.shift();
+          await sendBlock(send,bytes({f,i,done:j.done}));
+          const data=Buffer.allocUnsafe(sizeOf(original.files[f],i));
+          for(let off=0;off<data.length;off+=slice) {
+            await waitPaused(j,a);
+            data.set(await recv.readExact(Math.min(slice,data.length-off)),off);
+            progress(j,a,Math.min(off+slice,data.length));
+          }
+          alive(a);
+          await store.put(f,i,data);
+          j.done+=data.length;
+          report(j,j.paused?'paused':'moving');
+        }
+        await waitPaused(j,a);
+        const files=await store.finish();
+        alive(a);
+        await sendBlock(send,bytes({finish:true}));
+        await timed(a.conn.closed(),3000).catch(()=>{});
+        alive(a);
+        report(j,'received','Subtitle received.',{files});
+        job=null;
+        return;
+      } finally {await store.close();}
+    }
     validate(original);
     check(original.files[0].name===j.name && total(original)===j.offerSize && original.files.length===j.subs+1);
     const m=j.include?original:{files:original.files.slice(0,1)};
@@ -508,6 +556,16 @@ function createBulk(emit,control,settings) {
     let j=job;
     if(msg.kind==='offer') {
       if(j && (j.sender || j.id!==msg.id)) {signal(msg,'busy');return;}
+      if(msg.subOnly===true) {
+        safeSubtitleName(msg.name);
+        check((msg.count??0)===0 && Number.isSafeInteger(msg.total) && msg.total>0 && msg.total<=MAX_SUBTITLE_SHARE_SIZE);
+        if(!j) j=job={sender:false,subOnly:true,transient:true,id:msg.id,name:msg.name,total:msg.total,offerSize:msg.total,subs:1,count:0,start:0};
+        j.observed=observed;
+        j.paused=j.paused || msg.paused===true;
+        if(j.directory) acceptOffer(j);
+        else report(j,'incoming','Incoming subtitle.');
+        return;
+      }
       safeName(msg.name,0);
       const count=msg.count??0;
       check(Number.isInteger(count) && count>=0 && count<=LIMIT &&
@@ -527,9 +585,9 @@ function createBulk(emit,control,settings) {
       case 'cancel': clear(j,'Partner stopped the transfer. Partial files kept.'); break;
       case 'accept':
         if(!j.sender || !j.manifest) break;
-        j.include=msg.subs===true;
-        j.threshold=Number.isInteger(msg.threshold) && msg.threshold>0 && msg.threshold<100?msg.threshold:0;
-        j.total=j.count?(j.include?j.size:j.videoSize)+(j.adjustment??0):(j.include?total(j.manifest):j.manifest.files[0].size);
+        j.include=j.subOnly?false:msg.subs===true;
+        j.threshold=j.subOnly?0:Number.isInteger(msg.threshold) && msg.threshold>0 && msg.threshold<100?msg.threshold:0;
+        j.total=j.subOnly?j.manifest.files[0].size:j.count?(j.include?j.size:j.videoSize)+(j.adjustment??0):(j.include?total(j.manifest):j.manifest.files[0].size);
         j.observed=observed;
         j.accepted=true;
         if(j.paused || msg.paused===true) pause(j,true);

@@ -300,7 +300,7 @@ async function serve(conn) {
       if(msg.roster) {if(!host) emit('roster',msg.roster);continue;}
       if(msg.kicked && !host) {pinned=null;expires=0;emit('kicked');break;}
       if(msg.bulk) {
-        if(host && msg.bulk.kind==='offer' && (sessions.size>1 || batch)) {
+        if(host && msg.bulk.kind==='offer' && ((sessions.size>1 && !msg.bulk.subOnly) || batch)) {
           queue(session,{epoch,bulk:{kind:'busy',id:msg.bulk.id}});
         } else link.bulk.message(msg.bulk,typeof msg.observed==='string'?msg.observed:'');
         continue;

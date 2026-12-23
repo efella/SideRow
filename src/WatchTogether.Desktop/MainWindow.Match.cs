@@ -10,7 +10,7 @@ public partial class MainWindow
 {
     private string singleManifest="",matchingFile="",lastLocated="",remoteTitle="",remoteToken="",remoteQuick="",remoteManifest="";
     private double remoteFps;
-    private bool localOverride,remoteOverride,remoteBinge=true;
+    private bool localOverride,remoteOverride,remoteBinge=true,manualOffsetExpanded;
     private int offsetMs;
     private long offsetDue;
     private readonly CancellationTokenSource indexCancel=new();
@@ -55,9 +55,12 @@ public partial class MainWindow
             if(!localOverride) PauseRoom();
             nextBeat=0;
         };
+        OffsetDisclosure.Click+=(_,_)=>{manualOffsetExpanded=true;RestoreFocus();};
+        OffsetMinus.Click+=(_,_)=>{SetOffset(offsetMs-100);RestoreFocus();};
+        OffsetPlus.Click+=(_,_)=>{SetOffset(offsetMs+100);RestoreFocus();};
         SyncOffset.Scrub+=n=>SetOffset(offsetMs+n*100);
         SyncOffset.ResetRequested+=()=>SetOffset(0);
-        ResetOffset.Click+=(_,_)=>SetOffset(0);
+        ResetOffset.Click+=(_,_)=>{SetOffset(0);RestoreFocus();};
         CompareButton.Click+=async (_,_)=>await ShareFrame();
     }
 
@@ -218,6 +221,7 @@ public partial class MainWindow
     private void ClearComparison()
     {
         remoteOverride=localOverride=false;
+        manualOffsetExpanded=false;
         offsetMs=0;offsetDue=0;
         matchingFile=lastLocated="";
         ClearStills();
@@ -283,7 +287,7 @@ public partial class MainWindow
 
     private void SetOffset(int ms)
     {
-        offsetMs=Math.Clamp(ms,-30000,30000);
+        offsetMs=TimelineSync.ClampManualOffsetMs(ms);
         offsetDue=Now+120;
         SyncOffset.Text=$"{offsetMs/1000d:+0.0;-0.0;0.0} s";
     }
@@ -338,7 +342,9 @@ public partial class MainWindow
         OverrideMatch.IsVisible=state=="Mismatch";
         OverrideMatch.Content=!localOverride?"Play anyway":ready?"Stop override":remoteOverride?"Play anyway":"Waiting · Cancel";
         if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content="Accept play anyway";
-        OffsetRow.IsVisible=!(host && Group) && (Group || state is "Compatible" or "Mismatch" || offsetMs!=0);
+        OffsetDisclosure.IsVisible=TimelineSync.ShouldShowOffsetDisclosure(host && Group,Group,state,offsetMs,manualOffsetExpanded);
+        OffsetRow.IsVisible=TimelineSync.ShouldShowOffsetControls(host && Group,Group,state,offsetMs,manualOffsetExpanded);
+        ResetOffset.IsEnabled=offsetMs!=0;
         SyncOffset.Text=$"{offsetMs/1000d:+0.0;-0.0;0.0} s";
         CompareButton.IsVisible=ready && state!="Exact Match";
         if(!ready && Stills.IsVisible) ClearStills();

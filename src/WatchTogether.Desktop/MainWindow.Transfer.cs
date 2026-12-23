@@ -7,10 +7,203 @@ public partial class MainWindow
 {
     private sealed record TransferStatus(string State = "idle", string Detail = "", string Id = "",
         string Title = "", bool Sender = false, int Subs = 0, long Total = 0, long Done = 0,
-        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null,string VideoHash="");
+        long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null,string VideoHash="",
+        bool SubOnly = false, string FromPeerId = "");
 
     private TransferStatus transfer = new();
     private bool enablingEarly;
+    private bool subtitleTransferActive;
+
+    private bool CanShareSubtitle =>
+        epoch != "" && !subtitleTransferActive && !operations.Busy && !replacing &&
+        embedQueue == null && transfer.State is "idle" or "sent" or "received" &&
+        (!host || guests.Count > 0);
+
+    private void SetupSubtitleSharing()
+    {
+        ShareSubtitleButton.Click += async (_, _) => { await ShareSubtitleAsync(pickFile: false); RestoreFocus(); };
+        ShareSubMenu.Click += async (_, _) => await ShareSubtitleAsync(pickFile: false);
+        ShareSubFileMenu.Click += async (_, _) => await ShareSubtitleAsync(pickFile: true);
+        UpdateShareSubtitleUi();
+    }
+
+    private void UpdateShareSubtitleUi()
+    {
+        var connected = epoch != "";
+        var allowed = CanShareSubtitle;
+        ShareSubtitleButton.IsVisible = connected;
+        ShareSubtitleButton.IsEnabled = allowed;
+        ShareSubMenu.IsEnabled = allowed;
+        ShareSubFileMenu.IsEnabled = allowed;
+        RoomActionRow.IsVisible = connected && (ReadyCheckButton.IsVisible || ShareSubtitleButton.IsVisible);
+    }
+
+    private async Task ShareSubtitleAsync(bool pickFile)
+    {
+        if (!CanShareSubtitle)
+        {
+            Notice("Cannot share a subtitle right now.");
+            return;
+        }
+
+        string? filePath = null;
+        if (!pickFile)
+        {
+            filePath = sidecars.LastOrDefault(p => File.Exists(p) && SubtitleShare.IsAllowedExtension(p));
+        }
+
+        if (string.IsNullOrEmpty(filePath))
+        {
+            var picked = await StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = "Share subtitle file with room",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("Subtitles")
+                {
+                    Patterns = SubtitleShare.AllowedExtensions.Select(ext => "*" + ext).ToArray()
+                }]
+            });
+            filePath = picked.FirstOrDefault()?.TryGetLocalPath();
+            if (string.IsNullOrEmpty(filePath) || closed) return;
+        }
+
+        SendSubtitleFile(filePath, excludePeerId: null);
+    }
+
+    private void SendSubtitleFile(string filePath, string? excludePeerId)
+    {
+        if (peer == null || epoch == "") return;
+        if (!SubtitleShare.TryValidateFileForSend(filePath, out var error))
+        {
+            if (!string.IsNullOrEmpty(error)) Notice(error);
+            return;
+        }
+
+        var rawName = Path.GetFileName(filePath);
+        if (!SubtitleShare.TrySanitizeFileName(rawName, out var shareName))
+        {
+            var ext = Path.GetExtension(filePath).ToLowerInvariant();
+            shareName = "shared" + (SubtitleShare.IsAllowedExtension(ext) ? ext : ".srt");
+        }
+
+        string[]? targets = null;
+        if (host && excludePeerId != null)
+        {
+            targets = guests.Keys.Where(id => id != excludePeerId).ToArray();
+            if (targets.Length == 0) return;
+        }
+
+        subtitleTransferActive = true;
+        UpdateShareSubtitleUi();
+        peer.Send(new
+        {
+            op = "transfer",
+            action = "offer",
+            subOnly = true,
+            paths = new[] { filePath },
+            names = new[] { shareName },
+            targets,
+            cap = UploadLimit.Value ?? 0
+        });
+        if (excludePeerId == null)
+            Notice($"Sharing {shareName}…");
+    }
+
+    private void HandleSubtitleTransfer(TransferStatus next)
+    {
+        switch (next.State)
+        {
+            case "incoming":
+                if (!SubtitleShare.TrySanitizeFileName(next.Title, out _) || !SubtitleShare.IsValidSize(next.Total))
+                {
+                    peer?.Send(new { op = "transfer", action = "cancel", peerId = next.FromPeerId });
+                    Notice("Rejected invalid shared subtitle.");
+                    return;
+                }
+                var subDir = SubtitleShare.GetReceivedSubtitlesDirectory(testStorage ?? ToolPlatform.DataRoot);
+                try
+                {
+                    Directory.CreateDirectory(subDir);
+                }
+                catch (Exception)
+                {
+                    peer?.Send(new { op = "transfer", action = "cancel", peerId = next.FromPeerId });
+                    Notice("Unable to save shared subtitle.");
+                    return;
+                }
+                subtitleTransferActive = true;
+                UpdateShareSubtitleUi();
+                peer?.Send(new
+                {
+                    op = "transfer",
+                    action = "save",
+                    peerId = next.FromPeerId,
+                    directory = subDir,
+                    id = next.Id,
+                    include = false,
+                    threshold = 0
+                });
+                break;
+
+            case "sent":
+                subtitleTransferActive = false;
+                UpdateShareSubtitleUi();
+                Notice("Shared subtitle with room.");
+                break;
+
+            case "received":
+                subtitleTransferActive = false;
+                UpdateShareSubtitleUi();
+                var dir = SubtitleShare.GetReceivedSubtitlesDirectory(testStorage ?? ToolPlatform.DataRoot);
+                var receivedFile = next.Files?.FirstOrDefault();
+                if (!SubtitleShare.TryValidateReceivedFile(receivedFile, dir, out var safePath))
+                {
+                    Notice("Received subtitle failed validation.");
+                    return;
+                }
+                var senderName = members.FirstOrDefault(m => m.PeerId == next.FromPeerId)?.Name
+                    ?? (host ? "Guest" : "Host");
+                if (loaded && !closed)
+                {
+                    if (!sidecars.Contains(safePath, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+                    {
+                        if (player.AddSlave(LibVLCSharp.Shared.MediaSlaveType.Subtitle, new Uri(PlaybackPath(safePath)).AbsoluteUri, true))
+                        {
+                            chooseSubs = false;
+                            sidecars.Add(safePath);
+                            Notice($"Loaded subtitle from {senderName}");
+                        }
+                        else
+                        {
+                            Notice("Could not attach shared subtitle.");
+                        }
+                    }
+                    else
+                    {
+                        Notice($"Loaded subtitle from {senderName}");
+                    }
+                }
+                else
+                {
+                    Notice($"Received subtitle from {senderName}");
+                }
+                if (host && guests.Count > 1 && !string.IsNullOrEmpty(next.FromPeerId))
+                    SendSubtitleFile(safePath, excludePeerId: next.FromPeerId);
+                break;
+
+            case "idle":
+                subtitleTransferActive = false;
+                UpdateShareSubtitleUi();
+                if (!string.IsNullOrWhiteSpace(next.Detail))
+                    Notice(next.Detail);
+                break;
+
+            default:
+                subtitleTransferActive = true;
+                UpdateShareSubtitleUi();
+                break;
+        }
+    }
 
     private void SetupTransfers()
     {
@@ -201,6 +394,11 @@ public partial class MainWindow
 
     private void ShowTransfer(TransferStatus next)
     {
+        if (next.SubOnly)
+        {
+            HandleSubtitleTransfer(next);
+            return;
+        }
         if (next.State=="incoming" && transfer.State!="incoming")
         {
             ShowInspector(0);
@@ -276,5 +474,6 @@ public partial class MainWindow
             incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Saved by partner"):next.Detail??"";
         TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
         UpdateEarlyNotice();
+        UpdateShareSubtitleUi();
     }
 }

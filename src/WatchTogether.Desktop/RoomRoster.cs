@@ -44,6 +44,12 @@ public partial class MainWindow
         members=list;
         OnDiscordMembersChanged();
         Participants.Header=ReadySummary+"  ·  Participants";
+        RenderMembers();
+        UpdateReadyCheckUi();
+        UpdateShareSubtitleUi();
+    }
+    void RenderMembers()
+    {
         MemberRows.Children.Clear();
         foreach(var m in members)
         {
@@ -55,7 +61,8 @@ public partial class MainWindow
                 DockPanel.SetDock(kick,Dock.Right);
                 row.Children.Add(kick);
             }
-            row.Children.Add(new TextBlock{Text=$"{m.Name} · {(m.Role=="host"?"Host":m.MatchTier)}{(m.Ready?" ✓":"")}\n{m.RttMs} ms RTT · {m.OffsetMs:+0;-0;0} ms"+(m.TransferProgress>0?$" · {m.TransferProgress}%":""),
+            var readyBadge = ReadyBadgeForMember(m.PeerId);
+            row.Children.Add(new TextBlock{Text=$"{m.Name} · {(m.Role=="host"?"Host":m.MatchTier)}{(m.Ready?" ✓":"")}{readyBadge}\n{m.RttMs} ms RTT · {m.OffsetMs:+0;-0;0} ms"+(m.TransferProgress>0?$" · {m.TransferProgress}%":""),
                 TextTrimming=TextTrimming.CharacterEllipsis,FontSize=12});
             MemberRows.Children.Add(row);
         }
@@ -101,8 +108,12 @@ public partial class MainWindow
     void Depart(string id)
     {
         Ack(id);
+        chatRateLimiter.Remove(id);
         bool primary=guests.Keys.FirstOrDefault()==id;
         if(!guests.Remove(id,out var g)) return;
+        OnGuestDepartedReadyCheck(id);
+        UpdateReadyCheckUi();
+        UpdateShareSubtitleUi();
         sentVideos.Clear();
         if(primary && guests.Count>0)
         {

@@ -16,6 +16,7 @@ const videoTypes=new Map([
 ]);
 const videoType=name=>videoTypes.get(path.extname(name).toLowerCase());
 const isSubtitle=name=>/\.(srt|ass|ssa|vtt)$/i.test(name);
+const MAX_SUBTITLE_SHARE_SIZE = 25 * 1024 * 1024;
 const isAudio=name=>/\.(aac|ac3|eac3|dts|flac|m4a|mka|mp3|ogg|opus|wav|wma|aiff|aif|alac)$/i.test(name);
 const EPISODE_RE=/(?<![\p{L}\p{N}])(?:(?:s(?<season>[0-9]{1,3})[ ._-]*e|(?<season>[0-9]{1,3})x|e(?:p(?:isode)?[ ._-]*)?)(?<number>[0-9]{1,4}))(?:(?:[ ._]*e|[ ._]*-[ ._]*e?)(?<last>[0-9]{1,4}))?(?![\p{L}\p{N}])/iu;
 const RELEASE_TAG_RE=/(?<![\p{L}\p{N}])(?:[0-9]{3,4}[pi]|4k|uhd|hdr10\+?|hdr|dolby[ ._-]?vision|dv|web[ ._-]?(?:dl|rip)|blu[ ._-]?ray|bdrip|brrip|hdtv|dvd(?:rip)?|remux|(?:[xh][ ._-]?)26[45]|hevc|avc|av1|aac|dts(?:[ ._-]?hd)?|truehd|(?:e?ac3|ddp?|atmos)|10[ ._-]?bit|proper|repack|multi|dual[ ._-]?audio)(?![\p{L}\p{N}])/iu;
@@ -25,6 +26,14 @@ function safeName(name, i) {
     !/[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(name) &&
     !/^[. ]|[. ]$|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$) *\./i.test(name) &&
     (i ? (isSubtitle(name) || isAudio(name)) : videoType(name)),'Unsafe or unsupported filename');
+}
+function safeSubtitleName(name) {
+  requireOk(typeof name==='string' && Buffer.byteLength(name)<=180 && name===name.normalize('NFC') &&
+    !name.includes('..') &&
+    !/[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(name) &&
+    !/^[. ]|[. ]$|^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(?: *\..*)?$/i.test(name) &&
+    isSubtitle(name) && path.basename(name, path.extname(name)).trim().length > 0,
+    'Unsafe or unsupported subtitle filename');
 }
 function sanitizeSegment(text,fallback='Media') {
   if(typeof text!=='string') return fallback;
@@ -138,6 +147,14 @@ function planTargetPaths(managedRoot,videoName,companionNames=[],options={}) {
 }
 const maxFileSize=(name,i)=>!i?64*1024**3:isAudio(name)?2*1024**3:16*1024**2;
 function validate(m,listing=false) {
+  if(m?.subOnly===true) {
+    requireOk(Array.isArray(m.files) && m.files.length===1,'Invalid transfer metadata');
+    const f=m.files[0];
+    safeSubtitleName(f.name);
+    requireOk(Number.isSafeInteger(f.size) && f.size>0 && f.size<=MAX_SUBTITLE_SHARE_SIZE &&
+      digest(f.hash) && Array.isArray(f.chunks) && f.chunks.length===Math.ceil(f.size/CHUNK) && f.chunks.every(digest));
+    return;
+  }
   requireOk(Array.isArray(m?.files) && m.files.length>=1 && m.files.length<=33);
   const names = new Set();
   for(const [i,f] of m.files.entries()) {
@@ -171,7 +188,31 @@ async function readAt(handle,position,size) {
   }
   return buf;
 }
-async function prepare(paths,progress=()=>{},names=[],listing=false) {
+async function prepare(paths,progress=()=>{},names=[],listing=false,options={}) {
+  if(options?.subOnly===true) {
+    requireOk(Array.isArray(paths) && paths.length===1,'Invalid transfer metadata');
+    const p=paths[0];
+    const name=(names[0]??path.basename(p)).normalize('NFC');
+    safeSubtitleName(name);
+    requireOk(path.extname(p).toLowerCase()===path.extname(name).toLowerCase(),'Unsupported file extension');
+    const handle=await fs.open(p,'r');
+    try {
+      const {size,mtimeMs}=await handle.stat();
+      requireOk(size>0 && size<=MAX_SUBTITLE_SHARE_SIZE,'Unsupported file size');
+      const hash=createHash('sha256'), chunks=[];
+      for(let pos=0;pos<size;pos+=CHUNK) {
+        progress(pos,size);
+        const data=await readAt(handle,pos,Math.min(CHUNK,size-pos));
+        hash.update(data);
+        chunks.push(sha(data));
+      }
+      const after=await handle.stat();
+      requireOk(size===after.size && mtimeMs===after.mtimeMs,'Source changed');
+      const manifest={subOnly:true,files:[{name,size,hash:hash.digest('hex'),chunks}]};
+      validate(manifest);
+      return manifest;
+    } finally { await handle.close(); }
+  }
   requireOk(paths.length>=1 && paths.length<=33);
   const files=[];
   for(const [i,p] of paths.entries()) {
@@ -467,4 +508,111 @@ async function openStore(directory,m,check=()=>{},reuse=new Map(),listing=false,
     };
   } catch(e) { await close(); throw e; }
 }
-module.exports={videoType,isSubtitle,isAudio,CHUNK,MARKER_FILE,validate,prepare,openStore,order,sha,readAt,sizeOf,requireOk,safeName,sanitizeSegment,parseVideoMeta,planTargetPaths,resolveManagedRoot,isValidMarker};
+async function openSubtitleStore(directory,m,check=()=>{}) {
+  requireOk(m?.subOnly===true,'Invalid transfer metadata');
+  validate(m);
+  const file=m.files[0];
+  try { await fs.mkdir(directory,{recursive:true,mode:0o700}); } catch(e) { if(e.code!=='EEXIST') throw e; }
+  const dirStat=await metadata(directory);
+  requireOk(dirStat?.isDirectory(),'Unsafe destination folder');
+  const base=await fs.realpath(directory);
+  let dest=path.join(base,file.name);
+  const ext=path.extname(file.name);
+  const stem=file.name.slice(0,-ext.length);
+  for(let n=1;n<=99;n++) {
+    const candidate=n===1?path.join(base,file.name):path.join(base,`${stem}.${n}${ext}`);
+    const existing=await metadata(candidate);
+    if(!existing) { dest=candidate; break; }
+    if(existing.isFile() && existing.nlink===1 && existing.size===file.size &&
+      await fileMatchesHash(candidate,file.size,file.hash)) {
+      dest=candidate; break;
+    }
+    if(n===99) dest=path.join(base,`${stem}.${file.hash.slice(0,8)}${ext}`);
+  }
+  requireOk(path.dirname(dest)===base,'Unsafe destination folder');
+  const hashTag=file.hash.slice(0,12);
+  const part=path.join(base,`.${hashTag}.sub.part`), journal=part+'.map';
+  const done=await metadata(dest);
+  requireOk(!done || (done.isFile() && done.size===file.size && done.nlink===1),'Destination already exists');
+  const bits=Buffer.alloc(file.chunks.length);
+  let handle=done ? await fs.open(dest,'r') : await privateFile(part);
+  let map=null;
+  let closed=false;
+  let isDone=!!done;
+  let owned=false;
+  let verified=false;
+  async function close() {
+    if(closed) return;
+    closed=true;
+    await Promise.all([handle?.close(),map?.close()]);
+  }
+  try {
+    const {size}=await handle.stat();
+    requireOk(size<=file.size,'Unexpected partial file size');
+    if(!isDone) {
+      map=await privateFile(journal);
+      await map.read(bits,0,bits.length,0);
+    } else bits.fill(1);
+    for(let i=0;i<bits.length;i++) {
+      check();
+      const length=sizeOf(file,i);
+      if(bits[i]!==1 || size<i*CHUNK+length ||
+        sha(await readAt(handle,i*CHUNK,length))!==file.chunks[i]) {
+        requireOk(!isDone,'Existing completed file differs');
+        bits[i]=0;
+      }
+    }
+    const space=await fs.statfs(base);
+    requireOk(space.bavail*space.bsize>=file.size+1024**2,'Insufficient disk space');
+    return {
+      close,
+      has:(f,i)=>f===0 && bits[i]===1,
+      created:()=>owned?[{path:dest,hash:file.hash,size:file.size}]:[],
+      async put(f,i,data) {
+        requireOk(f===0 && !isDone && Number.isInteger(i) && i>=0 && i<bits.length &&
+          data.length===sizeOf(file,i) && sha(data)===file.chunks[i],'Chunk verification failed');
+        if(bits[i]) return;
+        for(let n=0;n<data.length;) {
+          const {bytesWritten}=await handle.write(data,n,data.length-n,i*CHUNK+n);
+          requireOk(bytesWritten>0,'Disk write failed');
+          n+=bytesWritten;
+        }
+        await handle.datasync();
+        await map.write(Buffer.from([1]),0,1,i);
+        await map.datasync();
+        bits[i]=1;
+      },
+      async finish() {
+        requireOk(bits.every(b=>b===1),'Missing chunks');
+        if(!verified) {
+          const hash=createHash('sha256');
+          for(let pos=0;pos<file.size;pos+=CHUNK) {
+            check();
+            hash.update(await readAt(handle,pos,Math.min(CHUNK,file.size-pos)));
+          }
+          requireOk(hash.digest('hex')===file.hash,'Final file verification failed');
+          verified=true;
+        }
+        if(!isDone) {
+          await handle.close(); await map.close();
+          handle=null; map=null;
+          check();
+          requireOk((await metadata(part)).isFile() && await fs.realpath(base)===base);
+          try {
+            await fs.link(part,dest);
+            await fs.unlink(part);
+          } catch(error) {
+            if(!['ENOTSUP','EOPNOTSUPP','EPERM','ENOSYS'].includes(error.code)) throw error;
+            await fs.copyFile(part,dest,C.COPYFILE_EXCL);
+            await fs.unlink(part);
+          }
+          isDone=true;
+          owned=true;
+          await fs.unlink(journal).catch(()=>{});
+        }
+        return [dest];
+      }
+    };
+  } catch(e) { await close(); throw e; }
+}
+module.exports={videoType,isSubtitle,isAudio,CHUNK,MAX_SUBTITLE_SHARE_SIZE,MARKER_FILE,validate,prepare,openStore,openSubtitleStore,order,sha,readAt,sizeOf,requireOk,safeName,safeSubtitleName,sanitizeSegment,parseVideoMeta,planTargetPaths,resolveManagedRoot,isValidMarker};

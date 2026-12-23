@@ -225,6 +225,9 @@
                     <MenuItem x:Name="SubTracks" Header="Subtitle track"/>
                     <MenuItem x:Name="SubtitleTiming" Header="Subtitle delay"/>
                     <Separator/>
+                    <MenuItem x:Name="ShareSubMenu" Header="Share subtitle to room" IsEnabled="False"/>
+                    <MenuItem x:Name="ShareSubFileMenu" Header="Share subtitle file…" IsEnabled="False"/>
+                    <Separator/>
                     <MenuItem x:Name="StyleMenu" Header="Subtitle appearance…"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">
@@ -296,6 +299,15 @@
             </StackPanel>
           </Grid>
         </Border>
+        <Border x:Name="ReadyCheckBanner" IsVisible="False" Background="#292620" BorderBrush="#59E59A38" BorderThickness="0,0,0,1" Padding="14,7">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="ReadyCheckBannerMessage" Text="Host started a ready check" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Button x:Name="ReadyCheckBannerReady" Content="Ready" Classes="primary" Focusable="False"/>
+              <Button x:Name="ReadyCheckBannerNotYet" Content="Not yet" Classes="ghost" Focusable="False"/>
+            </StackPanel>
+          </Grid>
+        </Border>
       </StackPanel>
       <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
         <Grid x:Name="PlayerFocus" Focusable="True" FocusAdorner="{x:Null}" Background="#0B0B0D">
@@ -339,6 +351,27 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                    <Border x:Name="ReadyCheckToast" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="14,42,14,14" Padding="12,8" Background="#F0292620" BorderBrush="#80E59A38" BorderThickness="1" CornerRadius="6" MaxWidth="360">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="ReadyCheckToastMessage" Text="Host started a ready check" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                <Button x:Name="ReadyCheckToastReady" Content="Ready" Classes="primary" Focusable="False"/>
+                                <Button x:Name="ReadyCheckToastNotYet" Content="Not yet" Classes="ghost" Focusable="False"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="ChatOverlayHost" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="16,0,0,24" MaxWidth="360" Spacing="6">
+                        <StackPanel x:Name="ChatFeedPanel" Spacing="4" IsHitTestVisible="False"/>
+                        <Border x:Name="ChatInputBar" IsVisible="False" Background="#EB1A1A20" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="6" Padding="8,6" Width="340">
+                            <StackPanel Spacing="6">
+                                <StackPanel x:Name="OverlayQuickPings" Orientation="Horizontal" Spacing="4"/>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBox x:Name="ChatInputBox" MaxLength="240" Watermark="Message room…" FontFamily="Default" FontSize="12" Padding="7,4"/>
+                                    <Button Grid.Column="1" x:Name="ChatSendOverlayButton" Content="Send" Classes="primary" Focusable="False" Padding="10,4" FontSize="12"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <Border x:Name="WaitingCard" IsVisible="False" Background="#EF1E1E1E" BorderBrush="#484848" BorderThickness="1" CornerRadius="6" Padding="16" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel Spacing="10">
                             <TextBlock x:Name="WaitingTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -566,6 +599,16 @@
                         <Button x:Name="LeaveRoomButton" Content="Leave" IsVisible="False"/>
                         <Button x:Name="SyncButton" Content="Sync now" IsVisible="False"/>
                     </StackPanel>
+                    <WrapPanel x:Name="RoomActionRow" IsVisible="False">
+                        <Button x:Name="ReadyCheckButton" Content="Ready check" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="ShareSubtitleButton" Content="Share subtitle" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
+                    </WrapPanel>
+                    <Border x:Name="ReadyCheckStatusBox" IsVisible="False" Background="#292620" BorderBrush="#55E59A38" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Name="ReadyCheckSummaryText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <Button Grid.Column="1" x:Name="CancelReadyCheckButton" Content="Cancel" Classes="ghost" Focusable="False" Padding="7,2" FontSize="11"/>
+                        </Grid>
+                    </Border>
                     <TextBlock x:Name="DiscordRoomNote" Classes="caption" IsVisible="False"/>
                     <Expander x:Name="Participants" Header="Participants" HorizontalAlignment="Stretch" IsVisible="False">
                         <StackPanel Spacing="6">
@@ -592,10 +635,13 @@
                             <Button x:Name="RequestMedia" Content="Request via P2P" Margin="0,0,5,0"/>
                             <Button x:Name="OverrideMatch" Content="Play anyway"/>
                         </WrapPanel>
-                        <StackPanel x:Name="OffsetRow" Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="Guest offset" Classes="caption" VerticalAlignment="Center"/>
-                            <local:ScrubReadout x:Name="SyncOffset" Classes="mono" Width="74" ToolTip.Tip="Guest time relative to host · Drag to adjust"/>
-                            <Button x:Name="ResetOffset" Content="Reset" Classes="flat"/>
+                        <Button x:Name="OffsetDisclosure" Classes="flat" Content="Manual sync offset…" FontSize="11" Foreground="#A0A5AE" Padding="2,2" HorizontalAlignment="Left" Focusable="False" IsVisible="False"/>
+                        <StackPanel x:Name="OffsetRow" Orientation="Horizontal" Spacing="5">
+                            <TextBlock Text="Offset" Classes="caption" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                            <Button x:Name="OffsetMinus" Content="−" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="Shift guest offset −100 ms"/>
+                            <local:ScrubReadout x:Name="SyncOffset" Classes="mono" Width="68" ToolTip.Tip="Guest time relative to host · Drag to adjust"/>
+                            <Button x:Name="OffsetPlus" Content="+" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="Shift guest offset +100 ms"/>
+                            <Button x:Name="ResetOffset" Content="Reset" Classes="flat" Focusable="False" Padding="6,2"/>
                         </StackPanel>
                         <Button x:Name="CompareButton" Content="Compare frame" ToolTip.Tip="Share a small still of your current frame with your partner"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="6" x:Name="Stills" IsVisible="False">
@@ -603,6 +649,23 @@
                             <StackPanel Grid.Column="1"><Image x:Name="RemoteStill" Height="86"/><TextBlock Text="Partner" Classes="caption"/></StackPanel>
                         </Grid>
                     </StackPanel>
+                    <Expander x:Name="RoomChatPanel" Header="Room chat" HorizontalAlignment="Stretch" IsVisible="False">
+                        <StackPanel Spacing="6">
+                            <StackPanel x:Name="InspectorQuickPings" Orientation="Horizontal" Spacing="4"/>
+                            <Border Background="#19191D" BorderBrush="#2E2E35" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                                <ScrollViewer x:Name="RoomChatScroll" MaxHeight="140" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock x:Name="RoomChatEmpty" Classes="caption" Text="No messages yet. Press Enter during playback to chat."/>
+                                        <StackPanel x:Name="RoomChatRows" Spacing="3"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                <TextBox x:Name="RoomChatInput" MaxLength="240" Watermark="Send a message…" FontFamily="Default" FontSize="12" Padding="7,4"/>
+                                <Button Grid.Column="1" x:Name="RoomChatSend" Content="Send" Focusable="False" Padding="10,4" FontSize="12"/>
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
                     <TextBlock x:Name="TransferButton" Text="TRANSFER" Classes="caption" FontWeight="SemiBold" Margin="0,6,0,0" IsVisible="False"/>
                     <TextBlock x:Name="SeasonStatus" Classes="caption mono" IsVisible="False"/>
                     <Button x:Name="PendingSeasonButton" Content="Send selected season" IsVisible="False"/>

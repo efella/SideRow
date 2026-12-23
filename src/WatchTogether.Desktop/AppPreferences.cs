@@ -45,6 +45,7 @@ internal sealed record AppPreferences
     public int Capacity { get; init; } = 8;
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
+    public bool ShowRoomChatOverlay { get; init; } = true;
     public bool AutoAllowRelayTransfers { get; init; }
     public DiscordPresenceMode DiscordPresence { get; init; } = DiscordPresenceMode.ActivityOnly;
     public bool DiscordAllowInvites { get; init; } = true;

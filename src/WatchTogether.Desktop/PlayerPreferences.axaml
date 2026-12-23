@@ -114,6 +114,7 @@
                             <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="StreamsChoice" Minimum="1" Maximum="15" FormatString="0"/>
                         </Grid>
                         <CheckBox x:Name="ControlChoice" Content="Host only playback controls"/>
+                        <CheckBox x:Name="RoomChatOverlayChoice" Content="Show room chat overlay during playback" />
                         <TextBlock Classes="section" Text="Discord" />
                         <Grid ColumnDefinitions="220,*" RowDefinitions="Auto" RowSpacing="6">
                             <TextBlock Text="Rich Presence" VerticalAlignment="Center" />

@@ -67,5 +67,6 @@ internal static class PolishChecks
         await UpdateChecks.Run();
         await DiscordChecks.Run();
         Phase1Checks.Run();
+        Phase2Checks.Run();
     }
 }

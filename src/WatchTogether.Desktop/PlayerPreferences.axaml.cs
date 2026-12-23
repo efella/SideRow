@@ -159,6 +159,7 @@ public partial class PlayerPreferences : Window
         CapacityChoice.Value=Math.Clamp(current.Capacity,2,16);
         StreamsChoice.Value=Math.Clamp(current.UploadStreams,1,15);
         ControlChoice.IsChecked=current.HostOnly;
+        RoomChatOverlayChoice.IsChecked = current.ShowRoomChatOverlay;
         DiscordPresenceChoice.ItemsSource = DiscordModes;
         var initialDiscordMode = Enum.IsDefined(current.DiscordPresence) ? current.DiscordPresence : DiscordPresenceMode.ActivityOnly;
         DiscordPresenceChoice.SelectedItem = DiscordModes.First(c => c.Value == initialDiscordMode);
@@ -384,6 +385,7 @@ public partial class PlayerPreferences : Window
             DisplayName=string.IsNullOrWhiteSpace(NameChoice.Text)?new AppPreferences().DisplayName:NameChoice.Text.Trim(),
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,
+            ShowRoomChatOverlay = RoomChatOverlayChoice.IsChecked == true,
             DiscordPresence = (DiscordPresenceChoice.SelectedItem as Choice<DiscordPresenceMode>)?.Value ?? DiscordPresenceMode.ActivityOnly,
             DiscordAllowInvites = DiscordInvitesChoice.IsChecked == true,
             Relay = relay,

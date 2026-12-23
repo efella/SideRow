@@ -249,3 +249,84 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
     assert.equal(ohEpoch, g2Epoch);
   }
 });
+
+test('subOnly subtitle transfer works both directions over watch-together/files/1 and rejects invalid files safely', async t => {
+  const fs = require('node:fs/promises');
+  const os = require('node:os');
+  const path = require('node:path');
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-sub-net-'));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  const hostSub = path.join(tmp, 'host.en.srt');
+  const guestSub = path.join(tmp, 'guest.tr.ass');
+  const badExt = path.join(tmp, 'bad.exe');
+  const hostRecv = path.join(tmp, 'host-recv');
+  const guestRecv = path.join(tmp, 'guest-recv');
+  await fs.writeFile(hostSub, '1\n00:00:00,000 --> 00:00:02,000\nFrom host\n');
+  await fs.writeFile(guestSub, '[Script Info]\nTitle: From guest\n');
+  await fs.writeFile(badExt, 'MZbad');
+
+  const host = startPeer(t);
+  const guest = startPeer(t);
+
+  host.send({ op: 'start', host: true, local: true, capacity: 4 });
+  const code = await host.wait('invite');
+  guest.send({ op: 'start', host: false, local: true, code });
+  await host.wait('request');
+  host.send({ op: 'accept' });
+  const [hEpoch, gEpoch] = await Promise.all([host.wait('connected'), guest.wait('connected')]);
+  assert.equal(hEpoch, gEpoch);
+
+  // Host -> Guest subOnly transfer
+  host.send({ op: 'transfer', action: 'offer', subOnly: true, paths: [hostSub], names: ['host.en.srt'] });
+  const guestIncoming = await guest.wait('transfer');
+  assert.equal(guestIncoming.subOnly, true);
+  assert.equal(guestIncoming.state, 'incoming');
+  assert.equal(guestIncoming.title, 'host.en.srt');
+  guest.send({ op: 'transfer', action: 'save', directory: guestRecv, id: guestIncoming.id, include: false, threshold: 0 });
+  let hDone, gDone;
+  while (!hDone) {
+    const ev = await host.wait('transfer');
+    if (ev.subOnly && ev.state === 'sent') hDone = ev;
+  }
+  while (!gDone) {
+    const ev = await guest.wait('transfer');
+    if (ev.subOnly && ev.state === 'received') gDone = ev;
+  }
+  assert.equal(gDone.files.length, 1);
+  assert.deepEqual(await fs.readFile(gDone.files[0]), await fs.readFile(hostSub));
+
+  // Guest -> Host subOnly transfer
+  guest.send({ op: 'transfer', action: 'offer', subOnly: true, paths: [guestSub], names: ['guest.tr.ass'] });
+  let hostIncoming;
+  while (!hostIncoming) {
+    const ev = await host.wait('transfer');
+    if (ev.subOnly && ev.state === 'incoming') hostIncoming = ev;
+  }
+  assert.equal(hostIncoming.title, 'guest.tr.ass');
+  host.send({ op: 'transfer', action: 'save', peerId: hostIncoming.fromPeerId, directory: hostRecv, id: hostIncoming.id, include: false, threshold: 0 });
+  let hRecv, gSent;
+  while (!hRecv) {
+    const ev = await host.wait('transfer');
+    if (ev.subOnly && ev.state === 'received') hRecv = ev;
+  }
+  while (!gSent) {
+    const ev = await guest.wait('transfer');
+    if (ev.subOnly && ev.state === 'sent') gSent = ev;
+  }
+  assert.equal(hRecv.files.length, 1);
+  assert.deepEqual(await fs.readFile(hRecv.files[0]), await fs.readFile(guestSub));
+
+  // Invalid extension offer is rejected without disconnecting the room.
+  host.send({ op: 'transfer', action: 'offer', subOnly: true, paths: [badExt], names: ['bad.exe'] });
+  let rejected;
+  while (!rejected) {
+    const ev = await host.wait('transfer');
+    if (ev.subOnly && ev.state === 'idle') rejected = ev;
+  }
+  assert.match(rejected.detail, /Unsafe|unsupported/i);
+
+  host.send({ op: 'send', value: { epoch: hEpoch, seq: 77, type: 'ping' } });
+  const ping = await guest.wait('message');
+  assert.equal(ping.seq, 77);
+});

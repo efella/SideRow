@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { test } = require('node:test');
 const {
-  CHUNK, MARKER_FILE, validate, prepare, openStore, order, sha,
+  CHUNK, MAX_SUBTITLE_SHARE_SIZE, MARKER_FILE, validate, prepare, openStore, openSubtitleStore, order, sha,
   resolveManagedRoot, isValidMarker, planTargetPaths, sanitizeSegment,
 } = require('../native/peer/storage.cjs');
 
@@ -187,4 +187,42 @@ test('storage resumes out-of-order verified chunks and rejects corrupt data', as
   } finally {
     await resumed.close();
   }
+});
+
+test('subOnly subtitle storage allows valid subtitles and rejects traversal, invalid extensions, and >25 MiB', async (t) => {
+  const { root } = await fixture(t);
+  const subDir = path.join(root, 'received-subtitles');
+  const subBytes = Buffer.from('1\n00:00:00,000 --> 00:00:02,000\nShared subtitle\n');
+
+  for (const ext of ['.srt', '.ass', '.ssa', '.vtt']) {
+    const filePath = path.join(root, `shared${ext}`);
+    await fs.writeFile(filePath, subBytes);
+    const manifest = await prepare([filePath], () => {}, [], false, { subOnly: true });
+    assert.equal(manifest.subOnly, true);
+    assert.equal(manifest.files.length, 1);
+    assert.doesNotThrow(() => validate(manifest));
+    const store = await openSubtitleStore(subDir, manifest);
+    try {
+      await store.put(0, 0, subBytes);
+      const [saved] = await store.finish();
+      assert.equal(path.dirname(saved), await fs.realpath(subDir));
+      assert.deepEqual(await fs.readFile(saved), subBytes);
+    } finally {
+      await store.close();
+    }
+  }
+
+  for (const badName of ['../evil.srt', '..\\evil.srt', '/etc/evil.srt', 'C:\\evil.srt', 'CON.srt', 'evil.exe', 'movie.mkv']) {
+    const fakeManifest = {
+      subOnly: true,
+      files: [{ name: badName, size: subBytes.length, hash: sha(subBytes), chunks: [sha(subBytes)] }],
+    };
+    assert.throws(() => validate(fakeManifest), badName);
+  }
+
+  const oversize = {
+    subOnly: true,
+    files: [{ name: 'huge.srt', size: MAX_SUBTITLE_SHARE_SIZE + 1, hash: '0'.repeat(64), chunks: Array(7).fill('0'.repeat(64)) }],
+  };
+  assert.throws(() => validate(oversize), 'rejects >25 MiB');
 });

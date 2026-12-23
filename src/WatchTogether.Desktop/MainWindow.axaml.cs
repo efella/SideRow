@@ -453,10 +453,24 @@ public partial class MainWindow : Window
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         if (closed || e.Handled) return;
+        if (chatInputOpen)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; CloseChatInput(); }
+            return;
+        }
         if (e.Key == Key.Escape) WakePointer();
         var focus = (e.Source is Visual visual ? TopLevel.GetTopLevel(visual) : sender as TopLevel)
             ?.FocusManager?.GetFocusedElement();
         if (PlaybackBlocked(e.Source, focus, PopupOpen || !IsEffectivelyEnabled)) return;
+        if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter &&
+            loaded && Video.IsVisible && !browser.IsVisible && !miniPlayer && epoch != "" &&
+            !InsideInteractiveControl(e.Source) && !InsideInteractiveControl(focus) &&
+            !OwnedWindows.Any(w => w != OverlayWindow && w.IsVisible))
+        {
+            e.Handled = true;
+            OpenChatInput();
+            return;
+        }
         if (OperatingSystem.IsMacOS() && e.Key == Key.F && e.KeyModifiers == DesktopKeys.MacFullscreen)
         {
             e.Handled = true;
@@ -554,6 +568,8 @@ public partial class MainWindow : Window
         if (enter) UpdateBanner.IsVisible = false;
         else RefreshUpdateBanner();
         RefreshDiscordBanner();
+        RefreshReadyCheckBanner();
+        RefreshChatOverlay();
         if (enter) Inspector.IsVisible=false;
         WakePointer();
         if (enter != TopHud.IsVisible)
@@ -608,6 +624,8 @@ public partial class MainWindow : Window
         minimal = !minimal;
         RefreshUpdateBanner();
         RefreshDiscordBanner();
+        RefreshReadyCheckBanner();
+        RefreshChatOverlay();
         Header.IsVisible = !minimal;
         UpdateSeriesDetailChrome();
         UpdateControlsVisibility();
@@ -769,6 +787,8 @@ public partial class MainWindow : Window
         if (pendingSettingsSave && TimelineSync.Now >= settingsSaveDue) FlushSettingsSave();
         if(!operations.Busy && reloadAt!=0 && TimelineSync.Now>=reloadAt) _=ReloadStyle();
         if(operations.Busy) return;
+        TickChatOverlay();
+        TickReadyCheck();
         RefreshStudio();
         if (transfer.State is "moving" or "paused") UpdateEarlyNotice();
         if(noticeUntil!=0 && TimelineSync.Now>=noticeUntil) {noticeUntil=0;Banner("");}

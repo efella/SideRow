@@ -508,5 +508,6 @@ public partial class MainWindow
         var fullscreen = WindowState == WindowState.FullScreen || inFullscreen;
         DiscordBanner.IsVisible = !fullscreen && !minimal && !miniPlayer;
         DiscordToast.IsVisible = fullscreen && !miniPlayer;
+        RefreshReadyCheckBanner();
     }
 }

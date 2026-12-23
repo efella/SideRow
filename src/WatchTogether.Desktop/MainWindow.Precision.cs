@@ -365,6 +365,14 @@ public partial class MainWindow
             ("Previous episode","Shift+P",()=>NavigateEpisode(-1)),
             ("Episode drawer","Shift+E",ToggleDrawer)]);
         if(loaded && peer == null) commands.Add(("Return to library","",ReturnToLibrary));
+        commands.Add(("Toggle room chat overlay","",ToggleRoomChatOverlay));
+        if(host && epoch != "" && guests.Count > 0)
+            commands.Add((readyCheck.Active ? "Cancel ready check" : "Ready check","",()=> { if(readyCheck.Active) CancelReadyCheck(true); else StartReadyCheck(); }));
+        if(CanShareSubtitle)
+        {
+            commands.Add(("Share subtitle to room","",()=>_ = ShareSubtitleAsync(pickFile: false)));
+            commands.Add(("Share subtitle file…","",()=>_ = ShareSubtitleAsync(pickFile: true)));
+        }
         if(ready) commands.Add(("Sync now","",()=>Intent("sync")));
         var choice=await new CommandPalette(commands.Select(c=>(c.Name,c.Key)).ToArray()).ShowDialog<string?>(this);
         if(!closed && choice!=null) commands.First(c=>c.Name==choice).Run();

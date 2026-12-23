@@ -32,6 +32,9 @@ public partial class MainWindow
         RoomHelp.Text="";
         SetupTransfers();
         SetupMatching();
+        SetupRoomChat();
+        SetupReadyCheck();
+        SetupSubtitleSharing();
         RoomButton.Click += (_, _) => {if(Inspector.IsVisible && Pages.SelectedIndex==0) ToggleInspector(); else ShowInspector(0);};
         LandingRoom.Click+=(_,_)=>ShowInspector(0);
         Pages.SelectionChanged+=(_,_)=>UpdateRoomPill();
@@ -117,6 +120,11 @@ public partial class MainWindow
         resumeReplacement="";
         pauseAck?.TrySetResult(false);
         epoch = remoteHash = identity = "";
+        ClearRoomChat();
+        ResetReadyCheckState(broadcastCancel: false);
+        subtitleTransferActive = false;
+        manualOffsetExpanded = false;
+        UpdateShareSubtitleUi();
         RoomStatus.IsVisible=true;
         RoomStatus.Text = "Private room";
         InviteBox.Text = "";
@@ -242,6 +250,10 @@ public partial class MainWindow
                 clock = new();
                 lastHeard = Now;
                 CopyInviteButton.IsVisible=host;
+                RoomChatPanel.IsVisible = true;
+                UpdateReadyCheckUi();
+                UpdateShareSubtitleUi();
+                RefreshChatOverlay();
                 if(approvalId=="") {RoomPanel.IsVisible=false;RoomHelp.Text="";}
                 if (useHistory) RefreshLibrary();
                 NotifyDiscordPresence();
@@ -275,6 +287,11 @@ public partial class MainWindow
                 if (loaded) ShowAction("lost");
                 PauseRoom();
                 epoch = "";
+                CloseChatInput(restoreFocus: false);
+                ResetReadyCheckState(broadcastCancel: false);
+                subtitleTransferActive = false;
+                UpdateShareSubtitleUi();
+                RefreshChatOverlay();
                 RoomStatus.IsVisible=true;
                 RoomStatus.Text = "Reconnecting…";
                 Banner("Paused while reconnecting.");
@@ -475,6 +492,8 @@ public partial class MainWindow
             }
             if(f.Type=="request") { ShowInspector(0); Notice($"{members.FirstOrDefault(x=>x.PeerId==f.FromId)?.Name} requested this file.");return; }
         }
+        if(f.Type=="chat") { HandleChatFrame(f); return; }
+        if(f.Type is "ready_check" or "ready_reply" or "ready_state") { HandleReadyCheckFrame(f); return; }
         if(HandleTools(f)) return;
         if(!ready || !BothReady || f.Hash!=(sender?.Media?.Hash??remoteHash) || host && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;
         if(!host && f.Type is "state" or "beat")
@@ -529,6 +548,8 @@ public partial class MainWindow
         if ((action=="hold" && holding) || (action=="refill" && !holding)) return;
         bool wait=action=="hold" || (holding && action!="refill");
         var play = action switch { "play" => true, "pause" or "end" or "stall" or "step" => false, _ => running };
+        if (action == "play" && host && readyCheck.Active)
+            CancelReadyCheck(broadcast: true);
         Sample(Now);
         long target = action is "step" or "seek" or "hold" ? position : holding ? heldPosition : scheduled?.Position ?? Math.Min(Duration-1,mediaPosition);
         if (action == "play" && player.State == VLCState.Ended) target = 0;

@@ -19,14 +19,14 @@ public partial class MainWindow
     }
     readonly HashSet<Avalonia.Input.Key> heldKeys = [];
     bool trackPopup;
-    bool PopupOpen => MainMenu.IsOpen || trackPopup || Scope.IsDropDownOpen ||
+    bool PopupOpen => MainMenu.IsOpen || trackPopup || chatInputOpen || Scope.IsDropDownOpen ||
         FirstEpisode.IsDropDownOpen || LastEpisode.IsDropDownOpen;
 
     static bool PlaybackBlocked(object? source, object? focus, bool popup) =>
         popup || WindowsFocus.Editing(source) || WindowsFocus.Editing(focus);
     void RestoreFocus()=>Avalonia.Threading.Dispatcher.UIThread.Post(()=>
     {
-        if (closed || !loaded || browser.IsVisible) return;
+        if (closed || !loaded || browser.IsVisible || chatInputOpen) return;
         if (OperatingSystem.IsMacOS())
         {
             if (!PlayerActive || trackPopup || WindowsFocus.Editing(FocusManager?.GetFocusedElement())) return;
@@ -62,7 +62,7 @@ public partial class MainWindow
         statusMotion=new(StatusText);
         AddHandler(KeyUpEvent,ReleaseKey,RoutingStrategies.Tunnel,true);
         Deactivated += LeaveSurface;
-        Overlay.PointerPressed+=(_,e)=>{if(e.Source==Overlay) RestoreFocus();};
+        Overlay.PointerPressed+=(_,e)=>{if(e.Source==Overlay) { if(chatInputOpen) CloseChatInput(); else RestoreFocus(); }};
         Closed+=(_,_)=>{feedbackMotion.Reset();noticeMotion.Reset();statusMotion.Reset();};
     }
 

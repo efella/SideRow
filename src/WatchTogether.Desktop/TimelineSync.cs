@@ -10,10 +10,20 @@ internal sealed record Frame(string Type, string Epoch = "", long Seq = 0, long 
     string Action = "", long? Drift = null, string NextKey = "",
     string QuickFingerprint="",string ManifestId="",double Fps=0,string DisplayTitle="",string EpisodeToken="",
     string Target="",bool Override=false,int Offset=0,string Jpeg="",string Package="",string Available="",
-    int Current=-1,int Percent=0,bool Binge=true,string FromId="",string Actor="");
+    int Current=-1,int Percent=0,bool Binge=true,string FromId="",string Actor="",
+    string Text="",bool Ping=false,string Sender="",
+    string CheckId="",long ExpiresAt=0,bool Ready=false,string ReadyStates="");
 
 internal sealed class TimelineSync
 {
+    public const int MaxManualOffsetMs = 30000;
+    public static int ClampManualOffsetMs(int ms) => Math.Clamp(ms, -MaxManualOffsetMs, MaxManualOffsetMs);
+    public static bool ShouldShowOffsetControls(bool hostInGroup, bool isGroup, string matchKind, int offsetMs, bool manualExpanded) =>
+        !hostInGroup && (isGroup || matchKind is "Compatible" or "Mismatch" || offsetMs != 0 ||
+            (!isGroup && matchKind == "Exact Match" && manualExpanded));
+    public static bool ShouldShowOffsetDisclosure(bool hostInGroup, bool isGroup, string matchKind, int offsetMs, bool manualExpanded) =>
+        !hostInGroup && !isGroup && matchKind == "Exact Match" && offsetMs == 0 && !manualExpanded;
+
     public static long Now => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
     private readonly Queue<(long rtt, double offset)> samples = new();
     public double Offset { get; private set; }

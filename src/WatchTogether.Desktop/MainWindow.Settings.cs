@@ -154,6 +154,7 @@ public partial class MainWindow
             });
             RefreshUpdateBanner();
             ApplyDiscordPreferences();
+            RefreshChatOverlay();
             ApplyOptions();
             SetupLanguages();
             if (folderChanged && useHistory) RefreshLibrary();

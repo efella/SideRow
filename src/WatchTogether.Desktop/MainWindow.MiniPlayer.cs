@@ -126,6 +126,10 @@ public partial class MainWindow
         UpdateBanner.IsVisible = false;
         DiscordBanner.IsVisible = false;
         DiscordToast.IsVisible = false;
+        ReadyCheckBanner.IsVisible = false;
+        ReadyCheckToast.IsVisible = false;
+        CloseChatInput(restoreFocus: false);
+        RefreshChatOverlay();
         SkipIntroButton.IsVisible = false;
         UpdateControlsVisibility();
 
@@ -193,6 +197,8 @@ public partial class MainWindow
         MiniPlayerMenu.Header = "Mini-player";
         RefreshUpdateBanner();
         RefreshDiscordBanner();
+        RefreshReadyCheckBanner();
+        RefreshChatOverlay();
         UpdateSeriesDetailChrome();
         UpdateControlsVisibility();
         RestoreFocus();
