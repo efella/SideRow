@@ -346,3 +346,148 @@ test('subOnly subtitle transfer works both directions over watch-together/files/
   const ping = await guest.wait('message');
   assert.equal(ping.seq, 77);
 });
+
+test('createBulk omits subOnly on normal video and season offers and sets subOnly:true only for subtitles', async t => {
+  const fs = require('node:fs/promises');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { createBulk } = require('../native/peer/bulk.cjs');
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-offer-wire-'));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  const ep1 = path.join(tmp, 'Show.S02E01.mkv');
+  const ep2 = path.join(tmp, 'Show.S02E02.mkv');
+  const sub = path.join(tmp, 'Show.S02E01.tr.srt');
+  await fs.writeFile(ep1, Buffer.alloc(1024, 1));
+  await fs.writeFile(ep2, Buffer.alloc(1024, 2));
+  await fs.writeFile(sub, '1\n00:00:00,000 --> 00:00:01,000\nHi\n');
+
+  async function captureOffer(cmd) {
+    const packets = [];
+    const events = [];
+    let resolveOffer;
+    const offered = new Promise((resolve, reject) => {
+      resolveOffer = resolve;
+      setTimeout(() => reject(Error(`No offer emitted; events=${JSON.stringify(events)}`)), 5000).unref();
+    });
+    const bulk = createBulk(
+      (event, value) => {
+        events.push({ event, value });
+        if (event === 'transfer' && value.state === 'idle' && value.detail) {
+          resolveOffer({ failed: value.detail });
+        }
+      },
+      packet => {
+        packets.push(packet);
+        if (packet.kind === 'offer') resolveOffer(packet);
+      },
+      () => ({ local: true, relay: '', autoAllowRelayTransfers: false, peerId: 'peer-a' }),
+    );
+    bulk.connected();
+    bulk.command(cmd);
+    const result = await offered;
+    bulk.cancel();
+    return result;
+  }
+
+  const videoOffer = await captureOffer({ action: 'offer', paths: [ep1, sub], names: ['Show.S02E01.mkv', 'Show.S02E01.1.tr.srt'] });
+  assert.equal(videoOffer.kind, 'offer');
+  assert.equal('subOnly' in videoOffer, false, `Expected subOnly omitted on video offer: ${JSON.stringify(videoOffer)}`);
+
+  const seasonOffer = await captureOffer({
+    action: 'offer',
+    start: 0,
+    season: [
+      { paths: [ep1, sub], names: ['Show.S02E01.mkv', 'Show.S02E01.1.tr.srt'] },
+      { paths: [ep2], names: ['Show.S02E02.mkv'] },
+    ],
+  });
+  assert.equal(seasonOffer.kind, 'offer');
+  assert.equal(seasonOffer.count, 2);
+  assert.equal('subOnly' in seasonOffer, false, `Expected subOnly omitted on season offer: ${JSON.stringify(seasonOffer)}`);
+
+  const subOffer = await captureOffer({ action: 'offer', subOnly: true, paths: [sub], names: ['Show.S02E01.tr.srt'] });
+  assert.equal(subOffer.kind, 'offer');
+  assert.equal(subOffer.subOnly, true);
+});
+
+test('single episode with 32 Turkish/non-ASCII sidecars transfers cleanly and 8-episode season offer succeeds', async t => {
+  const fs = require('node:fs/promises');
+  const os = require('node:os');
+  const path = require('node:path');
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-bulk-reg-'));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+
+  const epDir = path.join(tmp, 'src');
+  const recvDir1 = path.join(tmp, 'recv1');
+  const recvDir2 = path.join(tmp, 'recv2');
+  await fs.mkdir(epDir, { recursive: true });
+  await fs.mkdir(recvDir1, { recursive: true });
+  await fs.mkdir(recvDir2, { recursive: true });
+
+  const ep1 = path.join(epDir, 'Şölen.S02E01.mkv');
+  await fs.writeFile(ep1, Buffer.alloc(4096, 7));
+  const paths32 = [ep1];
+  const names32 = ['Şölen.S02E01.mkv'];
+  for (let i = 1; i <= 32; i++) {
+    const ext = i % 3 === 0 ? '.vtt' : i % 2 === 0 ? '.ass' : '.srt';
+    const name = i === 1 ? `Şölen.S02E01.1.tr${ext}` : `Şölen.S02E01.${i}.en${ext}`;
+    const p = path.join(epDir, name);
+    await fs.writeFile(p, `1\n00:00:00,000 --> 00:00:01,000\nSub ${i}\n`);
+    paths32.push(p);
+    names32.push(name);
+  }
+
+  const host = startPeer(t);
+  const guest = startPeer(t);
+  host.send({ op: 'start', host: true, local: true, capacity: 4 });
+  const code = await host.wait('invite');
+  guest.send({ op: 'start', host: false, local: true, code });
+  await host.wait('request');
+  host.send({ op: 'accept' });
+  await Promise.all([host.wait('connected'), guest.wait('connected')]);
+
+  // 1) Single episode with 32 sidecars
+  host.send({ op: 'transfer', action: 'offer', paths: paths32, names: names32 });
+  let incoming1;
+  while (!incoming1) {
+    const ev = await guest.wait('transfer');
+    if (ev.state === 'incoming') incoming1 = ev;
+    if (ev.state === 'idle' && ev.detail) throw Error(`Single offer rejected: ${ev.detail}`);
+  }
+  assert.equal(incoming1.subs, 32);
+  assert.equal(incoming1.title, 'Şölen.S02E01.mkv');
+  guest.send({ op: 'transfer', action: 'save', directory: recvDir1, id: incoming1.id, include: true, threshold: 0 });
+  let hSent1, gRecv1;
+  while (!hSent1) {
+    const ev = await host.wait('transfer');
+    if (ev.state === 'sent') hSent1 = ev;
+    if (ev.state === 'idle' && ev.detail) throw Error(`Host transfer failed: ${ev.detail}`);
+  }
+  while (!gRecv1) {
+    const ev = await guest.wait('transfer');
+    if (ev.state === 'received') gRecv1 = ev;
+    if (ev.state === 'idle' && ev.detail) throw Error(`Guest transfer failed: ${ev.detail}`);
+  }
+  assert.equal(gRecv1.files.length, 33);
+
+  // 2) 8-episode season offer (S02E01..S02E08) with sidecars
+  const season = [];
+  for (let ep = 1; ep <= 8; ep++) {
+    const epPath = path.join(epDir, `Show.S02E0${ep}.mkv`);
+    const subPath = path.join(epDir, `Show.S02E0${ep}.1.tr.srt`);
+    await fs.writeFile(epPath, Buffer.alloc(1024 + ep, ep));
+    await fs.writeFile(subPath, `1\n00:00:00,000 --> 00:00:01,000\nEp ${ep}\n`);
+    season.push({ paths: [epPath, subPath], names: [`Show.S02E0${ep}.mkv`, `Show.S02E0${ep}.1.tr.srt`] });
+  }
+  host.send({ op: 'transfer', action: 'offer', season, start: 0 });
+  let incoming2;
+  while (!incoming2) {
+    const ev = await guest.wait('transfer');
+    if (ev.state === 'incoming') incoming2 = ev;
+    if (ev.state === 'idle' && ev.detail) throw Error(`Season offer rejected: ${ev.detail}`);
+  }
+  assert.equal(incoming2.count, 8);
+  assert.equal(incoming2.subs, 8);
+  guest.send({ op: 'transfer', action: 'cancel', id: incoming2.id });
+});

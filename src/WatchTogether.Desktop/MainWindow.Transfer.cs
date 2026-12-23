@@ -13,6 +13,7 @@ public partial class MainWindow
     private TransferStatus transfer = new();
     private bool enablingEarly;
     private bool subtitleTransferActive;
+    private double? savedTransferScrollY;
 
     private bool CanShareSubtitle =>
         epoch != "" && !subtitleTransferActive && !operations.Busy && !replacing &&
@@ -399,6 +400,13 @@ public partial class MainWindow
             HandleSubtitleTransfer(next);
             return;
         }
+        var prevState = transfer.State;
+        bool enteringPrep = prevState is "idle" or "sent" && next.State == "preparing" && next.Sender;
+        bool leavingPrepToIdle = prevState is "preparing" or "offered" && next.State == "idle";
+        bool offerHadFocus = OfferButton.IsFocused;
+        bool cancelHadFocus = CancelTransferButton.IsFocused;
+        if (enteringPrep)
+            savedTransferScrollY = RoomInspectorScroll.Offset.Y;
         if (next.State=="incoming" && transfer.State!="incoming")
         {
             ShowInspector(0);
@@ -473,6 +481,32 @@ public partial class MainWindow
             state=="moving" ? $"{Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
             incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Transfer complete"):next.Detail??"";
         TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
+        if (offerHadFocus && !OfferButton.IsVisible)
+        {
+            if (CancelTransferButton.IsVisible && CancelTransferButton.IsEnabled) CancelTransferButton.Focus();
+            else RestoreFocus();
+        }
+        else if (cancelHadFocus && !CancelTransferButton.IsVisible)
+        {
+            if (OfferButton.IsVisible && OfferButton.IsEnabled) OfferButton.Focus();
+            else RestoreFocus();
+        }
+        if (leavingPrepToIdle && savedTransferScrollY is double targetY)
+        {
+            savedTransferScrollY = null;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!closed)
+                {
+                    var maxY = Math.Max(0, RoomInspectorScroll.Extent.Height - RoomInspectorScroll.Viewport.Height);
+                    RoomInspectorScroll.Offset = new Avalonia.Vector(RoomInspectorScroll.Offset.X, Math.Min(targetY, maxY));
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+        else if (next.State is "moving" or "received" or "sent" or "incoming")
+        {
+            savedTransferScrollY = null;
+        }
         UpdateEarlyNotice();
         UpdateShareSubtitleUi();
     }

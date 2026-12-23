@@ -142,7 +142,9 @@ function createBulk(emit,control,settings) {
   }
   function announce(j) {
     if(!j.manifest || !online || j!==job) return;
-    signal(j,'offer',{transient:!!(j.shared?.group||j.shared?.temporary||j.subOnly),subOnly:!!j.subOnly,name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start});
+    const offerMsg={transient:!!(j.shared?.group||j.shared?.temporary||j.subOnly),name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start};
+    if(j.subOnly) offerMsg.subOnly=true;
+    signal(j,'offer',offerMsg);
     report(j,'offered',j.subOnly?'Sharing subtitle…':'Waiting for your partner to choose a folder.');
   }
   async function offer(cmd) {

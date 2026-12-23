@@ -73,26 +73,41 @@ public partial class MainWindow
         sendOptions = prefs;
         var options = sendOptions;
         var filter = languages.Subtitles.TakeWhile(s => s != "off").ToArray();
+        var audioFilter = languages.Audio.TakeWhile(s => s != "off").ToArray();
         var manual = sidecars.ToArray();
         var include = IncludeSubs.IsChecked == true;
         ShowTransfer(new("preparing", "Preparing selection…", Sender: true));
         try
         {
-            var selection = await Task.Run(() => videos.Select(video =>
+            var selection = await Task.Run(() =>
             {
-                pipeline.Token.ThrowIfCancellationRequested();
-                var files = season || video!=movie ? Sidecar.Find(video).Select(s => s.Path) : manual.AsEnumerable();
-                var subs = files.Where(p => include && (!preferred || filter.Contains(Sidecar.Describe(p).Language))
-                    && !EmbeddedSubtitleRegistry.Suppressed(video, p)).ToArray();
-                var audios = !options.EmbedBeforeSend && include
-                    ? Sidecar.FindAudio(video).Select(a => a.Path).Where(File.Exists).ToArray()
-                    : [];
-                var companions = subs.Concat(audios).ToArray();
-                var name = ShareNames([video])[0];
-                if (options.EmbedBeforeSend)
-                    name = Path.ChangeExtension(name, EpisodeEmbedQueue.Extension(video, options.ContainerRule, subs.Length != 0));
-                return new SendEpisode(video, companions, name);
-            }).ToArray(), pipeline.Token);
+                var raw = videos.Select(video =>
+                {
+                    pipeline.Token.ThrowIfCancellationRequested();
+                    var files = season || video != movie ? Sidecar.Find(video).Select(s => s.Path) : manual.AsEnumerable();
+                    var rawSubs = files.Where(p => include && (!preferred || filter.Contains(Sidecar.Describe(p).Language))
+                        && !EmbeddedSubtitleRegistry.Suppressed(video, p)).ToArray();
+                    var rawAudios = !options.EmbedBeforeSend && include
+                        ? Sidecar.FindAudio(video).Select(a => a.Path).Where(File.Exists).ToArray()
+                        : [];
+                    var companions = options.EmbedBeforeSend
+                        ? TransferCompanions.SelectForVideo(rawSubs, [], filter, audioFilter, int.MaxValue)
+                        : TransferCompanions.SelectForVideo(rawSubs, rawAudios, filter, audioFilter);
+                    var name = ShareNames([video])[0];
+                    if (options.EmbedBeforeSend)
+                        name = Path.ChangeExtension(name, EpisodeEmbedQueue.Extension(video, options.ContainerRule, companions.Length != 0));
+                    return new SendEpisode(video, companions, name);
+                }).ToArray();
+
+                if (season && !options.EmbedBeforeSend)
+                {
+                    var capped = TransferCompanions.CapSeasonCompanions(raw.Select(e => e.Subs).ToArray(), start);
+                    for (var i = 0; i < raw.Length; i++)
+                        raw[i] = raw[i] with { Subs = capped[i] };
+                }
+
+                return raw;
+            }, pipeline.Token);
             pipeline.Token.ThrowIfCancellationRequested();
             sendEpisodes = selection;
             if (sendOptions.EmbedBeforeSend)

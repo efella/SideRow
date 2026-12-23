@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace WatchTogether.Desktop;
@@ -16,6 +17,7 @@ internal static class Phase2Checks
         CheckReadyCheck();
         CheckSubtitleShare();
         CheckPreferencesAndOffset();
+        CheckTransferCompanionsAndLocale();
     }
 
     private static void CheckRoomChat()
@@ -246,5 +248,114 @@ internal static class Phase2Checks
         // Host in group -> both hidden.
         Require(!TimelineSync.ShouldShowOffsetDisclosure(true, true, "Exact Match", 0, true), "host in group hides disclosure");
         Require(!TimelineSync.ShouldShowOffsetControls(true, true, "Compatible", 200, true), "host in group hides controls");
+    }
+
+    private static void CheckTransferCompanionsAndLocale()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("wt-companions-");
+        var prevCulture = CultureInfo.CurrentCulture;
+        var prevUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            var seasonDir = Directory.CreateDirectory(Path.Combine(tempDir.FullName, "Show Season 2")).FullName;
+            var ep1 = Path.Combine(seasonDir, "Show.S02E01.mkv");
+            File.WriteAllBytes(ep1, [1, 2, 3, 4]);
+            var nestedSubs = Directory.CreateDirectory(Path.Combine(seasonDir, "Subs", "Show.S02E01")).FullName;
+
+            string[] exts = [".srt", ".ass", ".vtt"];
+            var createdSubs = new List<string>();
+            for (var i = 1; i <= 40; i++)
+            {
+                var ext = exts[i % exts.Length];
+                var name = i switch
+                {
+                    1 => $"Show.S02E01.1.İngilizce{ext}",
+                    2 => $"Show.S02E01.2.tur{ext}",
+                    3 => $"Show.S02E01.3.eng{ext}",
+                    _ => $"Show.S02E01.{i}.sub{ext}"
+                };
+                var p = Path.Combine(nestedSubs, name);
+                File.WriteAllText(p, "1\n00:00:00,000 --> 00:00:01,000\nLine\n");
+                createdSubs.Add(p);
+            }
+
+            // Add ignored .sub/.idx, a 0-byte .srt, and reference a missing path.
+            File.WriteAllBytes(Path.Combine(nestedSubs, "Show.S02E01.sub"), [0, 1]);
+            File.WriteAllBytes(Path.Combine(nestedSubs, "Show.S02E01.idx"), [0, 1]);
+            var emptySub = Path.Combine(nestedSubs, "Show.S02E01.empty.srt");
+            File.WriteAllBytes(emptySub, []);
+            var missingSub = Path.Combine(nestedSubs, "Show.S02E01.missing.srt");
+
+            var discovered = Sidecar.Find(ep1).Select(s => s.Path).ToArray();
+            Require(discovered.All(p => SubtitleShare.IsAllowedExtension(p)), "Sidecar.Find excludes .sub/.idx");
+            Require(discovered.Length >= 40, $"Expected >=40 discovered sidecars, got {discovered.Length}");
+
+            var withExtras = discovered.Append(missingSub).ToArray();
+            var selected = TransferCompanions.SelectForVideo(withExtras, [], ["tr", "en"], []);
+            Require(selected.Length == TransferCompanions.MaxCompanionsPerVideo,
+                $"SelectForVideo caps at 32 (got {selected.Length})");
+            Require(!selected.Contains(emptySub, StringComparer.OrdinalIgnoreCase), "0-byte subtitle dropped");
+            Require(!selected.Contains(missingSub, StringComparer.OrdinalIgnoreCase), "missing subtitle dropped");
+            Require(selected.Any(p => p.EndsWith(".tur.ass", StringComparison.OrdinalIgnoreCase) || p.Contains(".tur.", StringComparison.OrdinalIgnoreCase)),
+                "preferred Turkish subtitle preserved");
+            Require(selected.Any(p => p.Contains(".eng.", StringComparison.OrdinalIgnoreCase)),
+                "preferred English subtitle preserved");
+
+            // Season-wide cap: 40 episodes x 32 companions = 1280 > 1024 - 40.
+            var perEpisode = Enumerable.Range(0, 40)
+                .Select(e => Enumerable.Range(0, 32).Select(s => $"ep{e}_sub{s}.srt").ToArray())
+                .ToArray();
+            var cappedSeason = TransferCompanions.CapSeasonCompanions(perEpisode, startIndex: 0);
+            var totalFiles = cappedSeason.Length + cappedSeason.Sum(a => a.Length);
+            Require(totalFiles <= TransferCompanions.MaxSeasonFiles,
+                $"CapSeasonCompanions keeps total files <= 1024 (got {totalFiles})");
+            Require(cappedSeason[0].Length >= cappedSeason[^1].Length, "start episode retains priority budget");
+
+            // Turkish (tr-TR) locale invariance check.
+            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            CultureInfo.CurrentCulture = tr;
+            CultureInfo.CurrentUICulture = tr;
+
+            var parsed = Episode.Parse(Path.Combine(seasonDir, "Istanbul.S02E01.1080p.WEB-DL.mkv"));
+            Require(parsed.Season == 2 && parsed.Number == 1 && parsed.Token == "S02E01",
+                $"Episode.Parse invariant under tr-TR (got {parsed.Token})");
+
+            var seasons = SeasonScanner.DiscoverSeasons(ep1);
+            Require(seasons.Length >= 1 && seasons[0].SeasonNumber == 2,
+                $"SeasonScanner invariant under tr-TR (got {seasons.Length})");
+
+            var shareNames = TransferCompanions.BuildShareNames([ep1, Path.Combine(nestedSubs, "Show.S02E01.2.tur.vtt"), Path.Combine(nestedSubs, "Show.S02E01.3.eng.srt")]);
+            Require(shareNames.Length == 3 && shareNames[1].Contains(".1.tr", StringComparison.Ordinal) && shareNames[2].Contains(".2.en", StringComparison.Ordinal),
+                $"BuildShareNames invariant under tr-TR: {string.Join(", ", shareNames)}");
+
+            var sidecarDesc = Sidecar.Describe("Show.S02E01.TUR.SDH.SRT");
+            Require(sidecarDesc.Language == "tr" && sidecarDesc.Sdh, "Sidecar.Describe invariant under tr-TR");
+
+            Require(SubtitleShare.TrySanitizeFileName("ISTANBUL.İngilizce.S02E01.SRT", out var san) && san.EndsWith(".SRT", StringComparison.Ordinal),
+                $"SubtitleShare.TrySanitizeFileName under tr-TR got '{san}'");
+
+            // Large 64-bit episode sizes (>1 GiB, >2 GiB, >4 GiB, total >20 GiB).
+            const long GiB = 1024L * 1024 * 1024;
+            long[] bigSizes =
+            [
+                (long)(1.05 * GiB),
+                (long)(1.50 * GiB),
+                2 * GiB + 12345,
+                (long)(2.50 * GiB),
+                3 * GiB + 54321,
+                (long)(3.75 * GiB),
+                4 * GiB + 99999,
+                (long)(4.50 * GiB),
+            ];
+            var bigSel = EpisodeSelection.From(bigSizes, Enumerable.Range(0, 8));
+            Require(bigSel.CanSend && bigSel.Indices.Length == 8 && bigSel.Bytes == bigSizes.Sum() && bigSel.Bytes > 20 * GiB,
+                $"EpisodeSelection 64-bit sum exact (got {bigSel.Bytes})");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = prevCulture;
+            CultureInfo.CurrentUICulture = prevUiCulture;
+            tempDir.Delete(true);
+        }
     }
 }

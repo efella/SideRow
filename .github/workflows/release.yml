@@ -323,26 +323,11 @@ jobs:
             files+=("$file")
           done
           cat > notes.md <<'EOF'
-          ## WatchTogether 5.3.0
+          ## WatchTogether 5.3.1
 
-          ### Watch Rooms & Social
-          - **Fading overlay room chat & quick pings:** Press `Enter` over active video to message the room without leaving playback, or send quick pings (`Wait`, `Ready`, `Haha`, `Nice`) from the room panel. Overlay chat fades out automatically and can be toggled in Preferences (`Show room chat overlay`).
-          - **Host ready check:** Hosts in group rooms can start a ready check with live per-member status, a 35-second timeout, and non-focus-stealing `[Ready]` / `[Not yet]` prompts for guests.
-          - **One-click subtitle sharing:** Share an active external subtitle (`.srt`, `.ass`, `.ssa`, `.vtt`, up to 25 MiB) directly to the room over `watch-together/files/1` without transferring the video file; peers receive and attach it automatically.
-          - **1-on-1 manual sync offset:** Manual sync offset controls are now accessible via a compact disclosure in 1-on-1 Exact Match rooms.
-          - **Discord Rich Presence & live invites:** Optional Discord Rich Presence defaults to hidden mode (`Watching a series` / `Watching a movie` with season and episode counts, zero title leaks) and exposes auto-renewing `WT2-` Join / Ask-to-Join room invites when hosting.
-
-          ### Playback, Video & Audio
-          - **Black-bar auto-crop & cinema crop presets:** Multi-point FFmpeg `cropdetect` trims baked-in letterbox bars cleanly using symmetric ratio framing so letterboxed releases fill maximized windows without clipping picture. Added `2:1`, `2.21:1`, `2.35:1`, and `2.39:1` manual crop presets.
-          - **Compact Mini-Player:** Press `Shift+T` (or `View → Mini-player`) to float a 16:9 always-on-top mini window with hover controls while preserving your normal window bounds.
-          - **Per-series track & crop memory:** Audio language, subtitle choice (including Off), and manual crop overrides are remembered per show in `series-tracks.json` alongside per-file playback history.
-          - **Chapter navigation, Skip Intro & Undo Seek:** Jump chapters with `[` / `]` or `Playback → Chapters`, skip detected opening intros with the lower-right `Skip intro →` button, undo accidental seeks with `Ctrl+Z` / `⌘Z`, and step seamlessly across seasons with `Shift+N` / `Shift+P`.
-          - **Audio filters:** Added a **Dialogue Boost** EQ preset, persisted EQ preset/custom bands across sessions, and made Night Mode live-reload playback cleanly.
-
-          ### Library, UI & Reliability
-          - **Unified download discovery:** Previously received movies and seasons in `DownloadRoots` and legacy received folders now auto-discover in the Home Library and auto-match in watch rooms without adding download folders manually.
-          - **Interface polish:** Moved `Preferences` directly after `Playback` on the menu bar, added a matching `Library` header button beside `WatchTogether` when playing from the Library, moved the Episode Drawer `Send` button inside full-width episode cards with a dedicated scrollbar gutter, and unified branding to **WatchTogether** while preserving in-place upgrades from `v5.2.0`.
-          - **Fixes:** Fixed drag-and-drop onto active video playback, OSD feedback in Minimal mode, `Ctrl+F` / `⌘F` library search focus, and split Windows/macOS CI release jobs to run in parallel.
+          - Fixed `Invalid transfer metadata` errors when sending episodes or seasons from folders with more than 32 sidecar subtitle or audio files. Companion files are now deduplicated, validated, prioritized by preferred language, and capped safely per episode (32) and per season (1024 total files).
+          - Omitted `subOnly` on regular video and season transfer offers so `v5.3.1` rooms remain wire-compatible with `v5.2.0` peers.
+          - Kept the Room inspector scroll position stable when starting or cancelling transfers.
 
           ---
 

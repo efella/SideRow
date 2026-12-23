@@ -64,18 +64,7 @@ public partial class MainWindow
         return storage.RemoveWatchedAsync(owner,p=>all || ProgressOf(p).Watched,Protected,all);
     }
 
-    private static string[] ShareNames(string[] paths)
-    {
-        var stem=Path.GetFileNameWithoutExtension(paths[0]);
-        // Keep the entire package discoverable after flattening nested language folders.
-        while(System.Text.Encoding.UTF8.GetByteCount(stem)>150)
-            stem=stem[..(char.IsLowSurrogate(stem[^1])?^2:^1)];
-        return paths.Select((path,i)=>{
-            if(i==0) return stem+Path.GetExtension(path);
-            var sub=Sidecar.Describe(path);
-            return $"{stem}.{i}.{sub.Language}"+(sub.Forced?".forced":"")+(sub.Sdh?".sdh":"")+Path.GetExtension(path);
-        }).ToArray();
-    }
+    private static string[] ShareNames(string[] paths) => TransferCompanions.BuildShareNames(paths);
 
     private async Task OfferSeason()
     {

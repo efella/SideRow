@@ -226,3 +226,64 @@ test('subOnly subtitle storage allows valid subtitles and rejects traversal, inv
   };
   assert.throws(() => validate(oversize), 'rejects >25 MiB');
 });
+
+test('prepare and validate accept 32 sidecars including non-ASCII Turkish names and reject 33', async (t) => {
+  const { root } = await fixture(t);
+  const videoPath = path.join(root, 'Şölen.S02E01.1080p.mkv');
+  await fs.writeFile(videoPath, Buffer.alloc(1024, 5));
+  const exts = ['.srt', '.ass', '.vtt'];
+  const sidecars = [];
+  const names = ['Şölen.S02E01.1080p.mkv'];
+  for (let i = 1; i <= 33; i++) {
+    const ext = exts[i % exts.length];
+    const name = i === 1
+      ? `Şölen.S02E01.İngilizce${ext}`
+      : `Şölen.S02E01.${i}.sub${ext}`;
+    const p = path.join(root, name);
+    await fs.writeFile(p, '1\n00:00:00,000 --> 00:00:01,000\nLine\n');
+    sidecars.push(p);
+    names.push(name);
+  }
+
+  const okManifest = await prepare([videoPath, ...sidecars.slice(0, 32)], () => {}, names.slice(0, 33));
+  assert.equal(okManifest.files.length, 33);
+  assert.doesNotThrow(() => validate(okManifest));
+
+  await assert.rejects(
+    () => prepare([videoPath, ...sidecars], () => {}, names),
+    /Invalid transfer metadata/
+  );
+});
+
+test('large file (>1/2/4 GiB) and 8-episode season (>8 GiB) manifests validate cleanly', () => {
+  const { summary } = require('../native/peer/season.cjs');
+  const GiB = 1024 ** 3;
+  const zeroHash = '0'.repeat(64);
+  for (const size of [Math.round(1.05 * GiB), 2 * GiB + 512, 4 * GiB + CHUNK + 13]) {
+    const chunks = Array(Math.ceil(size / CHUNK)).fill(zeroHash);
+    assert.doesNotThrow(() => validate({ files: [{ name: 'Show.S02E01.mkv', size, hash: zeroHash, chunks }] }));
+  }
+
+  const startSize = Math.round(1.05 * GiB);
+  const startEntry = {
+    files: [
+      { name: 'Show.S02E01.mkv', size: startSize, hash: zeroHash, chunks: Array(Math.ceil(startSize / CHUNK)).fill(zeroHash) },
+      { name: 'Show.S02E01.1.tr.srt', size: 1024, hash: zeroHash, chunks: [zeroHash] },
+    ],
+  };
+  const season = [startEntry];
+  for (let ep = 2; ep <= 8; ep++) {
+    const epSize = Math.round((1.05 + ep * 0.1) * GiB);
+    season.push({
+      files: [
+        { name: `Show.S02E0${ep}.mkv`, size: epSize },
+        { name: `Show.S02E0${ep}.1.tr.srt`, size: 1024, hash: zeroHash, chunks: [zeroHash] },
+      ],
+    });
+  }
+  const info = summary({ season, start: 0, incremental: 1 });
+  assert.equal(info.episodes.length, 8);
+  assert.equal(info.subs, 8);
+  assert.ok(info.size > 8 * GiB);
+  assert.equal(info.files.length, 16);
+});

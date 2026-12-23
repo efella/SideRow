@@ -590,7 +590,7 @@
         <Border Grid.Column="1" x:Name="Inspector" IsVisible="False" Width="354" BorderThickness="1,0,0,0" BorderBrush="#383838" Background="#1E1E1E">
           <TabControl x:Name="Pages" Padding="0" Background="Transparent">
             <TabItem Header="Room &amp; Transfer">
-              <ScrollViewer>
+              <ScrollViewer x:Name="RoomInspectorScroll">
                 <StackPanel Margin="14,12" Spacing="10">
                     <TextBlock x:Name="RoomStatus" Classes="caption" Text="Private room"/>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
