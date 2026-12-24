@@ -92,24 +92,36 @@ PackageIdentifier: efella.SideRow
 PackageVersion: $Version
 PackageLocale: en-US
 Publisher: efella
-PublisherUrl: https://github.com/efella/SideRow
+PublisherUrl: https://siderow.efella.dev
 PublisherSupportUrl: https://github.com/efella/SideRow/issues
+PrivacyUrl: https://siderow.efella.dev/privacy
+Author: efella
 PackageName: SideRow
-PackageUrl: https://github.com/efella/SideRow
+PackageUrl: https://siderow.efella.dev
 License: MIT
 LicenseUrl: https://github.com/efella/SideRow/blob/main/LICENSE
 Copyright: Copyright (c) efella
-ShortDescription: Watch local video files and streams in sync over direct peer-to-peer rooms.
+ShortDescription: Direct P2P desktop video player for synced rooms, file transfers, and dual subtitles.
 Description: |-
-  SideRow is a desktop video player built on LibVLC and Iroh that lets small rooms watch local video files or public URL streams in sync without accounts or a central media server. Includes resumable P2P file transfers, Early Start playback, shared room playlists, floating reactions, and an integrated Track & Mux Editor.
+  SideRow is an MIT-licensed desktop video player for Windows, macOS, and Linux. It keeps local files and public video links aligned across peers over encrypted Iroh QUIC connections, with zero user accounts and zero central media server.
+
+  Send movies, selected episodes, or full seasons directly in 4 MiB SHA-256 verified chunks with crash-safe resume, Early Start playback at 25%, live upload pacing caps, and FFmpeg proxy encoding. Online rooms use hourly-rotated 12-character Mainline DHT codes with SR1- fallback invites and host-enforced join defenses. SideRow also includes LibVLC native decoding, dual subtitles with RTL detection, a bundled Rust subbs-core Track & Mux Editor, opt-in OpenSubtitles and DeepL or Ollama translation, on-demand yt-dlp, and 20 UI languages.
+
+  Source repository: https://github.com/efella/SideRow
+  Support contact: siderow@efella.dev
+Moniker: siderow
 Tags:
 - video-player
+- p2p
+- iroh
+- quic
+- watch-together
 - watch-party
 - libvlc
-- p2p
 - subtitles
-- iroh
-- sync
+- dual-subtitles
+- dht
+- open-source
 ReleaseNotesUrl: $releaseNotesUrl
 ManifestType: defaultLocale
 ManifestVersion: 1.9.0

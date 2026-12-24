@@ -2,10 +2,11 @@ cask "siderow" do
   version "__VERSION__"
   sha256 "__SHA256__"
 
-  url "https://github.com/efella/SideRow/releases/download/v#{version}/SideRow-#{version}-macos-arm64.dmg"
+  url "https://github.com/efella/SideRow/releases/download/v#{version}/SideRow-#{version}-macos-arm64.dmg",
+      verified: "github.com/efella/SideRow/"
   name "SideRow"
-  desc "Watch local video files and streams in sync over direct peer-to-peer rooms"
-  homepage "https://github.com/efella/SideRow"
+  desc "Direct P2P desktop video player for synced rooms, file transfers, and dual subtitles"
+  homepage "https://siderow.efella.dev"
 
   depends_on arch: :arm64
 
