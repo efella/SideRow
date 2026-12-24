@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         SetupTelemetry();
         SetupReactions();
         SetupPlaylist();
+        SetupUrlPlayback();
         SetupMiniPlayer();
         SetupRooms();
         SetupLanguages();
@@ -135,6 +136,7 @@ public partial class MainWindow : Window
             if (closed || replacing) return;
             CancelPendingUpdate();
             CancelAutoCrop();
+            urlResolveCts?.Cancel();
             EndUpload();
             SavePlayback();
             CaptureWindowPlacement();
@@ -347,7 +349,7 @@ public partial class MainWindow : Window
     }
 
     private readonly List<string> audioSidecars = [];
-    private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null, bool reloading = false, IReadOnlyList<string>? audios = null)
+    private void LoadVideo(string source, IReadOnlyList<string> subs, PreviewInfo? early = null, bool reloading = false, IReadOnlyList<string>? audios = null, ResolvedUrlMedia? remoteUrl = null)
     {
         if(replacing && !reloading) throw new IOException("Replacement in progress.");
         reloadAt=0;
@@ -358,13 +360,22 @@ public partial class MainWindow : Window
             seekHistory.Clear();
             videoWidth = videoHeight = 0;
             autoCropRanForMovie = false;
-            activeSeriesKey = early == null ? SeriesTrackStore.SeriesKey(source) : null;
+            activeSeriesKey = early == null && remoteUrl == null ? SeriesTrackStore.SeriesKey(source) : null;
             activeSeriesTrackPref = useHistory && activeSeriesKey != null
                 ? SeriesTrackStore.Load(HistoryRoot, activeSeriesKey)
                 : null;
             ApplySeriesCropOrReset();
             SavePlayback();
-            ResetPrecision(source,early!=null);
+            ResetPrecision(source, early != null || remoteUrl != null);
+            if (remoteUrl == null)
+                ClearActiveUrl(broadcastIfHost: peer != null && host && early == null);
+            else
+            {
+                activeUrl = remoteUrl.CanonicalUrl;
+                activeUrlTitle = remoteUrl.Title;
+                activeUrlDurationMs = remoteUrl.DurationMs;
+                activeResolvedUrl = remoteUrl;
+            }
         }
         ++folderScan;
         browser.Cancel();
@@ -394,7 +405,8 @@ public partial class MainWindow : Window
             throw new IOException("Unable to attach video to this window. Please reopen the file.");
         }
         ConfigureTestVideoOutput();
-        var media = new Media(engine, source, early==null ? FromType.FromPath : FromType.FromLocation);
+        var isLocation = early != null || remoteUrl != null;
+        var media = new Media(engine, source, isLocation ? FromType.FromLocation : FromType.FromPath);
         try
         {
             // This stream is loopback only. Verified disk ranges provide the network buffer.
@@ -406,20 +418,32 @@ public partial class MainWindow : Window
                 media.AddOption(":prefetch-buffer-size=512");
                 media.AddOption(":prefetch-read-size=65536");
             }
+            else if (remoteUrl != null)
+            {
+                media.AddOption(":network-caching=1500");
+                if (!string.IsNullOrEmpty(remoteUrl.UserAgent))
+                    media.AddOption(":http-user-agent=" + remoteUrl.UserAgent);
+                if (!string.IsNullOrEmpty(remoteUrl.Referrer))
+                    media.AddOption(":http-referrer=" + remoteUrl.Referrer);
+                if (!string.IsNullOrEmpty(remoteUrl.AudioStreamUrl))
+                    media.AddSlave(MediaSlaveType.Audio, 4, new Uri(remoteUrl.AudioStreamUrl));
+            }
             // VLC 3's native TS reader can report EOF on resume from start-paused.
-            if((early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) media.AddOption(":demux=avformat");
+            if((remoteUrl == null && (early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) ||
+               (remoteUrl != null && remoteUrl.StreamUrl.Split('?')[0].EndsWith(".ts", StringComparison.OrdinalIgnoreCase)))
+                media.AddOption(":demux=avformat");
             media.AddOption(":start-paused");
             foreach (var path in subs)
                 media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(PlaybackPath(path)));
             var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
             var attachedAudios = (audios ?? [])
-                .Concat(early == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
+                .Concat(early == null && remoteUrl == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
                 .Where(File.Exists)
                 .Distinct(pathComparer)
                 .ToArray();
             foreach (var audioPath in attachedAudios)
                 media.AddSlave(MediaSlaveType.Audio, 4, new Uri(PlaybackPath(audioPath)));
-            Title = (early==null ? Path.GetFileName(source) : transfer.Title) + " — SideRow";
+            Title = (remoteUrl != null ? remoteUrl.Title : early==null ? Path.GetFileName(source) : transfer.Title) + " — SideRow";
             ApplyDesiredAudio(player);
             audioSync.ArmReapply();
             SetLoaded(player.Play(media));
@@ -434,16 +458,23 @@ public partial class MainWindow : Window
                 media.Dispose();
             }
         }
-        movie = early==null ? source : "";
-        OfferButton.IsEnabled = early==null;
+        movie = early == null && remoteUrl == null ? source : "";
+        OfferButton.IsEnabled = early == null && remoteUrl == null;
         sidecars.Clear();
         sidecars.AddRange(subs);
         audioSidecars.Clear();
-        audioSidecars.AddRange((audios ?? []).Concat(early == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
+        audioSidecars.AddRange((audios ?? []).Concat(early == null && remoteUrl == null ? Sidecar.FindAudio(source).Select(a => a.Path) : [])
             .Where(File.Exists)
             .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal));
         if(reloading) {ticks=0; return;}
-        if(early==null) Identify();
+        if(remoteUrl != null)
+        {
+            hashing?.Cancel();
+            identity = UrlPlayback.ComputeUrlIdentity(remoteUrl.CanonicalUrl);
+            hashFailed = false;
+            nextBeat = 0;
+        }
+        else if(early==null) Identify();
         else
         {
             hashing?.Cancel();
@@ -518,6 +549,7 @@ public partial class MainWindow : Window
         if (e.KeyModifiers == DesktopKeys.Primary)
         {
             if (e.Key == Key.O) _ = Pick(false);
+            else if (e.Key == Key.U) _ = PromptOpenUrlAsync();
             else if (e.Key == Key.F) _ = PickFolder();
             else if (loaded && e.Key == Key.L) _ = Pick(true);
             else return;

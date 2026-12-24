@@ -57,6 +57,7 @@ internal static class UpdateChecks
         await CheckSwapScriptsAndDryRuns();
         await CheckWindowsInstallerArgumentsAndHandoff();
         CheckStorePackageMode();
+        CheckLinuxPlatformAndUpdates();
     }
 
     private static async Task CheckSha256SumsParsingAndVerification()
@@ -812,5 +813,107 @@ internal static class UpdateChecks
         {
             StorePackage.OverrideDetector = null;
         }
+    }
+
+    private static void CheckLinuxPlatformAndUpdates()
+    {
+        // Store package is always unpackaged on Linux
+        Require(!StorePackage.IsPackaged || !OperatingSystem.IsLinux(), "Linux is never Store-packaged");
+
+        // XDG path resolution
+        var env = new Dictionary<string, string?>
+        {
+            ["HOME"] = "/home/alex",
+            ["XDG_DATA_HOME"] = "/custom/data",
+            ["XDG_CONFIG_HOME"] = "/custom/config",
+            ["XDG_CACHE_HOME"] = "relative/ignored"
+        };
+        string? GetEnv(string k) => env.GetValueOrDefault(k);
+        string GetFolder(Environment.SpecialFolder f) => "/home/alex";
+
+        Require(ToolPlatform.ResolveDataRoot(OSPlatform.Linux, GetEnv, GetFolder).Replace('\\', '/') == "/custom/data/SideRow",
+            "XDG_DATA_HOME honored");
+        Require(ToolPlatform.ResolveConfigRoot(OSPlatform.Linux, GetEnv, GetFolder).Replace('\\', '/') == "/custom/config/SideRow",
+            "XDG_CONFIG_HOME honored");
+        Require(ToolPlatform.ResolveCacheRoot(OSPlatform.Linux, GetEnv, GetFolder).Replace('\\', '/') == "/home/alex/.cache/SideRow",
+            "relative XDG_CACHE_HOME falls back to ~/.cache");
+        Require(ToolPlatform.ResolveToolsRoot(OSPlatform.Linux, GetEnv, GetFolder).Replace('\\', '/') == "/custom/data/SideRow/tools",
+            "Linux tools root uses XDG data home");
+
+        // Linux AppImage update plans
+        var release = new UpdateRelease(
+            "2.0.0",
+            new Uri("https://github.com/efella/SideRow/releases/tag/v2.0.0"),
+            [
+                new UpdateAsset("SHA256SUMS", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SHA256SUMS"), 100),
+                new UpdateAsset("SideRow-2.0.0-linux-x64.AppImage", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SideRow-2.0.0-linux-x64.AppImage"), 50_000_000)
+            ]);
+
+        var writablePlan = UpdateInstaller.ResolvePlan(
+            release,
+            OSPlatform.Linux,
+            Architecture.X64,
+            "/tmp/.mount_SideRow/usr/bin",
+            fileExists: p => p.Replace('\\', '/') == "/home/alex/Apps/SideRow.AppImage",
+            isDirectoryWritable: p => p.Replace('\\', '/') == "/home/alex/Apps",
+            isStorePackaged: false,
+            appImagePath: "/home/alex/Apps/SideRow.AppImage");
+        Require(writablePlan.Kind == UpdateInstallKind.LinuxAppImage && writablePlan.CanAutoUpdate &&
+                writablePlan.PackageAsset?.Name == "SideRow-2.0.0-linux-x64.AppImage" &&
+                writablePlan.TargetPath == "/home/alex/Apps/SideRow.AppImage", "Linux writable AppImage plan");
+
+        var readOnlyPlan = UpdateInstaller.ResolvePlan(
+            release,
+            OSPlatform.Linux,
+            Architecture.X64,
+            "/tmp/.mount_SideRow/usr/bin",
+            fileExists: p => p.Replace('\\', '/') == "/opt/SideRow/SideRow.AppImage",
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false,
+            appImagePath: "/opt/SideRow/SideRow.AppImage");
+        Require(readOnlyPlan.Kind == UpdateInstallKind.LinuxAppImageReadOnly && readOnlyPlan.CanAutoUpdate &&
+                readOnlyPlan.PackageAsset?.Name == "SideRow-2.0.0-linux-x64.AppImage", "Linux read-only AppImage fallback plan");
+
+        var noEnvPlan = UpdateInstaller.ResolvePlan(
+            release,
+            OSPlatform.Linux,
+            Architecture.X64,
+            "/usr/local/bin",
+            fileExists: _ => false,
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false,
+            appImagePath: "");
+        Require(noEnvPlan.Kind == UpdateInstallKind.LinuxAppImageReadOnly && noEnvPlan.CanAutoUpdate, "Linux non-AppImage reveal fallback");
+
+        var arm64Plan = UpdateInstaller.ResolvePlan(
+            release,
+            OSPlatform.Linux,
+            Architecture.Arm64,
+            "/usr/local/bin",
+            fileExists: _ => false,
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false,
+            appImagePath: "");
+        Require(arm64Plan.Kind == UpdateInstallKind.Unsupported && !arm64Plan.CanAutoUpdate, "Linux arm64 unsupported");
+
+        // Linux AppImage swap script structure
+        var script = UpdateInstaller.BuildLinuxAppImageSwapScript(
+            12345,
+            "/home/alex/My Apps/SideRow.AppImage",
+            "/tmp/SideRow-Update/2.0.0/SideRow-2.0.0-linux-x64.AppImage",
+            "/tmp/SideRow-Update/2.0.0",
+            "/tmp/sr-apply-update-12345.sh",
+            relaunch: true);
+        Require(!script.Contains('\r'), "linux swap script LF-only");
+        Require(script.Contains("'/home/alex/My Apps/SideRow.AppImage'", StringComparison.Ordinal), "linux swap script quotes target");
+        Require(script.Contains("chmod 0755 \"$TARGET\"", StringComparison.Ordinal), "linux swap script sets +x");
+        Require(script.Contains("mv \"$BACKUP\" \"$TARGET\"", StringComparison.Ordinal), "linux swap script rollback");
+        Require(script.Contains("nohup \"$TARGET\"", StringComparison.Ordinal), "linux swap script relaunch");
+
+        // Missing LibVLC error message includes actionable install instructions
+        var vlcErr = App.FormatLinuxLibVlcError(new DllNotFoundException("libvlc.so.5"));
+        Require(vlcErr.Contains("apt install", StringComparison.Ordinal) &&
+                vlcErr.Contains("dnf install", StringComparison.Ordinal) &&
+                vlcErr.Contains("pacman -S", StringComparison.Ordinal), "Linux libvlc actionable diagnostic");
     }
 }

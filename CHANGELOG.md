@@ -4,7 +4,7 @@ All notable changes to SideRow are documented in this file.
 
 ## [1.0.0]
 
-Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`) and Apple Silicon macOS (`SideRow.app`, `com.efella.siderow`).
+Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon macOS (`SideRow.app`, `com.efella.siderow`), and Linux x64 (`AppImage`).
 
 ### Playback and library
 
@@ -30,4 +30,8 @@ Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`) and Apple Silico
 
 - Bundled `subbs-core` Track & Mux Editor for inspecting streams, adding audio or subtitle tracks, editing chapters and delays, batch-embedding season subtitles, and replacing originals with backup recovery.
 - Optional in-app FFmpeg/ffprobe download in **Preferences → Tools** (nothing downloaded at startup).
-- Distributed via GitHub Releases (`SideRow-1.0.0-win-x64-Setup.exe`, `SideRow-1.0.0-win-x64.zip`, `SideRow-1.0.0-macos-arm64.dmg`, `SideRow-1.0.0-macos-arm64.zip`, with `SHA256SUMS`) and the Microsoft Store (MSIX package; Store builds skip GitHub update checks and show that updates are managed by Microsoft Store).
+- Distributed via GitHub Releases (`SideRow-1.0.0-win-x64-Setup.exe`, `SideRow-1.0.0-win-x64.zip`, `SideRow-1.0.0-macos-arm64.dmg`, `SideRow-1.0.0-macos-arm64.zip`, `SideRow-1.0.0-linux-x64.AppImage`, with `SHA256SUMS`) and the Microsoft Store (MSIX package; Store builds skip GitHub update checks and show that updates are managed by Microsoft Store).
+- Added optional on-demand URL playback (`Ctrl+U` / `⌘U`) for direct `.mp4`/`.m3u8` links and public video pages using SHA-256-verified `yt-dlp` stored in the user tools directory, synced across rooms by canonical URL.
+- Added `winget` manifest generation (`packaging/Update-Winget.ps1`), Homebrew cask template (`packaging/homebrew/siderow.rb.template`), and gated release workflow automation.
+- Added Linux XDG paths, `xdg-open` reveal, AppImage update support, and actionable diagnostics when system `libvlc` is missing.
+- Added mixed-media room playlists, floating emoji reactions, `Shift+I` sync telemetry HUD, macOS in-place `.zip` updater, and 20-language localization (including RTL layout for Arabic and Urdu).

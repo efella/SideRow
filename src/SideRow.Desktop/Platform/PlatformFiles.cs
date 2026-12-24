@@ -70,6 +70,13 @@ internal static class PlatformFiles
                 info.ArgumentList.Add(path);
                 Process.Start(info);
             }
+            else if (OperatingSystem.IsLinux())
+            {
+                var target = isFile ? (Path.GetDirectoryName(path) ?? path) : path;
+                var info = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+                info.ArgumentList.Add(target);
+                Process.Start(info);
+            }
         }
         catch (Exception) { }
     }

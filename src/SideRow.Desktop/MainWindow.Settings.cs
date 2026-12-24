@@ -208,6 +208,7 @@ public partial class MainWindow
         var oldMovie=movie;
         var oldMemory=memoryFile;
         var oldPreview=preview;
+        var oldUrl=activeResolvedUrl;
         var oldWatched=watched;
         var oldReady=ready;
         var session=peer;
@@ -217,7 +218,7 @@ public partial class MainWindow
         try
         {
             // Only replace the local decoder. No room command or transfer restart.
-            LoadVideo(oldPreview?.Url??oldMovie,savedSidecars,oldPreview,true,savedAudios);
+            LoadVideo(oldUrl?.StreamUrl??oldPreview?.Url??oldMovie,savedSidecars,oldPreview,true,savedAudios,oldUrl);
             movie=oldMovie;
             memoryFile=oldMemory;
             watched=oldWatched;

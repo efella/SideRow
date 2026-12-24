@@ -42,7 +42,6 @@
     "app.off": "Выкл.",
     "app.none": "Нет",
     "app.systemDefault": "Как в системе",
-
     "menu.media": "Медиа",
     "menu.openFile": "Открыть файл…",
     "menu.openFolder": "Открыть папку…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Сбросить задержку",
     "menu.fitWindow": "По окну",
     "menu.default": "По умолчанию",
-
     "player.play": "Пуск",
     "player.pause": "Пауза",
     "player.playOrPause": "Пуск или пауза",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Комната и файлы",
     "player.tabSyncFilters": "Синхр. и фильтры",
     "player.tabMediaInfo": "О файле",
-
     "room.privateRoom": "Личная комната",
     "room.createRoom": "Создать комнату",
     "room.joinRoom": "Войти в комнату",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "В групповой комнате файлы отправляет хост.",
     "room.everyoneHasSelection": "Выбранные файлы уже у всех есть.",
     "room.softCatchUp": "Плавная подстройка",
-
     "playlist.title": "Плейлист комнаты",
     "playlist.titleCount": "Плейлист комнаты ({count})",
     "playlist.addFiles": "+ Добавить…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Отправка… {percent}%",
     "playlist.receivingPercent": "Приём… {percent}%",
     "playlist.pausedPercent": "Пауза… {percent}%",
-
     "reactions.showFloating": "Плавающие реакции",
     "reactions.barTooltip": "Быстрая реакция",
-
     "hud.title": "Статистика синхронизации",
     "hud.path": "Соединение",
     "hud.rtt": "RTT сети",
@@ -316,7 +310,6 @@
     "hud.relay": "Relay",
     "hud.offline": "Офлайн",
     "hud.localOnly": "100% локально",
-
     "chat.header": "Чат комнаты",
     "chat.empty": "Сообщений нет. Нажмите Enter во время видео.",
     "chat.placeholder": "Сообщение…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Готов",
     "chat.pingHaha": "Ха-ха",
     "chat.pingNice": "Класс",
-
     "transfer.section": "ПЕРЕДАЧА",
     "transfer.optionsTooltip": "Общие дорожки необязательны. Ранний старт включает проверенные данные во время загрузки.",
     "transfer.includeSubs": "Включить субтитры",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Выберите папку для загрузок",
     "transfer.savesTo": "СОХРАНЯТЬ В",
     "transfer.setDefaultDir": "Сделать папкой по умолчанию",
-
     "prefs.title": "Настройки плеера",
     "prefs.tabPlayback": "Видео и субтитры",
     "prefs.tabTransfer": "Передача и SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Очистить кэш…",
     "prefs.saved": "Настройки сохранены",
     "prefs.sessionOnly": "Только сеанс · Неверный файл настроек",
-
     "tools.trackEditorTitle": "Редактор дорожек и mux",
     "tools.batchEmbedTitle": "Пакетная вшивка субтитров",
     "tools.chooseVideo": "Выберите видео",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Автопоиск",
     "tools.macToolsDesc": "Скачайте FFmpeg и ffprobe для macOS Apple Silicon (Martin Riedl) или выберите готовые. Проверяется SHA-256. Для вшивания в кадр нужны libx264 и фильтр subtitles.",
     "tools.winToolsDesc": "Для редактора и пакетной обработки нужны обе программы. Автонастройка скачивает сборку Windows x64 LGPL с GitHub и проверяет SHA-256.",
-
     "updater.storeManaged": "Обновления через Microsoft Store.",
     "updater.available": "Доступен SideRow v{version}",
     "updater.updateNow": "Обновить",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Скачает, проверит и обновит переносимую папку при перезапуске.",
     "updater.winPortableReadOnlySubtext": "Папка только для чтения. Скачайте и распакуйте вручную.",
     "updater.checksumFailed": "Ошибка проверки SHA-256 — обновление отменено.",
-
     "commands.title": "Палитра команд",
     "commands.searchWatermark": "Поиск команд",
     "commands.noMatches": "Команды не найдены",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Отправить субтитры",
     "commands.shareSubtitleFile": "Файл субтитров…",
     "commands.syncNow": "Синхронизировать",
-
     "library.filterAll": "Все",
     "library.filterSeries": "Сериалы",
     "library.filterMovies": "Фильмы",
@@ -607,7 +594,6 @@
     "library.colDuration": "Длительность",
     "library.resume": "Продолжить",
     "library.watched": "Просмотрено",
-
     "errors.noSupportedVideos": "В этой папке нет поддерживаемых видео.",
     "errors.folderReadFailed": "Не удалось прочитать папку. Проверьте права доступа.",
     "errors.folderPickerFailed": "Не удалось открыть выбор папки.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Завершите текущую операцию перед входом из Discord.",
     "errors.shareSubtitleBusy": "Сейчас нельзя отправить субтитры.",
     "errors.rejectedSubtitle": "Некорректные субтитры отклонены.",
-    "errors.subtitleValidationFailed": "Полученные субтитры не прошли проверку."
+    "errors.subtitleValidationFailed": "Полученные субтитры не прошли проверку.",
+    "app.openUrl": "Открыть URL…",
+    "menu.openUrl": "Открыть _URL…",
+    "commands.openUrl": "Открыть URL / поток",
+    "playlist.addUrl": "+ Добавить URL…",
+    "playlist.addUrlTitle": "Добавить URL в список комнаты",
+    "url.dialogTitle": "Открыть URL",
+    "url.dialogHint": "Вставьте прямую ссылку на видео (.mp4, .m3u8) или страницу публичного видео. Участники синхронизируются по общему URL.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Открыть URL",
+    "url.addToPlaylistAction": "В список",
+    "url.resolving": "Получение ссылки на поток…",
+    "url.ytDlpReady": "yt-dlp готов для публичных видеоссылок.",
+    "url.ytDlpPromptBody": "Для непрямых ссылок нужен необязательный yt-dlp. Скачать официальный файл и проверить SHA-256?",
+    "url.downloadYtDlp": "Скачать yt-dlp",
+    "url.ytDlpDownloading": "Скачивание yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Скачивание yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Проверка SHA-256 для yt-dlp…",
+    "url.errorInvalid": "Введите корректный URL http:// или https:// без логина и пароля.",
+    "url.errorMissingYtDlp": "Для этой ссылки требуется yt-dlp. Сначала скачайте его выше.",
+    "url.errorChecksum": "Ошибка проверки SHA-256 для yt-dlp. Загрузка отменена.",
+    "url.errorDownloadFailed": "Не удалось скачать yt-dlp: {error}",
+    "url.errorDrm": "Это видео защищено DRM и не может воспроизводиться в SideRow.",
+    "url.errorUnavailable": "Видео закрыто, ограничено или недоступно.",
+    "url.errorUnsupported": "Эта ссылка не поддерживается или не содержит воспроизводимого потока.",
+    "url.errorResolveFailed": "Не удалось получить воспроизводимый поток по этой ссылке.",
+    "url.errorHostOnly": "Менять URL может только владелец комнаты при включённом ограничении.",
+    "tools.linuxToolsDesc": "В Linux установите ffmpeg и ffprobe через пакетный менеджер и укажите их папку ниже.",
+    "updater.linuxWritableSubtext": "Скачивает проверенный AppImage, заменяет его на месте и перезапускает.",
+    "updater.linuxReadOnlySubtext": "Скачивает и проверяет новый AppImage, затем показывает его в файловом менеджере.",
+    "updater.linuxRevealed": "Обновление v{version} проверено и открыто в файловом менеджере. Замените AppImage вручную.",
+    "errors.linuxLibVlcMissing": "LibVLC не найден. Установите VLC и библиотеки разработки libvlc для запуска SideRow."
   }
 }

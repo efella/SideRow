@@ -42,7 +42,6 @@
     "app.off": "Off",
     "app.none": "None",
     "app.systemDefault": "System default",
-
     "menu.media": "_Media",
     "menu.openFile": "_Open file…",
     "menu.openFolder": "Open _folder…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Reset delay",
     "menu.fitWindow": "Fit window",
     "menu.default": "Default",
-
     "player.play": "Play",
     "player.pause": "Pause",
     "player.playOrPause": "Play or pause",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Room & Transfer",
     "player.tabSyncFilters": "Sync & Filters",
     "player.tabMediaInfo": "Media Info",
-
     "room.privateRoom": "Private room",
     "room.createRoom": "Create room",
     "room.joinRoom": "Join room",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "The host sends files in group rooms.",
     "room.everyoneHasSelection": "Everyone already has this selection.",
     "room.softCatchUp": "Soft catch-up",
-
     "playlist.title": "Room playlist",
     "playlist.titleCount": "Room playlist ({count})",
     "playlist.addFiles": "+ Add files…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Sending… {percent}%",
     "playlist.receivingPercent": "Receiving… {percent}%",
     "playlist.pausedPercent": "Paused… {percent}%",
-
     "reactions.showFloating": "Show floating reactions",
     "reactions.barTooltip": "Send a quick reaction",
-
     "hud.title": "Sync & Playback Stats",
     "hud.path": "Connection",
     "hud.rtt": "Network RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "Relay",
     "hud.offline": "Offline",
     "hud.localOnly": "100% local",
-
     "chat.header": "Room chat",
     "chat.empty": "No messages yet. Press Enter during playback to chat.",
     "chat.placeholder": "Message room…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Ready",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Nice",
-
     "transfer.section": "TRANSFER",
     "transfer.optionsTooltip": "Shared tracks are optional. Early Start plays verified data while the download continues.",
     "transfer.includeSubs": "Include subtitles",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Choose download directory",
     "transfer.savesTo": "SAVES TO",
     "transfer.setDefaultDir": "Set as default directory",
-
     "prefs.title": "Player Preferences",
     "prefs.tabPlayback": "Playback & Subtitles",
     "prefs.tabTransfer": "Transfer & SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Clear received cache…",
     "prefs.saved": "Preferences saved",
     "prefs.sessionOnly": "Session only · Unsupported preferences file",
-
     "tools.trackEditorTitle": "Track & Mux Editor",
     "tools.batchEmbedTitle": "Batch Embed Season Subtitles",
     "tools.chooseVideo": "Choose a video",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Use automatic discovery",
     "tools.macToolsDesc": "Download FFmpeg and ffprobe for macOS Apple Silicon from Martin Riedl, or choose an installed pair. Setup verifies both SHA-256 checksums. Burn-in requires libx264 and the subtitles filter.",
     "tools.winToolsDesc": "The editor and batch tools need both programs. Automatic setup downloads the Windows x64 LGPL build from GitHub and verifies its SHA-256 checksum.",
-
     "updater.storeManaged": "Updates are managed by Microsoft Store.",
     "updater.available": "SideRow v{version} is available",
     "updater.updateNow": "Update now",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Downloads, verifies, and replaces this portable folder on restart.",
     "updater.winPortableReadOnlySubtext": "Portable folder is read-only. Download and extract the update manually.",
     "updater.checksumFailed": "Checksum verification failed — update aborted.",
-
     "commands.title": "Command palette",
     "commands.searchWatermark": "Search commands",
     "commands.noMatches": "No matching commands",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Share subtitle to room",
     "commands.shareSubtitleFile": "Share subtitle file…",
     "commands.syncNow": "Sync now",
-
     "library.filterAll": "All",
     "library.filterSeries": "Series",
     "library.filterMovies": "Movies",
@@ -607,7 +594,6 @@
     "library.colDuration": "Duration",
     "library.resume": "Resume",
     "library.watched": "Watched",
-
     "errors.noSupportedVideos": "No supported videos in this folder.",
     "errors.folderReadFailed": "Could not read this folder. Check access and try again.",
     "errors.folderPickerFailed": "Could not open the folder picker.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Finish the current media operation before joining from Discord.",
     "errors.shareSubtitleBusy": "Cannot share a subtitle right now.",
     "errors.rejectedSubtitle": "Rejected invalid shared subtitle.",
-    "errors.subtitleValidationFailed": "Received subtitle failed validation."
+    "errors.subtitleValidationFailed": "Received subtitle failed validation.",
+    "app.openUrl": "Open URL…",
+    "menu.openUrl": "Open _URL…",
+    "commands.openUrl": "Open URL / stream",
+    "playlist.addUrl": "+ Add URL…",
+    "playlist.addUrlTitle": "Add URL to room playlist",
+    "url.dialogTitle": "Open URL",
+    "url.dialogHint": "Paste a direct video link (.mp4, .m3u8) or a public video page URL. Room peers sync by the shared URL.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Open URL",
+    "url.addToPlaylistAction": "Add to playlist",
+    "url.resolving": "Resolving stream URL…",
+    "url.ytDlpReady": "yt-dlp is ready for public video links.",
+    "url.ytDlpPromptBody": "Optional yt-dlp is needed for non-direct video links. Download the official binary and verify its SHA-256 checksum?",
+    "url.downloadYtDlp": "Download yt-dlp",
+    "url.ytDlpDownloading": "Downloading yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Downloading yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Verifying yt-dlp SHA-256…",
+    "url.errorInvalid": "Enter a valid http:// or https:// URL without credentials.",
+    "url.errorMissingYtDlp": "yt-dlp is required to resolve this URL. Download it above first.",
+    "url.errorChecksum": "yt-dlp SHA-256 verification failed. Download aborted.",
+    "url.errorDownloadFailed": "Failed to download yt-dlp: {error}",
+    "url.errorDrm": "This video is DRM-protected and cannot be played in SideRow.",
+    "url.errorUnavailable": "This video is private, restricted, or unavailable.",
+    "url.errorUnsupported": "This URL is not supported or has no playable stream.",
+    "url.errorResolveFailed": "Could not resolve a playable stream from this URL.",
+    "url.errorHostOnly": "Only the host can change the URL while host-only controls are enabled.",
+    "tools.linuxToolsDesc": "On Linux, install ffmpeg and ffprobe through your distribution package manager, then locate them below.",
+    "updater.linuxWritableSubtext": "Downloads the verified AppImage, replaces it in place, and restarts.",
+    "updater.linuxReadOnlySubtext": "Downloads and verifies the new AppImage, then reveals it in your file manager.",
+    "updater.linuxRevealed": "Update v{version} verified and revealed in your file manager. Replace the AppImage manually.",
+    "errors.linuxLibVlcMissing": "LibVLC was not found on this system. Install VLC and libvlc development libraries to run SideRow."
   }
 }

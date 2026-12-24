@@ -13,7 +13,7 @@ internal sealed record Frame(string Type, string Epoch = "", long Seq = 0, long 
     int Current=-1,int Percent=0,bool Binge=true,string FromId="",string Actor="",
     string Text="",bool Ping=false,string Sender="",
     string CheckId="",long ExpiresAt=0,bool Ready=false,string ReadyStates="",
-    string Emoji="",string PlaylistOp="",string PlaylistPayload="");
+    string Emoji="",string PlaylistOp="",string PlaylistPayload="",string Url="");
 
 internal sealed class TimelineSync
 {

@@ -43,16 +43,40 @@ function cleanupMapping() {
 process.on('exit',cleanupMapping);
 process.on('SIGINT',()=>{cleanupMapping();process.exit(0);});
 process.on('SIGTERM',()=>{cleanupMapping();process.exit(0);});
-let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch, roomPlaylist=null;
+let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch, roomPlaylist=null, roomUrl=null;
 const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map(),reactionTimes=new Map();
-const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext','playlist','playlist_op']);
+const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext','playlist','playlist_op','url_load']);
 const ALLOWED_REACTIONS=new Set(['😂','🔥','😱','❤️','👏','💀']);
 const PLAYLIST_MAX_ITEMS=128;
 const PLAYLIST_MAX_BYTES=20480;
+const URL_MAX_LENGTH=2048;
 const REACTION_MAX=3;
 const REACTION_WINDOW_MS=2000;
 const cleanName=s=>typeof s==='string'?Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,32).join(''):'';
 const cleanTitle=s=>typeof s==='string'?Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,160).join(''):'';
+function sanitizeMediaUrl(raw) {
+  if(typeof raw!=='string') return '';
+  const trimmed=raw.trim();
+  if(!trimmed || trimmed.length>URL_MAX_LENGTH || trimmed.startsWith('-') || /[\p{Cc}]/u.test(trimmed)) return '';
+  try {
+    const parsed=new URL(trimmed);
+    if((parsed.protocol!=='http:' && parsed.protocol!=='https:') || !parsed.hostname || parsed.username || parsed.password) return '';
+    return parsed.href;
+  } catch {
+    return '';
+  }
+}
+function sanitizeRoomUrl(raw) {
+  if(!raw || typeof raw!=='object') return null;
+  const url=sanitizeMediaUrl(raw.url);
+  if(!url) return null;
+  let fallbackTitle='Stream';
+  try { fallbackTitle=cleanTitle(new URL(url).hostname)||'Stream'; } catch {}
+  const title=cleanTitle(raw.title)||fallbackTitle;
+  const durationMs=Number.isSafeInteger(raw.durationMs) && raw.durationMs>=0 ? raw.durationMs : 0;
+  const revision=Number.isSafeInteger(raw.revision) && raw.revision>=0 ? raw.revision : 0;
+  return {url,title,durationMs,revision};
+}
 function checkReactionLimit(peerId, nowMs=Date.now()) {
   let list=reactionTimes.get(peerId);
   if(!list) { list=[]; reactionTimes.set(peerId,list); }
@@ -74,7 +98,14 @@ function sanitizePlaylist(raw) {
     const durationMs=Number.isSafeInteger(item.durationMs) && item.durationMs>=0 ? item.durationMs : 0;
     const size=Number.isSafeInteger(item.size) && item.size>=0 ? item.size : 0;
     const fileHash=typeof item.fileHash==='string' && /^[0-9a-fA-F]{64}$/.test(item.fileHash) ? item.fileHash.toUpperCase() : '';
-    items.push({id,title,durationMs,fileHash,size});
+    let url='';
+    if(item.url!==undefined && item.url!==null && item.url!=='') {
+      url=sanitizeMediaUrl(item.url);
+      if(!url) return null;
+    }
+    const cleanItem={id,title,durationMs,fileHash,size};
+    if(url) cleanItem.url=url;
+    items.push(cleanItem);
   }
   let activeIndex=Number.isInteger(raw.activeIndex) ? raw.activeIndex : -1;
   if(activeIndex< -1 || activeIndex>=items.length) activeIndex=-1;
@@ -322,6 +353,7 @@ async function serve(conn) {
     link.bulk.connected();
     roster();
     if(host && roomPlaylist) queue(session,{epoch,playlist:roomPlaylist});
+    if(host && roomUrl) queue(session,{epoch,roomUrl});
     emit('joined',{peerId:remote,name:session.name,epoch});
     let count = 0, reset = Date.now();
     while (true) {
@@ -331,6 +363,13 @@ async function serve(conn) {
       check(sessions.get(remote)===session && !blocked.has(remote));
       if(msg.roster) {if(!host) emit('roster',msg.roster);continue;}
       if(msg.playlist) {if(!host) { const pl=sanitizePlaylist(msg.playlist); if(pl) emit('playlist',pl); } continue;}
+      if(Object.prototype.hasOwnProperty.call(msg,'roomUrl')) {
+        if(!host) {
+          if(msg.roomUrl===null) emit('roomUrl',null);
+          else { const cleanUrl=sanitizeRoomUrl(msg.roomUrl); if(cleanUrl) emit('roomUrl',cleanUrl); }
+        }
+        continue;
+      }
       if(msg.kicked && !host) {pinned=null;expires=0;emit('kicked');break;}
       if(msg.bulk) {
         if(host && msg.bulk.kind==='offer' && ((sessions.size>1 && !msg.bulk.subOnly) || batch)) {
@@ -509,8 +548,20 @@ if (require.main === module) {
         for(const s of sessions.values()) queue(s,{epoch:s.epoch,playlist:roomPlaylist});
       }
     }
+    else if(host && cmd.op==='roomUrl') {
+      if(cmd.value===null) {
+        roomUrl=null;
+        for(const s of sessions.values()) queue(s,{epoch:s.epoch,roomUrl:null});
+      } else {
+        const cleanUrl=sanitizeRoomUrl(cmd.value);
+        if(cleanUrl) {
+          roomUrl=cleanUrl;
+          for(const s of sessions.values()) queue(s,{epoch:s.epoch,roomUrl});
+        }
+      }
+    }
     else if(host && cmd.op==='renewInvite') {emitHostInvite();}
     else if(host && cmd.op==='stats') {stats=cmd.stats;roster();}
   });
 }
-module.exports = { parseInviteCode, redactInvites, sanitizePlaylist, ALLOWED_REACTIONS, checkReactionLimit };
+module.exports = { parseInviteCode, redactInvites, sanitizePlaylist, sanitizeRoomUrl, ALLOWED_REACTIONS, checkReactionLimit };

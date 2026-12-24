@@ -77,7 +77,7 @@ public partial class MainWindow
         playlistRevision,
         currentIndex,
         queue.Take(RoomPlaylistManager.MaxItems)
-            .Select(item => new PlaylistItemMeta(item.Id, item.Name, item.DurationMs, item.Hash, item.Size))
+            .Select(item => new PlaylistItemMeta(item.Id, item.Name, item.DurationMs, item.Hash, item.Size, item.Url))
             .ToArray());
 
     private void BroadcastPlaylistIfHost()
@@ -262,12 +262,14 @@ public partial class MainWindow
                 playlistRevision = nextAdd.Revision;
                 queue = [.. queue, .. items.Select(m =>
                 {
-                    var local = m.FileHash.Length == 64 ? episodeLookup.Find(new LocalEpisodeQuery(m.FileHash, "", m.Title, m.Size)) : null;
-                    return new QueueItem(m.Title, m.FileHash, local != null ? [local] : null)
+                    var isUrl = !string.IsNullOrEmpty(m.Url);
+                    var local = !isUrl && m.FileHash.Length == 64 ? episodeLookup.Find(new LocalEpisodeQuery(m.FileHash, "", m.Title, m.Size)) : null;
+                    return new QueueItem(m.Title, isUrl ? UrlPlayback.ComputeUrlIdentity(m.Url) : m.FileHash, local != null ? [local] : null)
                     {
                         Id = m.Id,
                         DurationMs = m.DurationMs,
                         Size = m.Size,
+                        Url = m.Url,
                         IsMixedMedia = true
                     };
                 })];
@@ -321,20 +323,22 @@ public partial class MainWindow
             if (existing == null && meta.FileHash.Length == 64)
                 existing = existingByHash.GetValueOrDefault(meta.FileHash);
 
-            string[]? files = existing?.Files;
-            if (files == null && meta.FileHash.Length == 64)
+            var isUrl = !string.IsNullOrEmpty(meta.Url);
+            string[]? files = isUrl ? null : existing?.Files;
+            if (!isUrl && files == null && meta.FileHash.Length == 64)
             {
                 var found = episodeLookup.Find(new LocalEpisodeQuery(meta.FileHash, "", meta.Title, meta.Size));
                 if (found != null) files = [found];
             }
-            if (files == null && loaded && meta.FileHash.Length == 64 && meta.FileHash.Equals(identity, StringComparison.OrdinalIgnoreCase))
+            if (!isUrl && files == null && loaded && meta.FileHash.Length == 64 && meta.FileHash.Equals(identity, StringComparison.OrdinalIgnoreCase))
                 files = [movie, .. sidecars];
 
-            updated[i] = new QueueItem(meta.Title, meta.FileHash, files)
+            updated[i] = new QueueItem(meta.Title, isUrl ? UrlPlayback.ComputeUrlIdentity(meta.Url) : meta.FileHash, files)
             {
                 Id = meta.Id,
                 DurationMs = meta.DurationMs,
                 Size = meta.Size,
+                Url = meta.Url,
                 IsMixedMedia = true,
                 Early = existing?.Early,
                 AdditionId = existing?.AdditionId ?? "",
@@ -408,10 +412,13 @@ public partial class MainWindow
             var idx = i;
             var item = queue[i];
             var isCurrent = i == currentIndex;
-            var status = peer == null
-                ? (item.Available ? "Ready" : "Missing")
-                : EpisodeStatus(i);
-            var canSend = peer != null && epoch != "" && item.Files is { Length: > 0 } && (!Group || host) &&
+            var isUrlItem = !string.IsNullOrEmpty(item.Url);
+            var status = isUrlItem
+                ? "URL"
+                : peer == null
+                    ? (item.Available ? "Ready" : "Missing")
+                    : EpisodeStatus(i);
+            var canSend = !isUrlItem && peer != null && epoch != "" && item.Files is { Length: > 0 } && (!Group || host) &&
                           Flow(i).CanSend && transfer.State is "idle" or "sent" or "received";
 
             var titleBtn = new Button

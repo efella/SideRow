@@ -12,6 +12,7 @@ const platform = `${process.platform}-${process.arch}`;
 const targets = {
   'win32-x64': { executable: 'node.exe', binding: 'win32-x64-msvc' },
   'darwin-arm64': { executable: 'node', binding: 'darwin-arm64' },
+  'linux-x64': { executable: 'node', binding: 'linux-x64-gnu' },
 };
 const target = targets[platform];
 if (!target) {
@@ -23,7 +24,7 @@ const destination = path.resolve(publishDirectory, 'peer');
 const executable = path.join(destination, target.executable);
 mkdirSync(destination, { recursive: true });
 copyFileSync(process.execPath, executable);
-if (process.platform === 'darwin') {
+if (process.platform !== 'win32') {
   chmodSync(executable, 0o755);
 }
 for (const file of ['peer.cjs','bulk.cjs','scheduler.cjs','storage.cjs','preview.cjs','season.cjs','portmap.cjs'])

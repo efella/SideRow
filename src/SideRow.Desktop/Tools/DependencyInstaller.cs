@@ -25,6 +25,8 @@ internal static partial class DependencyInstaller
 
     internal static async Task<ToolPair> Install(string root, IProgress<(double Percent, string Text)> progress, CancellationToken cancel)
     {
+        if (OperatingSystem.IsLinux())
+            throw new PlatformNotSupportedException("Install ffmpeg and ffprobe using your distribution package manager, then locate them in Preferences → Tools.");
         bool mac = OperatingSystem.IsMacOS();
         if (mac && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.Arm64)
             throw new PlatformNotSupportedException("Automatic setup requires Apple Silicon.");

@@ -4,6 +4,7 @@
     <StackPanel Spacing="12">
         <TextBlock Text="{loc:T tools.ffmpegTitle}" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock x:Name="MacDescription" IsVisible="False" Text="{loc:T tools.macToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>
+        <TextBlock x:Name="LinuxDescription" IsVisible="False" Text="{loc:T tools.linuxToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>
         <TextBlock x:Name="WindowsDescription" Text="{loc:T tools.winToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>
         <TextBlock x:Name="Status" TextWrapping="Wrap" Text="{loc:T tools.checkingTools}"/>
         <ProgressBar x:Name="Bar" IsVisible="False" Height="5" Foreground="#E59A38"/>

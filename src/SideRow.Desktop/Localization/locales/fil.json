@@ -42,7 +42,6 @@
     "app.off": "Naka-off",
     "app.none": "Wala",
     "app.systemDefault": "Default ng system",
-
     "menu.media": "_Media",
     "menu.openFile": "_Buksan ang file…",
     "menu.openFolder": "Buksan ang _folder…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "I-reset ang delay",
     "menu.fitWindow": "Iakma sa window",
     "menu.default": "Default",
-
     "player.play": "I-play",
     "player.pause": "I-pause",
     "player.playOrPause": "I-play o i-pause",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Room at Transfer",
     "player.tabSyncFilters": "Sync at Filter",
     "player.tabMediaInfo": "Info ng Media",
-
     "room.privateRoom": "Pribadong room",
     "room.createRoom": "Gumawa ng room",
     "room.joinRoom": "Sumali sa room",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "Host ang nagpapadala ng file sa group rooms.",
     "room.everyoneHasSelection": "Nasa lahat na ang napiling ito.",
     "room.softCatchUp": "Smooth catch-up",
-
     "playlist.title": "Playlist ng room",
     "playlist.titleCount": "Playlist ng room ({count})",
     "playlist.addFiles": "+ Magdagdag…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Ipinapadala… {percent}%",
     "playlist.receivingPercent": "Tinatanggap… {percent}%",
     "playlist.pausedPercent": "Naka-pause… {percent}%",
-
     "reactions.showFloating": "Ipakita ang lumulutang na reaksyon",
     "reactions.barTooltip": "Magpadala ng mabilis na reaksyon",
-
     "hud.title": "Stats ng Sync at Playback",
     "hud.path": "Koneksyon",
     "hud.rtt": "Network RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "Relay",
     "hud.offline": "Offline",
     "hud.localOnly": "100% lokal",
-
     "chat.header": "Chat ng room",
     "chat.empty": "Wala pang mensahe. Pindutin ang Enter habang nanonood.",
     "chat.placeholder": "Mag-message sa room…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Ready",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Nice",
-
     "transfer.section": "TRANSFER",
     "transfer.optionsTooltip": "Opsyonal ang shared tracks. Nagpe-play ang Maagang Start habang nagda-download.",
     "transfer.includeSubs": "Isama ang subtitle",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Piliin ang download folder",
     "transfer.savesTo": "ISE-SAVE SA",
     "transfer.setDefaultDir": "Gawing default folder",
-
     "prefs.title": "Mga Kagustuhan sa Player",
     "prefs.tabPlayback": "Playback at Subtitle",
     "prefs.tabTransfer": "Transfer at SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Linisin ang received cache…",
     "prefs.saved": "Na-save ang mga kagustuhan",
     "prefs.sessionOnly": "Sa session lang · Hindi suportadong file",
-
     "tools.trackEditorTitle": "Editor ng Track & Mux",
     "tools.batchEmbedTitle": "Batch Embed ng Subtitle",
     "tools.chooseVideo": "Pumili ng video",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Awtomatikong paghahanap",
     "tools.macToolsDesc": "I-download ang FFmpeg at ffprobe para sa macOS Apple Silicon mula kay Martin Riedl, o pumili ng naka-install. Bine-verify ang SHA-256. Kailangan ng libx264 at subtitles filter para sa burn-in.",
     "tools.winToolsDesc": "Kailangan ng editor at batch tools ang parehong program. Ida-download ng auto setup ang Windows x64 LGPL mula sa GitHub at ive-verify ang SHA-256.",
-
     "updater.storeManaged": "Microsoft Store ang namamahala sa mga update.",
     "updater.available": "May SideRow v{version} na",
     "updater.updateNow": "I-update ngayon",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Dina-download, bine-verify, at pinapalitan ang portable folder na ito pag-restart.",
     "updater.winPortableReadOnlySubtext": "Read-only ang portable folder. I-download at i-extract nang mano-mano.",
     "updater.checksumFailed": "Pumalya ang SHA-256 verification — kinansela ang update.",
-
     "commands.title": "Command palette",
     "commands.searchWatermark": "Maghanap ng command",
     "commands.noMatches": "Walang tugmang command",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Ibahagi ang subtitle sa room",
     "commands.shareSubtitleFile": "Ibahagi ang subtitle…",
     "commands.syncNow": "I-sync ngayon",
-
     "library.filterAll": "Lahat",
     "library.filterSeries": "Mga Serye",
     "library.filterMovies": "Pelikula",
@@ -607,7 +594,6 @@
     "library.colDuration": "Haba",
     "library.resume": "Ituloy",
     "library.watched": "Napanood",
-
     "errors.noSupportedVideos": "Walang suportadong video sa folder na ito.",
     "errors.folderReadFailed": "Hindi mabasa ang folder. Suriin ang access at subukan ulit.",
     "errors.folderPickerFailed": "Hindi mabuksan ang folder picker.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Tapusin muna ang kasalukuyang gawain bago sumali mula sa Discord.",
     "errors.shareSubtitleBusy": "Hindi maibahagi ang subtitle ngayon.",
     "errors.rejectedSubtitle": "Tinanggihan ang hindi valid na shared subtitle.",
-    "errors.subtitleValidationFailed": "Nabigo sa validation ang natanggap na subtitle."
+    "errors.subtitleValidationFailed": "Nabigo sa validation ang natanggap na subtitle.",
+    "app.openUrl": "Buksan ang URL…",
+    "menu.openUrl": "Buksan ang _URL…",
+    "commands.openUrl": "Buksan ang URL / stream",
+    "playlist.addUrl": "+ Magdagdag ng URL…",
+    "playlist.addUrlTitle": "Magdagdag ng URL sa playlist ng kwarto",
+    "url.dialogTitle": "Buksan ang URL",
+    "url.dialogHint": "Mag-paste ng direktang link ng video (.mp4, .m3u8) o pampublikong page ng video. Nagsi-sync ang kwarto gamit ang iisang URL.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Buksan ang URL",
+    "url.addToPlaylistAction": "Idagdag sa playlist",
+    "url.resolving": "Kinukuha ang URL ng stream…",
+    "url.ytDlpReady": "Handa na ang yt-dlp para sa pampublikong link ng video.",
+    "url.ytDlpPromptBody": "Kailangan ang opsyonal na yt-dlp para sa mga hindi direktang link. I-download ang opisyal na file at i-verify ang SHA-256?",
+    "url.downloadYtDlp": "I-download ang yt-dlp",
+    "url.ytDlpDownloading": "Dina-download ang yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Dina-download ang yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Vini-verify ang SHA-256 ng yt-dlp…",
+    "url.errorInvalid": "Maglagay ng wastong http:// o https:// URL na walang kredensyal.",
+    "url.errorMissingYtDlp": "Kailangan ang yt-dlp para makuha ang URL na ito. I-download muna sa itaas.",
+    "url.errorChecksum": "Nabigo ang SHA-256 verification ng yt-dlp. Kinansela ang download.",
+    "url.errorDownloadFailed": "Hindi na-download ang yt-dlp: {error}",
+    "url.errorDrm": "May proteksyong DRM ang video na ito at hindi mapapatugtog sa SideRow.",
+    "url.errorUnavailable": "Pribado, limitado, o hindi magagamit ang video na ito.",
+    "url.errorUnsupported": "Hindi suportado ang URL na ito o walang mapapatugtog na stream.",
+    "url.errorResolveFailed": "Hindi makuha ang mapapatugtog na stream mula sa URL na ito.",
+    "url.errorHostOnly": "Host lang ang puwedeng magpalit ng URL kapag naka-on ang host-only controls.",
+    "tools.linuxToolsDesc": "Sa Linux, i-install ang ffmpeg at ffprobe gamit ang package manager mo at hanapin ang folder sa ibaba.",
+    "updater.linuxWritableSubtext": "Dina-download ang na-verify na AppImage, pinapalitan, at nire-restart.",
+    "updater.linuxReadOnlySubtext": "Dina-download at vini-verify ang bagong AppImage, tapos ipinapakita sa file manager.",
+    "updater.linuxRevealed": "Na-verify ang update v{version} at ipinakita sa file manager. Palitan nang mano-mano ang AppImage.",
+    "errors.linuxLibVlcMissing": "Hindi mahanap ang LibVLC sa sistemang ito. I-install ang VLC at mga library ng libvlc."
   }
 }

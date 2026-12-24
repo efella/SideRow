@@ -125,6 +125,7 @@ public partial class MainWindow
         reactionRateLimiter.Clear();
         prefetchedNextHash = "";
         playlistRevision = 0;
+        pendingRemoteUrl = null;
         RefreshPlaylistUi();
         RefreshReactionStripVisibility();
         ResetReadyCheckState(broadcastCancel: false);
@@ -225,6 +226,9 @@ public partial class MainWindow
             case "roster": ShowMembers(value);break;
             case "playlist":
                 if (RoomPlaylistManager.FromJsonElement(value) is { } pl) ApplyRemotePlaylist(pl);
+                break;
+            case "roomUrl":
+                ApplyRemoteRoomUrl(value);
                 break;
             case "kicked": LeaveRoom("The host removed you from the room.");break;
             case "left": Depart(text);break;
@@ -437,7 +441,7 @@ public partial class MainWindow
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
             !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
-            identity == "" ? "Verifying movie…" : remoteHash == "" ? "Waiting for room · Use Transfer to send the movie." :
+            identity == "" ? "Verifying movie…" : remoteHash == "" ? (IsUrlPlayback ? "Waiting for room…" : "Waiting for room · Use Transfer to send the movie.") :
             !ready ? (Inspector.IsVisible?"":"Check the media match in SideRow.") :
             holding ? (running ? "Buffering · Space cancels auto-resume" : "Paused · Buffering") :
             preview!=null && !previewComplete ? $"Early Start · {bufferSeconds:0} s buffered (est.)" :
@@ -508,6 +512,7 @@ public partial class MainWindow
         if(f.Type=="chat") { HandleChatFrame(f); return; }
         if(f.Type=="reaction") { HandleReactionFrame(f); return; }
         if(f.Type=="playlist_op") { HandlePlaylistOp(f); return; }
+        if(f.Type=="url_load") { HandleUrlLoadFrame(f); return; }
         if(f.Type is "ready_check" or "ready_reply" or "ready_state") { HandleReadyCheckFrame(f); return; }
         if(HandleTools(f)) return;
         if(!ready || !BothReady || f.Hash!=(sender?.Media?.Hash??remoteHash) || host && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;

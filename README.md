@@ -4,12 +4,12 @@
 
 # SideRow
 
-**Watch local video files in sync with friends on Windows and Apple Silicon macOS.**
+**Watch local video files and public video streams in sync with friends on Windows, Apple Silicon macOS, and Linux.**
 
 Playback sync and file transfers run directly between peers over Iroh. Video files stay on your computer, with no account and no central media server.
 
 [![Latest Release](https://img.shields.io/github/v/release/efella/SideRow?color=E59A38&label=Release)](https://github.com/efella/SideRow/releases/latest)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-2D2D32)](https://github.com/efella/SideRow/releases/latest)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon%20%7C%20Linux%20x64-2D2D32)](https://github.com/efella/SideRow/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [User guide](GUIDE.md)
@@ -29,7 +29,9 @@ Playback sync and file transfers run directly between peers over Iroh. Video fil
 - **File matching, offset, and frame comparison.** Exact and compatible file checks catch mismatched cuts. Guests can compare a 160 px frame JPEG with the host and adjust per-user sync offset in 0.1 s steps.
 - **Direct file and subtitle transfer (`siderow/files/1`).** Send a movie, selected episodes, or a whole season directly to room peers over an encrypted QUIC connection with optional relay fallback (off by default unless both sides allow it). Interrupted transfers resume from verified 4 MiB chunks.
 - **Early Start playback.** Receivers can start watching before a download finishes once contiguous verified bytes from the start pass the chosen threshold (default 25%).
-- **Room controls and chat.** Individual host approval, optional host-only playback lock, kick blocking for the session, ready checks, room chat with quick pings (`Wait`, `Ready`, `Haha`, `Nice`), and direct subtitle sharing (`.srt`, `.ass`, `.ssa`, `.vtt` up to 25 MiB).
+- **Optional URL and stream playback.** Open direct `.mp4`/`.m3u8` URLs or public video links (`Ctrl+U` / `⌘U`). SideRow never bundles `yt-dlp`; when needed, it prompts a one-click download from GitHub Releases verified against `SHA2-256SUMS` into your user tools directory. Rooms share the canonical URL so every peer resolves its own stream and stays in sync without file transfers.
+- **Room controls, chat, playlist, and telemetry.** Individual host approval, optional host-only playback lock, kick blocking for the session, ready checks, room chat with quick pings, floating emoji reactions, mixed-media room playlists, `Shift+I` sync telemetry HUD, and direct subtitle sharing (`.srt`, `.ass`, `.ssa`, `.vtt` up to 25 MiB).
+- **20-language UI.** Ships with English, Turkish, German, French, Spanish, Portuguese, Russian, Indonesian, Filipino, Simplified Chinese, Japanese, Korean, Vietnamese, Hindi, Bengali, Marathi, Telugu, Arabic (RTL), Urdu (RTL), and Swahili.
 - **Bundled `subbs-core` Track & Mux Editor.** Add audio or subtitle tracks, edit chapters and metadata, adjust delays, or batch-embed subtitles across a season using stream copy by default and verified backups when replacing files.
 - **Discord Rich Presence and `SR1-` invites.** Optional local Discord IPC integration hides titles by default. Hosts can publish compact binary `SR1-` invites (up to 128 chars) that auto-renew before the 10-minute expiry. Full JSON `SR1-` invites run up to 2048 chars.
 - **Updates.** GitHub Releases builds check for updates at most once every 12 hours (toggleable in **Preferences → Playback & Subtitles**) and verify downloads against `SHA256SUMS`. Microsoft Store builds skip GitHub update checks and show that updates are managed by Microsoft Store.
@@ -73,6 +75,25 @@ Get SideRow `v1.0.0` from [GitHub Releases](https://github.com/efella/SideRow/re
 | Windows (x64) | Microsoft Store | MSIX package (updates managed by Microsoft Store) |
 | macOS (Apple Silicon) | GitHub Releases (DMG) | [SideRow-1.0.0-macos-arm64.dmg](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.dmg) |
 | macOS (Apple Silicon) | GitHub Releases (ZIP) | [SideRow-1.0.0-macos-arm64.zip](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.zip) |
+| Linux (x64) | GitHub Releases (AppImage) | [SideRow-1.0.0-linux-x64.AppImage](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-linux-x64.AppImage) |
+
+Package managers (published when release automation tokens are configured):
+
+```powershell
+# Windows (winget)
+winget install efella.SideRow
+```
+
+```sh
+# macOS (Homebrew tap)
+brew install --cask efella/tap/siderow
+```
+
+```sh
+# Linux (AppImage; requires system libvlc / vlc)
+chmod +x SideRow-1.0.0-linux-x64.AppImage
+./SideRow-1.0.0-linux-x64.AppImage
+```
 
 Both Windows GitHub downloads include the Microsoft Visual C++ runtime required by Iroh and `subbs-core`. For the Windows portable ZIP, extract the full archive before running `SideRow.Desktop.exe`.
 
@@ -88,7 +109,7 @@ See [GUIDE.md](GUIDE.md) for transfer recovery, Early Start, frame comparison, s
 
 | Action | Windows | macOS |
 | --- | --- | --- |
-| Open movie / folder | `Ctrl+O` / `Ctrl+Shift+O` | `⌘O` / `⇧⌘O` |
+| Open movie / folder / URL | `Ctrl+O` / `Ctrl+Shift+O` / `Ctrl+U` | `⌘O` / `⇧⌘O` / `⌘U` |
 | Play or pause | `Space` | `Space` |
 | Seek 10 seconds | `←` / `→` | `←` / `→` |
 | Undo last seek | `Ctrl+Z` | `⌘Z` |
@@ -172,6 +193,12 @@ dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true -
 # macOS Apple Silicon package (requires Xcode Command Line Tools + arm64 .NET & Node.js 24)
 rustup target add aarch64-apple-darwin
 ./packaging/Build-Mac.sh --version 1.0.0
+```
+
+```sh
+# Linux x64 AppImage (requires system libvlc, Node.js 24, Rust, and appimagetool)
+rustup target add x86_64-unknown-linux-gnu
+./packaging/Build-Linux.sh --version 1.0.0
 ```
 
 Packages and checksums are written to `artifacts/`.

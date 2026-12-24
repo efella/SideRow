@@ -15,11 +15,12 @@ public partial class MainWindow
         public string[]? Files { get; set; }=files;
         public long DurationMs { get; set; }
         public long Size { get; set; }
+        public string Url { get; set; } = "";
         public bool IsMixedMedia { get; set; }
         public PreviewInfo? Early;
         public string AdditionId = "", AdditionManifest = "";
         public bool Checking;
-        public bool Available => Files is {Length:>0} || Early!=null;
+        public bool Available => Files is {Length:>0} || Early!=null || !string.IsNullOrEmpty(Url);
     }
     private sealed record Plan(string Id,int Start,QueueItem[] Episodes,string? UpNext=null);
     private sealed record Delivery(string Id,int Index,string[] Files,ReceivedStorage.Created[] Created);
@@ -281,6 +282,15 @@ public partial class MainWindow
 
     private void OpenQueued(QueueItem item,bool play)
     {
+        if (!string.IsNullOrEmpty(item.Url))
+        {
+            ReleasePreview();
+            if (!host && peer != null) ForgetRemote();
+            if (play && peer == null) playOnLoad = true;
+            else if (play && host) startAfter = item.Hash;
+            _ = OpenUrlFromSourceAsync(item.Url, item.Name, item.DurationMs, broadcastRoom: peer != null && host);
+            return;
+        }
         try
         {
             ReleasePreview();

@@ -1,27 +1,92 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace SideRow.Desktop;
 
 internal static partial class ToolPlatform
 {
-    internal static string DataRoot => Path.Combine(OperatingSystem.IsMacOS()
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
-        : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideRow");
-    internal static string ConfigRoot => Path.Combine(OperatingSystem.IsMacOS()
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
-        : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SideRow");
-    internal static string CacheRoot => OperatingSystem.IsMacOS()
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "SideRow")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SideRow", "Cache");
+    private static OSPlatform CurrentPlatform =>
+        OperatingSystem.IsWindows() ? OSPlatform.Windows :
+        OperatingSystem.IsMacOS() ? OSPlatform.OSX : OSPlatform.Linux;
+
+    private static string ResolveXdgOrFallback(
+        Func<string, string?> getEnv,
+        string envName,
+        Func<Environment.SpecialFolder, string> getFolder,
+        params string[] fallbackSegments)
+    {
+        var envValue = getEnv(envName);
+        if (!string.IsNullOrWhiteSpace(envValue) && IsAbsoluteUnixPath(envValue))
+            return Path.Combine(envValue.Trim(), "SideRow");
+
+        var home = getEnv("HOME");
+        if (string.IsNullOrWhiteSpace(home))
+            home = getFolder(Environment.SpecialFolder.UserProfile);
+
+        var parts = new string[fallbackSegments.Length + 2];
+        parts[0] = home;
+        Array.Copy(fallbackSegments, 0, parts, 1, fallbackSegments.Length);
+        parts[^1] = "SideRow";
+        return Path.Combine(parts);
+    }
+
+    private static bool IsAbsoluteUnixPath(string path) => path.StartsWith('/');
+
+    internal static string ResolveDataRoot(
+        OSPlatform os,
+        Func<string, string?> getEnv,
+        Func<Environment.SpecialFolder, string> getFolder)
+    {
+        if (os == OSPlatform.OSX)
+            return Path.Combine(getFolder(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "SideRow");
+        if (os == OSPlatform.Linux)
+            return ResolveXdgOrFallback(getEnv, "XDG_DATA_HOME", getFolder, ".local", "share");
+        return Path.Combine(getFolder(Environment.SpecialFolder.LocalApplicationData), "SideRow");
+    }
+
+    internal static string ResolveConfigRoot(
+        OSPlatform os,
+        Func<string, string?> getEnv,
+        Func<Environment.SpecialFolder, string> getFolder)
+    {
+        if (os == OSPlatform.OSX)
+            return Path.Combine(getFolder(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "SideRow");
+        if (os == OSPlatform.Linux)
+            return ResolveXdgOrFallback(getEnv, "XDG_CONFIG_HOME", getFolder, ".config");
+        return Path.Combine(getFolder(Environment.SpecialFolder.ApplicationData), "SideRow");
+    }
+
+    internal static string ResolveCacheRoot(
+        OSPlatform os,
+        Func<string, string?> getEnv,
+        Func<Environment.SpecialFolder, string> getFolder)
+    {
+        if (os == OSPlatform.OSX)
+            return Path.Combine(getFolder(Environment.SpecialFolder.UserProfile), "Library", "Caches", "SideRow");
+        if (os == OSPlatform.Linux)
+            return ResolveXdgOrFallback(getEnv, "XDG_CACHE_HOME", getFolder, ".cache");
+        return Path.Combine(getFolder(Environment.SpecialFolder.LocalApplicationData), "SideRow", "Cache");
+    }
+
+    internal static string ResolveToolsRoot(
+        OSPlatform os,
+        Func<string, string?> getEnv,
+        Func<Environment.SpecialFolder, string> getFolder) =>
+        Path.Combine(ResolveDataRoot(os, getEnv, getFolder), "tools");
+
+    internal static string DataRoot => ResolveDataRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    internal static string ConfigRoot => ResolveConfigRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    internal static string CacheRoot => ResolveCacheRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    internal static string ToolsRoot => Path.Combine(DataRoot, "tools");
     internal static string ThumbsRoot => Path.Combine(CacheRoot, "thumbs");
     internal static string Local => Path.Combine(DataRoot, "bin");
     internal static string Bundled => Path.Combine(AppContext.BaseDirectory, "bin");
-    internal static string Core => Path.Combine(Bundled, OperatingSystem.IsMacOS() ? "subbs-core" : "subbs-core.exe");
-    internal static string Encoder(string folder) => Path.Combine(folder, OperatingSystem.IsMacOS() ? "ffmpeg" : "ffmpeg.exe");
-    internal static string Probe(string folder) => Path.Combine(folder, OperatingSystem.IsMacOS() ? "ffprobe" : "ffprobe.exe");
+    internal static string Core => Path.Combine(Bundled, OperatingSystem.IsWindows() ? "subbs-core.exe" : "subbs-core");
+    internal static string Encoder(string folder) => Path.Combine(folder, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg");
+    internal static string Probe(string folder) => Path.Combine(folder, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
     internal static IEnumerable<string> SearchPath => (Environment.GetEnvironmentVariable("PATH") ?? "")
         .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim().Trim('"'));
 

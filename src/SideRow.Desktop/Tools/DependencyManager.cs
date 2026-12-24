@@ -23,6 +23,12 @@ internal static class DependencyManager
             yield return "/opt/local/bin";
             yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin");
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            yield return "/usr/bin";
+            yield return "/usr/local/bin";
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin");
+        }
         foreach (var dir in path) yield return dir;
     }
 
@@ -31,7 +37,7 @@ internal static class DependencyManager
 
     internal static async Task<ToolPair?> Find(IEnumerable<string> candidates)
     {
-        foreach (var dir in candidates.Distinct(OperatingSystem.IsMacOS() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in candidates.Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
         {
             if (!Path.IsPathFullyQualified(dir) || !File.Exists(ToolPlatform.Encoder(dir)) || !File.Exists(ToolPlatform.Probe(dir))) continue;
             try { return await Verify(dir, false, default); }

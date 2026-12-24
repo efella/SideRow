@@ -42,7 +42,6 @@
     "app.off": "Mati",
     "app.none": "Tidak ada",
     "app.systemDefault": "Default sistem",
-
     "menu.media": "_Media",
     "menu.openFile": "_Buka file…",
     "menu.openFolder": "Buka _folder…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Reset jeda",
     "menu.fitWindow": "Pas jendela",
     "menu.default": "Default",
-
     "player.play": "Putar",
     "player.pause": "Jeda",
     "player.playOrPause": "Putar atau jeda",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Ruang & Transfer",
     "player.tabSyncFilters": "Sinkron & Filter",
     "player.tabMediaInfo": "Info Media",
-
     "room.privateRoom": "Ruang privat",
     "room.createRoom": "Buat ruang",
     "room.joinRoom": "Gabung ruang",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "Host mengirim file di ruang grup.",
     "room.everyoneHasSelection": "Semua sudah punya pilihan ini.",
     "room.softCatchUp": "Kejar halus",
-
     "playlist.title": "Playlist ruang",
     "playlist.titleCount": "Playlist ruang ({count})",
     "playlist.addFiles": "+ Tambah file…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Mengirim… {percent}%",
     "playlist.receivingPercent": "Menerima… {percent}%",
     "playlist.pausedPercent": "Dijeda… {percent}%",
-
     "reactions.showFloating": "Tampilkan reaksi melayang",
     "reactions.barTooltip": "Kirim reaksi cepat",
-
     "hud.title": "Statistik Sinkron & Putar",
     "hud.path": "Koneksi",
     "hud.rtt": "RTT Jaringan",
@@ -316,7 +310,6 @@
     "hud.relay": "Relay",
     "hud.offline": "Offline",
     "hud.localOnly": "100% lokal",
-
     "chat.header": "Obrolan ruang",
     "chat.empty": "Belum ada pesan. Tekan Enter saat memutar untuk chat.",
     "chat.placeholder": "Pesan ruang…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Siap",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Mantap",
-
     "transfer.section": "TRANSFER",
     "transfer.optionsTooltip": "Trek bersama bersifat opsional. Mulai Cepat memutar data terverifikasi sambil mengunduh.",
     "transfer.includeSubs": "Sertakan subtitle",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Pilih folder unduhan",
     "transfer.savesTo": "SIMPAN KE",
     "transfer.setDefaultDir": "Jadikan folder default",
-
     "prefs.title": "Preferensi Pemutar",
     "prefs.tabPlayback": "Pemutaran & Subtitle",
     "prefs.tabTransfer": "Transfer & SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Bersihkan cache diterima…",
     "prefs.saved": "Preferensi disimpan",
     "prefs.sessionOnly": "Hanya sesi ini · File preferensi tidak didukung",
-
     "tools.trackEditorTitle": "Editor Trek & Mux",
     "tools.batchEmbedTitle": "Sematkan Subtitle Massal",
     "tools.chooseVideo": "Pilih video",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Deteksi otomatis",
     "tools.macToolsDesc": "Unduh FFmpeg dan ffprobe untuk macOS Apple Silicon dari Martin Riedl, atau pilih yang sudah ada. Checksum SHA-256 diverifikasi. Burn-in butuh libx264 dan filter subtitles.",
     "tools.winToolsDesc": "Editor dan alat massal memerlukan keduanya. Pengaturan otomatis mengunduh Windows x64 LGPL dari GitHub dan memverifikasi SHA-256.",
-
     "updater.storeManaged": "Pembaruan dikelola oleh Microsoft Store.",
     "updater.available": "SideRow v{version} tersedia",
     "updater.updateNow": "Perbarui sekarang",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Unduh, verifikasi, dan ganti folder portabel ini saat mulai ulang.",
     "updater.winPortableReadOnlySubtext": "Folder portabel hanya baca. Unduh dan ekstrak secara manual.",
     "updater.checksumFailed": "Verifikasi SHA-256 gagal — pembaruan dibatalkan.",
-
     "commands.title": "Palet perintah",
     "commands.searchWatermark": "Cari perintah",
     "commands.noMatches": "Tidak ada perintah yang cocok",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Bagikan subtitle ke ruang",
     "commands.shareSubtitleFile": "Bagikan file subtitle…",
     "commands.syncNow": "Sinkronkan sekarang",
-
     "library.filterAll": "Semua",
     "library.filterSeries": "Serial",
     "library.filterMovies": "Film",
@@ -607,7 +594,6 @@
     "library.colDuration": "Durasi",
     "library.resume": "Lanjutkan",
     "library.watched": "Ditonton",
-
     "errors.noSupportedVideos": "Tidak ada video yang didukung di folder ini.",
     "errors.folderReadFailed": "Gagal membaca folder ini. Cek akses lalu coba lagi.",
     "errors.folderPickerFailed": "Gagal membuka pemilih folder.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Selesaikan operasi media saat ini sebelum gabung dari Discord.",
     "errors.shareSubtitleBusy": "Tidak dapat membagikan subtitle sekarang.",
     "errors.rejectedSubtitle": "Subtitle bersama tidak valid ditolak.",
-    "errors.subtitleValidationFailed": "Subtitle yang diterima gagal validasi."
+    "errors.subtitleValidationFailed": "Subtitle yang diterima gagal validasi.",
+    "app.openUrl": "Buka URL…",
+    "menu.openUrl": "Buka _URL…",
+    "commands.openUrl": "Buka URL / siaran",
+    "playlist.addUrl": "+ Tambah URL…",
+    "playlist.addUrlTitle": "Tambahkan URL ke daftar putar ruang",
+    "url.dialogTitle": "Buka URL",
+    "url.dialogHint": "Tempel tautan video langsung (.mp4, .m3u8) atau halaman video publik. Ruang disinkronkan melalui URL bersama.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Buka URL",
+    "url.addToPlaylistAction": "Tambah ke daftar",
+    "url.resolving": "Mengurai URL siaran…",
+    "url.ytDlpReady": "yt-dlp siap untuk tautan video publik.",
+    "url.ytDlpPromptBody": "yt-dlp opsional diperlukan untuk tautan non-langsung. Unduh biner resmi dan verifikasi SHA-256?",
+    "url.downloadYtDlp": "Unduh yt-dlp",
+    "url.ytDlpDownloading": "Mengunduh yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Mengunduh yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Memverifikasi SHA-256 yt-dlp…",
+    "url.errorInvalid": "Masukkan URL http:// atau https:// yang valid tanpa kredensial.",
+    "url.errorMissingYtDlp": "yt-dlp diperlukan untuk mengurai URL ini. Unduh di atas terlebih dahulu.",
+    "url.errorChecksum": "Verifikasi SHA-256 yt-dlp gagal. Unduhan dibatalkan.",
+    "url.errorDownloadFailed": "Gagal mengunduh yt-dlp: {error}",
+    "url.errorDrm": "Video ini dilindungi DRM dan tidak dapat diputar di SideRow.",
+    "url.errorUnavailable": "Video ini privat, dibatasi, atau tidak tersedia.",
+    "url.errorUnsupported": "URL ini tidak didukung atau tidak memiliki siaran yang dapat diputar.",
+    "url.errorResolveFailed": "Tidak dapat mengurai siaran yang dapat diputar dari URL ini.",
+    "url.errorHostOnly": "Hanya host yang dapat mengubah URL saat kontrol khusus host aktif.",
+    "tools.linuxToolsDesc": "Di Linux, pasang ffmpeg dan ffprobe lewat manajer paket distribusi Anda lalu pilih lokasinya di bawah.",
+    "updater.linuxWritableSubtext": "Mengunduh AppImage terverifikasi, mengganti di tempat, dan memulai ulang.",
+    "updater.linuxReadOnlySubtext": "Mengunduh dan memverifikasi AppImage baru, lalu menampilkannya di pengelola berkas.",
+    "updater.linuxRevealed": "Pembaruan v{version} terverifikasi dan ditampilkan di pengelola berkas. Ganti AppImage secara manual.",
+    "errors.linuxLibVlcMissing": "LibVLC tidak ditemukan di sistem ini. Pasang VLC dan pustaka libvlc untuk menjalankan SideRow."
   }
 }

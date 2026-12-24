@@ -17,7 +17,9 @@ internal enum UpdateInstallKind
     WindowsPortableReadOnly,
     MacAppBundle,
     MacAppBundleReadOnly,
-    MacUnsupportedLocation
+    MacUnsupportedLocation,
+    LinuxAppImage,
+    LinuxAppImageReadOnly
 }
 
 internal sealed record UpdateInstallPlan(
@@ -50,6 +52,8 @@ internal static class UpdateInstaller
     private static string MacWritableSubtext => Localization.Loc.Instance["updater.macWritableSubtext"];
     private static string MacReadOnlySubtext => Localization.Loc.Instance["updater.macReadOnlySubtext"];
     private static string MacUnsupportedSubtext => Localization.Loc.Instance["updater.macUnsupportedSubtext"];
+    private static string LinuxWritableSubtext => Localization.Loc.Instance["updater.linuxWritableSubtext"];
+    private static string LinuxReadOnlySubtext => Localization.Loc.Instance["updater.linuxReadOnlySubtext"];
     private static string MicrosoftStoreSubtext => Localization.Loc.Instance["updater.storeManaged"];
     private static string WinPortableWritableSubtext => Localization.Loc.Instance["updater.winPortableWritableSubtext"];
     private static string WinPortableReadOnlySubtext => Localization.Loc.Instance["updater.winPortableReadOnlySubtext"];
@@ -162,6 +166,34 @@ internal static class UpdateInstaller
         return (true, bundlePath, parentDir, null);
     }
 
+    internal static (bool Eligible, string? AppImagePath, string? ParentDirectory, string? Reason) EvaluateLinuxAppImageLocation(
+        string? appImageEnv,
+        Func<string, bool>? fileExists = null,
+        Func<string, bool>? isDirectoryWritable = null)
+    {
+        if (string.IsNullOrWhiteSpace(appImageEnv))
+            return (false, null, null, "not-appimage");
+
+        var normalized = appImageEnv.Trim().Replace('\\', '/');
+        if (!normalized.StartsWith('/'))
+            return (false, null, null, "not-appimage");
+
+        var exists = fileExists ?? File.Exists;
+        if (!exists(normalized))
+            return (false, normalized, null, "missing-appimage");
+
+        var lastSlash = normalized.LastIndexOf('/');
+        if (lastSlash < 0)
+            return (false, normalized, null, "not-appimage");
+
+        var parentDir = lastSlash == 0 ? "/" : normalized[..lastSlash];
+        var writable = isDirectoryWritable ?? IsDirectoryWritable;
+        if (!writable(parentDir))
+            return (false, normalized, parentDir, "read-only");
+
+        return (true, normalized, parentDir, null);
+    }
+
     internal static UpdateInstallPlan ResolvePlan(
         UpdateRelease release,
         OSPlatform? os = null,
@@ -169,7 +201,8 @@ internal static class UpdateInstaller
         string? baseDirectory = null,
         Func<string, bool>? fileExists = null,
         Func<string, bool>? isDirectoryWritable = null,
-        bool? isStorePackaged = null)
+        bool? isStorePackaged = null,
+        string? appImagePath = null)
     {
         if (isStorePackaged ?? StorePackage.IsPackaged)
             return new(UpdateInstallKind.MicrosoftStore, false, null, null, null, MicrosoftStoreSubtext);
@@ -227,7 +260,34 @@ internal static class UpdateInstaller
             return new(UpdateInstallKind.MacAppBundle, canMac, macZip, checksums, mac.BundlePath, canMac ? MacWritableSubtext : null);
         }
 
+        if (platform == OSPlatform.Linux)
+        {
+            if (architecture != Architecture.X64)
+                return new(UpdateInstallKind.Unsupported, false, null, checksums, null, null);
+
+            var appImage = SelectLinuxPackageAsset(release.Assets, release.Version);
+            if (appImage == null || checksums == null)
+                return new(UpdateInstallKind.Unsupported, false, null, checksums, null, null);
+
+            var envPath = appImagePath ?? Environment.GetEnvironmentVariable("APPIMAGE");
+            var linux = EvaluateLinuxAppImageLocation(envPath, exists, writable);
+            if (linux.Eligible)
+                return new(UpdateInstallKind.LinuxAppImage, true, appImage, checksums, linux.AppImagePath, LinuxWritableSubtext);
+
+            return new(UpdateInstallKind.LinuxAppImageReadOnly, true, appImage, checksums, linux.AppImagePath, LinuxReadOnlySubtext);
+        }
+
         return new(UpdateInstallKind.Unsupported, false, null, checksums, null, null);
+    }
+
+    internal static UpdateAsset? SelectLinuxPackageAsset(IReadOnlyList<UpdateAsset> assets, string version)
+    {
+        var exactName = $"SideRow-{version}-linux-x64.AppImage";
+        var exact = FindTrustedAsset(assets, exactName);
+        if (exact != null) return exact;
+        return assets.FirstOrDefault(a =>
+            a.Name.EndsWith("-linux-x64.AppImage", StringComparison.OrdinalIgnoreCase) &&
+            UpdateChecker.IsTrustedDownloadUrl(a.DownloadUrl));
     }
 
     internal static UpdateAsset? SelectMacPackageAsset(IReadOnlyList<UpdateAsset> assets, string version)
@@ -578,6 +638,52 @@ internal static class UpdateInstaller
         return sb.ToString();
     }
 
+    internal static string BuildLinuxAppImageSwapScript(
+        int oldPid,
+        string targetAppImage,
+        string stagedAppImage,
+        string stagingDir,
+        string scriptPath,
+        bool relaunch = true)
+    {
+        var backupPath = targetAppImage + ".update-backup";
+        var sb = new StringBuilder();
+        sb.Append("#!/bin/sh\n");
+        sb.Append("OLD_PID=").Append(oldPid).Append('\n');
+        sb.Append("TARGET=").Append(QuotePosix(targetAppImage)).Append('\n');
+        sb.Append("STAGED=").Append(QuotePosix(stagedAppImage)).Append('\n');
+        sb.Append("BACKUP=").Append(QuotePosix(backupPath)).Append('\n');
+        sb.Append("STAGING_DIR=").Append(QuotePosix(stagingDir)).Append('\n');
+        sb.Append("SCRIPT_PATH=").Append(QuotePosix(scriptPath)).Append('\n');
+        sb.Append("cleanup() {\n");
+        sb.Append("  rm -f \"$SCRIPT_PATH\"\n");
+        sb.Append("}\n");
+        sb.Append("trap cleanup EXIT\n");
+        sb.Append("i=0\n");
+        sb.Append("while kill -0 \"$OLD_PID\" 2>/dev/null; do\n");
+        sb.Append("  i=$((i + 1))\n");
+        sb.Append("  if [ \"$i\" -ge 150 ]; then\n");
+        sb.Append("    exit 1\n");
+        sb.Append("  fi\n");
+        sb.Append("  sleep 0.1\n");
+        sb.Append("done\n");
+        sb.Append("rm -f \"$BACKUP\" 2>/dev/null || true\n");
+        sb.Append("mv \"$TARGET\" \"$BACKUP\" || exit 1\n");
+        sb.Append("if ! cp \"$STAGED\" \"$TARGET\"; then\n");
+        sb.Append("  rm -f \"$TARGET\" 2>/dev/null || true\n");
+        sb.Append("  mv \"$BACKUP\" \"$TARGET\" 2>/dev/null || true\n");
+        sb.Append("  exit 1\n");
+        sb.Append("fi\n");
+        sb.Append("chmod 0755 \"$TARGET\" || true\n");
+        sb.Append("rm -f \"$BACKUP\" 2>/dev/null || true\n");
+        sb.Append("rm -rf \"$STAGING_DIR\" 2>/dev/null || true\n");
+        if (relaunch)
+        {
+            sb.Append("nohup \"$TARGET\" </dev/null >/dev/null 2>&1 &\n");
+        }
+        return sb.ToString();
+    }
+
     internal static string BuildWindowsPortableSwapScript(
         int oldPid,
         string appDir,
@@ -756,6 +862,34 @@ internal static class UpdateInstaller
             return new(plan.Kind, version, stagingDir, packagePath, macStaging, plan.TargetPath, scriptPath);
         }
 
+        if (plan.Kind is UpdateInstallKind.LinuxAppImage or UpdateInstallKind.LinuxAppImageReadOnly)
+        {
+            var info = new FileInfo(packagePath);
+            if (!info.Exists || info.Length <= 0)
+                throw new IOException("Downloaded AppImage is missing or empty.");
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(packagePath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            }
+
+            if (plan.Kind == UpdateInstallKind.LinuxAppImageReadOnly)
+                return new(plan.Kind, version, stagingDir, packagePath, null, plan.TargetPath, null);
+
+            var scriptPath = Path.Combine(Path.GetTempPath(), $"sr-apply-update-{Environment.ProcessId}.sh");
+            var script = BuildLinuxAppImageSwapScript(Environment.ProcessId, plan.TargetPath!, packagePath, stagingDir, scriptPath, relaunch: true);
+            await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(false), token).ConfigureAwait(false);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(scriptPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            return new(plan.Kind, version, stagingDir, packagePath, null, plan.TargetPath, scriptPath);
+        }
+
         throw new NotSupportedException($"Unsupported update install kind: {plan.Kind}");
     }
 
@@ -832,7 +966,7 @@ internal static class UpdateInstaller
             return;
         }
 
-        if (prepared.Kind == UpdateInstallKind.MacAppBundle)
+        if (prepared.Kind is UpdateInstallKind.MacAppBundle or UpdateInstallKind.LinuxAppImage)
         {
             var psi = new ProcessStartInfo("/bin/sh")
             {
@@ -849,7 +983,7 @@ internal static class UpdateInstaller
             using var wrapper = Process.Start(psi) ?? throw new IOException("Could not start update helper.");
             wrapper.StandardInput.Close();
             if (!wrapper.WaitForExit(5000) || wrapper.ExitCode != 0)
-                throw new IOException("Could not detach macOS update helper.");
+                throw new IOException("Could not detach update helper.");
             return;
         }
 

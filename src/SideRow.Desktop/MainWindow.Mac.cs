@@ -55,7 +55,7 @@ public partial class MainWindow
         Header.Padding = new Thickness(76, 0, 8, 0);
         UpdateSeriesDetailChrome();
         MainMenu.IsVisible = MinWindow.IsVisible = MaxWindow.IsVisible = CloseWindow.IsVisible = false;
-        foreach (var button in new[] { Gear, WelcomeButton, LibraryButton, LibOpenFileButton, LibOpenFolderButton })
+        foreach (var button in new[] { Gear, WelcomeButton, LibraryButton, WelcomeUrlButton, LibOpenFileButton, LibOpenFolderButton, LibOpenUrlButton })
             if (ToolTip.GetTip(button) is string tip) ToolTip.SetTip(button, DesktopKeys.Label(tip));
         AlignmentHint.Text = DesktopKeys.Label(AlignmentHint.Text ?? "");
 

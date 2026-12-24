@@ -42,7 +42,6 @@
     "app.off": "Kapalı",
     "app.none": "Yok",
     "app.systemDefault": "Sistem varsayılanı",
-
     "menu.media": "_Medya",
     "menu.openFile": "_Dosya aç…",
     "menu.openFolder": "_Klasör aç…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Gecikmeyi sıfırla",
     "menu.fitWindow": "Pencereye sığdır",
     "menu.default": "Varsayılan",
-
     "player.play": "Oynat",
     "player.pause": "Duraklat",
     "player.playOrPause": "Oynat veya duraklat",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Oda ve Aktarım",
     "player.tabSyncFilters": "Senkron ve Filtre",
     "player.tabMediaInfo": "Medya Bilgisi",
-
     "room.privateRoom": "Özel oda",
     "room.createRoom": "Oda oluştur",
     "room.joinRoom": "Odaya katıl",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "Grup odalarında dosyaları oda sahibi gönderir.",
     "room.everyoneHasSelection": "Seçilenler zaten herkeste var.",
     "room.softCatchUp": "Yumuşak yakalama",
-
     "playlist.title": "Oda listesi",
     "playlist.titleCount": "Oda listesi ({count})",
     "playlist.addFiles": "+ Dosya ekle…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Gönderiliyor… %{percent}",
     "playlist.receivingPercent": "Alınıyor… %{percent}",
     "playlist.pausedPercent": "Duraklatıldı… %{percent}",
-
     "reactions.showFloating": "Uçan tepkileri göster",
     "reactions.barTooltip": "Hızlı tepki gönder",
-
     "hud.title": "Senkron ve Oynatma İstatistikleri",
     "hud.path": "Bağlantı",
     "hud.rtt": "Ağ RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "Aktarıcı",
     "hud.offline": "Çevrimdışı",
     "hud.localOnly": "%100 yerel",
-
     "chat.header": "Oda sohbeti",
     "chat.empty": "Henüz mesaj yok. Oynatırken sohbet etmek için Enter'a basın.",
     "chat.placeholder": "Odaya mesaj yaz…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Hazır",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Güzel",
-
     "transfer.section": "AKTARIM",
     "transfer.optionsTooltip": "Paylaşılan parçalar isteğe bağlıdır. Erken Başlatma, indirme sürerken doğrulanmış veriyi oynatır.",
     "transfer.includeSubs": "Altyazıları dahil et",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "İndirme klasörünü seç",
     "transfer.savesTo": "KAYIT YERİ",
     "transfer.setDefaultDir": "Varsayılan klasör yap",
-
     "prefs.title": "Oynatıcı Tercihleri",
     "prefs.tabPlayback": "Oynatma ve Altyazı",
     "prefs.tabTransfer": "Aktarım ve SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Alınan önbelleği temizle…",
     "prefs.saved": "Tercihler kaydedildi",
     "prefs.sessionOnly": "Yalnızca bu oturum · Desteklenmeyen tercih dosyası",
-
     "tools.trackEditorTitle": "Parça ve Mux Düzenleyici",
     "tools.batchEmbedTitle": "Sezon Altyazılarını Toplu Göm",
     "tools.chooseVideo": "Bir video seçin",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Otomatik algılamayı kullan",
     "tools.macToolsDesc": "macOS Apple Silicon için FFmpeg ve ffprobe'u Martin Riedl'dan indirin veya kurulu çifti seçin. Kurulum iki SHA-256 özetini de doğrular. Görüntüye gömme için libx264 ve subtitles filtresi gerekir.",
     "tools.winToolsDesc": "Düzenleyici ve toplu araçlar her iki programa da ihtiyaç duyar. Otomatik kurulum GitHub'dan Windows x64 LGPL sürümünü indirir ve SHA-256 özetini doğrular.",
-
     "updater.storeManaged": "Güncellemeler Microsoft Store tarafından yönetilir.",
     "updater.available": "SideRow v{version} hazır",
     "updater.updateNow": "Şimdi güncelle",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "İndirir, doğrular ve yeniden başlatmada bu taşınabilir klasörü değiştirir.",
     "updater.winPortableReadOnlySubtext": "Taşınabilir klasör salt okunur. Güncellemeyi elle indirip çıkarın.",
     "updater.checksumFailed": "Özet doğrulaması başarısız — güncelleme iptal edildi.",
-
     "commands.title": "Komut paleti",
     "commands.searchWatermark": "Komut ara",
     "commands.noMatches": "Eşleşen komut yok",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Altyazıyı odayla paylaş",
     "commands.shareSubtitleFile": "Altyazı dosyası paylaş…",
     "commands.syncNow": "Şimdi eşitle",
-
     "library.filterAll": "Tümü",
     "library.filterSeries": "Diziler",
     "library.filterMovies": "Filmler",
@@ -607,7 +594,6 @@
     "library.colDuration": "Süre",
     "library.resume": "Devam et",
     "library.watched": "İzlendi",
-
     "errors.noSupportedVideos": "Bu klasörde desteklenen video yok.",
     "errors.folderReadFailed": "Bu klasör okunamadı. Erişim iznini kontrol edip yeniden deneyin.",
     "errors.folderPickerFailed": "Klasör seçici açılamadı.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Discord'dan katılmadan önce geçerli medya işlemini bitirin.",
     "errors.shareSubtitleBusy": "Şu an altyazı paylaşılamıyor.",
     "errors.rejectedSubtitle": "Geçersiz paylaşılan altyazı reddedildi.",
-    "errors.subtitleValidationFailed": "Alınan altyazı doğrulamadan geçemedi."
+    "errors.subtitleValidationFailed": "Alınan altyazı doğrulamadan geçemedi.",
+    "app.openUrl": "URL aç…",
+    "menu.openUrl": "_URL aç…",
+    "commands.openUrl": "URL / akış aç",
+    "playlist.addUrl": "+ URL ekle…",
+    "playlist.addUrlTitle": "Oda listesine URL ekle",
+    "url.dialogTitle": "URL Aç",
+    "url.dialogHint": "Doğrudan video bağlantısı (.mp4, .m3u8) veya herkese açık bir video sayfası yapıştırın. Oda üyeleri paylaşılan URL ile eşitlenir.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "URL aç",
+    "url.addToPlaylistAction": "Listeye ekle",
+    "url.resolving": "Akış adresi çözümleniyor…",
+    "url.ytDlpReady": "yt-dlp herkese açık video bağlantıları için hazır.",
+    "url.ytDlpPromptBody": "Doğrudan olmayan video bağlantıları için isteğe bağlı yt-dlp gerekir. Resmi ikili dosyayı indirip SHA-256 özetini doğrulayalım mı?",
+    "url.downloadYtDlp": "yt-dlp indir",
+    "url.ytDlpDownloading": "yt-dlp indiriliyor…",
+    "url.ytDlpDownloadingProgress": "yt-dlp indiriliyor… %{percent}",
+    "url.ytDlpVerifying": "yt-dlp SHA-256 doğrulanıyor…",
+    "url.errorInvalid": "Kimlik bilgisi içermeyen geçerli bir http:// veya https:// URL girin.",
+    "url.errorMissingYtDlp": "Bu URL’yi çözümlemek için yt-dlp gerekir. Önce yukarıdan indirin.",
+    "url.errorChecksum": "yt-dlp SHA-256 doğrulaması başarısız oldu. İndirme iptal edildi.",
+    "url.errorDownloadFailed": "yt-dlp indirilemedi: {error}",
+    "url.errorDrm": "Bu video DRM korumalıdır ve SideRow içinde oynatılamaz.",
+    "url.errorUnavailable": "Bu video gizli, kısıtlı veya kullanılamıyor.",
+    "url.errorUnsupported": "Bu URL desteklenmiyor veya oynatılabilir akış bulunamadı.",
+    "url.errorResolveFailed": "Bu URL’den oynatılabilir bir akış çözümlenemedi.",
+    "url.errorHostOnly": "Sadece oda sahibi kontrolü açıkken URL’yi yalnızca oda sahibi değiştirebilir.",
+    "tools.linuxToolsDesc": "Linux’ta ffmpeg ve ffprobe’u dağıtımınızın paket yöneticisiyle kurun ve aşağıdan konumunu seçin.",
+    "updater.linuxWritableSubtext": "Doğrulanmış AppImage’i indirir, yerinde değiştirir ve yeniden başlatır.",
+    "updater.linuxReadOnlySubtext": "Yeni AppImage’i indirip doğrular ve dosya yöneticisinde gösterir.",
+    "updater.linuxRevealed": "v{version} güncellemesi doğrulandı ve dosya yöneticisinde gösterildi. AppImage dosyasını elle değiştirin.",
+    "errors.linuxLibVlcMissing": "Bu sistemde LibVLC bulunamadı. SideRow’u çalıştırmak için VLC ve libvlc paketlerini kurun."
   }
 }

@@ -42,7 +42,6 @@
     "app.off": "Tắt",
     "app.none": "Không",
     "app.systemDefault": "Mặc định hệ thống",
-
     "menu.media": "Tệp đa phương tiện",
     "menu.openFile": "Mở tệp…",
     "menu.openFolder": "Mở thư mục…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Đặt lại độ trễ",
     "menu.fitWindow": "Vừa cửa sổ",
     "menu.default": "Mặc định",
-
     "player.play": "Phát",
     "player.pause": "Tạm dừng",
     "player.playOrPause": "Phát hoặc tạm dừng",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Phòng & Truyền",
     "player.tabSyncFilters": "Đồng bộ & Lọc",
     "player.tabMediaInfo": "Thông tin",
-
     "room.privateRoom": "Phòng riêng tư",
     "room.createRoom": "Tạo phòng",
     "room.joinRoom": "Vào phòng",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "Chủ phòng sẽ gửi tệp trong phòng nhóm.",
     "room.everyoneHasSelection": "Mọi người đều đã có các mục đã chọn.",
     "room.softCatchUp": "Bắt kịp mượt",
-
     "playlist.title": "Danh sách phát phòng",
     "playlist.titleCount": "Danh sách phát phòng ({count})",
     "playlist.addFiles": "+ Thêm tệp…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Đang gửi… {percent}%",
     "playlist.receivingPercent": "Đang nhận… {percent}%",
     "playlist.pausedPercent": "Tạm dừng… {percent}%",
-
     "reactions.showFloating": "Hiện biểu cảm nổi",
     "reactions.barTooltip": "Gửi nhanh biểu cảm",
-
     "hud.title": "Thống kê đồng bộ & phát",
     "hud.path": "Kết nối",
     "hud.rtt": "RTT mạng",
@@ -316,7 +310,6 @@
     "hud.relay": "Chuyển tiếp",
     "hud.offline": "Ngoại tuyến",
     "hud.localOnly": "100% cục bộ",
-
     "chat.header": "Trò chuyện phòng",
     "chat.empty": "Chưa có tin nhắn. Nhấn Enter khi đang phát để trò chuyện.",
     "chat.placeholder": "Nhắn tin…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Sẵn sàng",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Tuyệt",
-
     "transfer.section": "TRUYỀN TỆP",
     "transfer.optionsTooltip": "Kênh dùng chung là tùy chọn. Phát sớm cho phép xem phần đã xác minh trong lúc tải tiếp.",
     "transfer.includeSubs": "Kèm phụ đề",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Chọn thư mục tải xuống",
     "transfer.savesTo": "LƯU VÀO",
     "transfer.setDefaultDir": "Đặt làm thư mục mặc định",
-
     "prefs.title": "Tùy chọn trình phát",
     "prefs.tabPlayback": "Phát & Phụ đề",
     "prefs.tabTransfer": "Truyền & SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Xóa bộ nhớ đệm đã nhận…",
     "prefs.saved": "Đã lưu tùy chọn",
     "prefs.sessionOnly": "Chỉ phiên này · Tệp tùy chọn không được hỗ trợ",
-
     "tools.trackEditorTitle": "Trình sửa kênh & ghép luồng",
     "tools.batchEmbedTitle": "Nhúng phụ đề hàng loạt",
     "tools.chooseVideo": "Chọn video",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Dùng tự động phát hiện",
     "tools.macToolsDesc": "Tải FFmpeg và ffprobe cho macOS Apple Silicon từ Martin Riedl, hoặc chọn bản đã cài sẵn. Hệ thống sẽ xác minh mã SHA-256 của cả hai. Ghi cứng phụ đề cần libx264 và bộ lọc subtitles.",
     "tools.winToolsDesc": "Trình sửa và công cụ hàng loạt cần cả hai chương trình. Thiết lập tự động sẽ tải bản Windows x64 LGPL từ GitHub và xác minh mã SHA-256.",
-
     "updater.storeManaged": "Cập nhật được quản lý bởi Microsoft Store.",
     "updater.available": "Đã có SideRow v{version}",
     "updater.updateNow": "Cập nhật ngay",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Sẽ tải, xác minh và thay thế thư mục bản di động khi khởi động lại.",
     "updater.winPortableReadOnlySubtext": "Thư mục bản di động chỉ đọc. Hãy tải và giải nén bản cập nhật thủ công.",
     "updater.checksumFailed": "Xác minh mã kiểm tra thất bại — đã hủy cập nhật.",
-
     "commands.title": "Bảng lệnh",
     "commands.searchWatermark": "Tìm lệnh",
     "commands.noMatches": "Không có lệnh phù hợp",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Chia sẻ phụ đề vào phòng",
     "commands.shareSubtitleFile": "Chia sẻ tệp phụ đề…",
     "commands.syncNow": "Đồng bộ ngay",
-
     "library.filterAll": "Tất cả",
     "library.filterSeries": "Phim bộ",
     "library.filterMovies": "Phim lẻ",
@@ -607,7 +594,6 @@
     "library.colDuration": "Thời lượng",
     "library.resume": "Xem tiếp",
     "library.watched": "Đã xem",
-
     "errors.noSupportedVideos": "Không có video được hỗ trợ trong thư mục này.",
     "errors.folderReadFailed": "Không thể đọc thư mục này. Kiểm tra quyền truy cập rồi thử lại.",
     "errors.folderPickerFailed": "Không thể mở hộp thoại chọn thư mục.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Hãy hoàn tất thao tác media hiện tại trước khi vào từ Discord.",
     "errors.shareSubtitleBusy": "Không thể chia sẻ phụ đề lúc này.",
     "errors.rejectedSubtitle": "Đã từ chối phụ đề chia sẻ không hợp lệ.",
-    "errors.subtitleValidationFailed": "Phụ đề nhận được không qua xác minh."
+    "errors.subtitleValidationFailed": "Phụ đề nhận được không qua xác minh.",
+    "app.openUrl": "Mở URL…",
+    "menu.openUrl": "Mở _URL…",
+    "commands.openUrl": "Mở URL / luồng phát",
+    "playlist.addUrl": "+ Thêm URL…",
+    "playlist.addUrlTitle": "Thêm URL vào danh sách phòng",
+    "url.dialogTitle": "Mở URL",
+    "url.dialogHint": "Dán liên kết video trực tiếp (.mp4, .m3u8) hoặc trang video công khai. Cả phòng đồng bộ qua URL chung.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Mở URL",
+    "url.addToPlaylistAction": "Thêm vào danh sách",
+    "url.resolving": "Đang phân giải URL luồng…",
+    "url.ytDlpReady": "yt-dlp đã sẵn sàng cho các liên kết video công khai.",
+    "url.ytDlpPromptBody": "Cần yt-dlp tùy chọn cho liên kết không trực tiếp. Tải bản chính thức và xác minh SHA-256?",
+    "url.downloadYtDlp": "Tải yt-dlp",
+    "url.ytDlpDownloading": "Đang tải yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Đang tải yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Đang xác minh SHA-256 của yt-dlp…",
+    "url.errorInvalid": "Nhập URL http:// hoặc https:// hợp lệ không chứa thông tin đăng nhập.",
+    "url.errorMissingYtDlp": "Cần yt-dlp để phân giải URL này. Hãy tải ở trên trước.",
+    "url.errorChecksum": "Xác minh SHA-256 của yt-dlp thất bại. Đã hủy tải.",
+    "url.errorDownloadFailed": "Tải yt-dlp thất bại: {error}",
+    "url.errorDrm": "Video này được bảo vệ DRM và không thể phát trong SideRow.",
+    "url.errorUnavailable": "Video này riêng tư, bị hạn chế hoặc không khả dụng.",
+    "url.errorUnsupported": "URL này không được hỗ trợ hoặc không có luồng phát khả dụng.",
+    "url.errorResolveFailed": "Không thể phân giải luồng phát từ URL này.",
+    "url.errorHostOnly": "Chỉ chủ phòng mới có thể đổi URL khi bật chế độ chỉ chủ phòng.",
+    "tools.linuxToolsDesc": "Trên Linux, cài ffmpeg và ffprobe bằng trình quản lý gói rồi chọn thư mục bên dưới.",
+    "updater.linuxWritableSubtext": "Tải AppImage đã xác minh, thay thế tại chỗ và khởi động lại.",
+    "updater.linuxReadOnlySubtext": "Tải và xác minh AppImage mới rồi mở trong trình quản lý tệp.",
+    "updater.linuxRevealed": "Bản cập nhật v{version} đã xác minh và hiển thị trong trình quản lý tệp. Hãy thay thế AppImage thủ công.",
+    "errors.linuxLibVlcMissing": "Không tìm thấy LibVLC trên hệ thống. Hãy cài VLC và thư viện libvlc để chạy SideRow."
   }
 }

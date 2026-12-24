@@ -7,7 +7,8 @@ internal sealed record PlaylistItemMeta(
     string Title,
     long DurationMs = 0,
     string FileHash = "",
-    long Size = 0);
+    long Size = 0,
+    string Url = "");
 
 internal sealed record PlaylistSyncState(
     long Revision,
@@ -37,7 +38,10 @@ internal static class RoomPlaylistManager
         var duration = Math.Max(0, item.DurationMs);
         var size = Math.Max(0, item.Size);
         var hash = IsValidHash(item.FileHash) ? item.FileHash.ToUpperInvariant() : "";
-        return new PlaylistItemMeta(id, title, duration, hash, size);
+        var url = "";
+        if (!string.IsNullOrWhiteSpace(item.Url) && UrlPlayback.TryNormalizeUrl(item.Url, out _, out var normalizedUrl, out _))
+            url = normalizedUrl;
+        return new PlaylistItemMeta(id, title, duration, hash, size, url);
     }
 
     public static bool IsValidHash(string? hash) =>

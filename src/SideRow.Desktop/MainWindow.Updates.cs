@@ -231,12 +231,14 @@ public partial class MainWindow
             }
 
             pendingPreparedUpdate = prepared;
-            if (prepared.Kind == UpdateInstallKind.MacAppBundleReadOnly)
+            if (prepared.Kind is UpdateInstallKind.MacAppBundleReadOnly or UpdateInstallKind.LinuxAppImageReadOnly)
             {
                 var revealTarget = prepared.ExtractedDirectory ?? prepared.PackagePath;
                 PlatformFiles.RevealInFileManager(revealTarget);
                 updateState = UpdateBannerState.RevealedInFinder;
-                updateStatusMessage = $"Update v{release.Version} verified and revealed in Finder. Replace SideRow.app manually.";
+                updateStatusMessage = prepared.Kind == UpdateInstallKind.LinuxAppImageReadOnly
+                    ? Localization.Loc.Instance.Format("updater.linuxRevealed", ("version", release.Version))
+                    : Localization.Loc.Instance.Format("updater.macRevealedInFinder", ("version", release.Version));
                 pendingPreparedUpdate = null;
                 RefreshUpdateBanner();
                 return;

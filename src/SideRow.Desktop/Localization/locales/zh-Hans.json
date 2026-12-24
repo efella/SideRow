@@ -42,7 +42,6 @@
     "app.off": "关",
     "app.none": "无",
     "app.systemDefault": "系统默认",
-
     "menu.media": "媒体",
     "menu.openFile": "打开文件…",
     "menu.openFolder": "打开文件夹…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "重置延迟",
     "menu.fitWindow": "适应窗口",
     "menu.default": "默认",
-
     "player.play": "播放",
     "player.pause": "暂停",
     "player.playOrPause": "播放或暂停",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "房间与传输",
     "player.tabSyncFilters": "同步与滤镜",
     "player.tabMediaInfo": "媒体信息",
-
     "room.privateRoom": "私密房间",
     "room.createRoom": "创建房间",
     "room.joinRoom": "加入房间",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "多人房间中由房主统一发送文件。",
     "room.everyoneHasSelection": "所有成员都已有选中的文件。",
     "room.softCatchUp": "平滑追赶",
-
     "playlist.title": "房间播放列表",
     "playlist.titleCount": "房间播放列表 ({count})",
     "playlist.addFiles": "+ 添加文件…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "发送中… {percent}%",
     "playlist.receivingPercent": "接收中… {percent}%",
     "playlist.pausedPercent": "已暂停… {percent}%",
-
     "reactions.showFloating": "显示飘屏表情",
     "reactions.barTooltip": "发送快捷表情",
-
     "hud.title": "同步与播放统计",
     "hud.path": "连接方式",
     "hud.rtt": "网络 RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "中继",
     "hud.offline": "离线",
     "hud.localOnly": "纯本地",
-
     "chat.header": "房间聊天",
     "chat.empty": "暂无消息。播放时按 Enter 即可聊天。",
     "chat.placeholder": "发送消息…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "好了",
     "chat.pingHaha": "哈哈",
     "chat.pingNice": "不错",
-
     "transfer.section": "传输",
     "transfer.optionsTooltip": "共享轨道为可选项。开启“提前播放”后，可在下载的同时播放已校验内容。",
     "transfer.includeSubs": "包含字幕",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "选择下载目录",
     "transfer.savesTo": "保存位置",
     "transfer.setDefaultDir": "设为默认目录",
-
     "prefs.title": "播放器偏好设置",
     "prefs.tabPlayback": "播放与字幕",
     "prefs.tabTransfer": "传输与 SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "清理接收缓存…",
     "prefs.saved": "偏好设置已保存",
     "prefs.sessionOnly": "仅当前会话 · 偏好设置文件不受支持",
-
     "tools.trackEditorTitle": "轨道与混流编辑器",
     "tools.batchEmbedTitle": "批量内嵌剧集字幕",
     "tools.chooseVideo": "选择视频",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "使用自动检测",
     "tools.macToolsDesc": "从 Martin Riedl 下载适用于 macOS Apple Silicon 的 FFmpeg 和 ffprobe，或选择已安装的版本。安装时会校验两者的 SHA-256 校验和。硬压字幕需要 libx264 和 subtitles 滤镜。",
     "tools.winToolsDesc": "编辑器和批量工具同时需要这两个程序。自动配置将从 GitHub 下载 Windows x64 LGPL 构建并校验其 SHA-256 校验和。",
-
     "updater.storeManaged": "更新由 Microsoft Store 管理。",
     "updater.available": "发现新版本 SideRow v{version}",
     "updater.updateNow": "立即更新",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "将在重启时下载、校验并替换当前便携版文件夹。",
     "updater.winPortableReadOnlySubtext": "便携版文件夹为只读，请手动下载并解压更新。",
     "updater.checksumFailed": "校验和验证失败 — 已中止更新。",
-
     "commands.title": "命令面板",
     "commands.searchWatermark": "搜索命令",
     "commands.noMatches": "没有匹配的命令",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "向房间共享字幕",
     "commands.shareSubtitleFile": "共享字幕文件…",
     "commands.syncNow": "立即同步",
-
     "library.filterAll": "全部",
     "library.filterSeries": "剧集",
     "library.filterMovies": "电影",
@@ -607,7 +594,6 @@
     "library.colDuration": "时长",
     "library.resume": "继续播放",
     "library.watched": "已看完",
-
     "errors.noSupportedVideos": "此文件夹中没有受支持的视频文件。",
     "errors.folderReadFailed": "无法读取此文件夹，请检查访问权限后重试。",
     "errors.folderPickerFailed": "无法打开文件夹选择器。",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "请先完成当前媒体操作，再从 Discord 加入房间。",
     "errors.shareSubtitleBusy": "当前无法共享字幕。",
     "errors.rejectedSubtitle": "已拒绝无效的共享字幕。",
-    "errors.subtitleValidationFailed": "收到的字幕未通过校验。"
+    "errors.subtitleValidationFailed": "收到的字幕未通过校验。",
+    "app.openUrl": "打开 URL…",
+    "menu.openUrl": "打开 _URL…",
+    "commands.openUrl": "打开 URL / 在线流",
+    "playlist.addUrl": "+ 添加 URL…",
+    "playlist.addUrlTitle": "向房间播放列表添加 URL",
+    "url.dialogTitle": "打开 URL",
+    "url.dialogHint": "粘贴视频直链（.mp4、.m3u8）或公开视频页面链接。房间成员通过共享的 URL 同步播放。",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "打开 URL",
+    "url.addToPlaylistAction": "添加到列表",
+    "url.resolving": "正在解析视频流地址…",
+    "url.ytDlpReady": "yt-dlp 已就绪，可解析公开视频链接。",
+    "url.ytDlpPromptBody": "非直链视频需要可选组件 yt-dlp。是否下载官方程序并校验 SHA-256？",
+    "url.downloadYtDlp": "下载 yt-dlp",
+    "url.ytDlpDownloading": "正在下载 yt-dlp…",
+    "url.ytDlpDownloadingProgress": "正在下载 yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "正在校验 yt-dlp 的 SHA-256…",
+    "url.errorInvalid": "请输入不含账号密码的有效 http:// 或 https:// URL。",
+    "url.errorMissingYtDlp": "解析此 URL 需要 yt-dlp，请先在上方下载。",
+    "url.errorChecksum": "yt-dlp SHA-256 校验失败，已取消下载。",
+    "url.errorDownloadFailed": "下载 yt-dlp 失败：{error}",
+    "url.errorDrm": "此视频受 DRM 保护，无法在 SideRow 中播放。",
+    "url.errorUnavailable": "此视频为私密、受限或不可用。",
+    "url.errorUnsupported": "不支持此 URL，或未找到可播放的视频流。",
+    "url.errorResolveFailed": "无法从此 URL 解析出可播放的视频流。",
+    "url.errorHostOnly": "开启仅房主控制时，只有房主可以更换 URL。",
+    "tools.linuxToolsDesc": "在 Linux 上请通过发行版包管理器安装 ffmpeg 和 ffprobe，并在下方选择其路径。",
+    "updater.linuxWritableSubtext": "下载已校验的 AppImage，原地替换并重启。",
+    "updater.linuxReadOnlySubtext": "下载并校验新版 AppImage，然后在文件管理器中显示。",
+    "updater.linuxRevealed": "更新 v{version} 已校验并在文件管理器中显示，请手动替换 AppImage。",
+    "errors.linuxLibVlcMissing": "未找到 LibVLC。请先安装 VLC 和 libvlc 开发库后再运行 SideRow。"
   }
 }

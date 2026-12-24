@@ -42,7 +42,6 @@
     "app.off": "オフ",
     "app.none": "なし",
     "app.systemDefault": "システムデフォルト",
-
     "menu.media": "メディア",
     "menu.openFile": "ファイルを開く…",
     "menu.openFolder": "フォルダを開く…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "ズレをリセット",
     "menu.fitWindow": "ウィンドウに合わせる",
     "menu.default": "デフォルト",
-
     "player.play": "再生",
     "player.pause": "一時停止",
     "player.playOrPause": "再生または一時停止",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "ルームと転送",
     "player.tabSyncFilters": "同期とフィルタ",
     "player.tabMediaInfo": "メディア情報",
-
     "room.privateRoom": "プライベートルーム",
     "room.createRoom": "ルームを作成",
     "room.joinRoom": "ルームに参加",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "グループルームではホストがファイルを送信します。",
     "room.everyoneHasSelection": "選択されたファイルは全員が既に持っています。",
     "room.softCatchUp": "スムーズ追従",
-
     "playlist.title": "ルームプレイリスト",
     "playlist.titleCount": "ルームプレイリスト ({count})",
     "playlist.addFiles": "+ ファイルを追加…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "送信中… {percent}%",
     "playlist.receivingPercent": "受信中… {percent}%",
     "playlist.pausedPercent": "一時停止… {percent}%",
-
     "reactions.showFloating": "フローティングリアクションを表示",
     "reactions.barTooltip": "リアクションを送信",
-
     "hud.title": "同期・再生の統計",
     "hud.path": "接続経路",
     "hud.rtt": "ネットワーク RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "リレー",
     "hud.offline": "オフライン",
     "hud.localOnly": "100% ローカル",
-
     "chat.header": "ルームチャット",
     "chat.empty": "メッセージはまだありません。再生中に Enter でチャットできます。",
     "chat.placeholder": "ルームにメッセージ…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "OK",
     "chat.pingHaha": "笑",
     "chat.pingNice": "いいね",
-
     "transfer.section": "転送",
     "transfer.optionsTooltip": "共有トラックは任意です。先行再生では検証済みデータをダウンロードしながら再生できます。",
     "transfer.includeSubs": "字幕を含める",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "保存先フォルダを選択",
     "transfer.savesTo": "保存先",
     "transfer.setDefaultDir": "デフォルトフォルダに設定",
-
     "prefs.title": "環境設定",
     "prefs.tabPlayback": "再生と字幕",
     "prefs.tabTransfer": "転送と SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "受信キャッシュを消去…",
     "prefs.saved": "環境設定を保存しました",
     "prefs.sessionOnly": "このセッションのみ · 非対応の設定ファイル",
-
     "tools.trackEditorTitle": "トラック & 多重化エディタ",
     "tools.batchEmbedTitle": "シリーズ字幕を一括埋め込み",
     "tools.chooseVideo": "動画を選択",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "自動検出を使用",
     "tools.macToolsDesc": "Martin Riedl から macOS Apple Silicon 向けの FFmpeg と ffprobe をダウンロードするか、インストール済みの組を選択してください。セットアップ時に両方の SHA-256 チェックサムを検証します。焼き込みには libx264 と subtitles フィルタが必要です。",
     "tools.winToolsDesc": "エディタと一括ツールには両方のプログラムが必要です。自動セットアップでは GitHub から Windows x64 LGPL ビルドをダウンロードし、SHA-256 チェックサムを検証します。",
-
     "updater.storeManaged": "アップデートは Microsoft Store で管理されます。",
     "updater.available": "SideRow v{version} が利用可能です",
     "updater.updateNow": "今すぐ更新",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "再起動時にダウンロード・検証してこのポータブルフォルダを置き換えます。",
     "updater.winPortableReadOnlySubtext": "ポータブルフォルダが読み取り専用です。手動でアップデートをダウンロード・展開してください。",
     "updater.checksumFailed": "チェックサムの検証に失敗しました — アップデートを中止しました。",
-
     "commands.title": "コマンドパレット",
     "commands.searchWatermark": "コマンドを検索",
     "commands.noMatches": "一致するコマンドがありません",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "字幕をルームに共有",
     "commands.shareSubtitleFile": "字幕ファイルを共有…",
     "commands.syncNow": "今すぐ同期",
-
     "library.filterAll": "すべて",
     "library.filterSeries": "シリーズ",
     "library.filterMovies": "映画",
@@ -607,7 +594,6 @@
     "library.colDuration": "時間",
     "library.resume": "続きから",
     "library.watched": "視聴済み",
-
     "errors.noSupportedVideos": "このフォルダに対応している動画がありません。",
     "errors.folderReadFailed": "フォルダを読み取れませんでした。アクセス権を確認して再試行してください。",
     "errors.folderPickerFailed": "フォルダ選択ダイアログを開けませんでした。",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Discord から参加する前に、現在のメディア操作を完了してください。",
     "errors.shareSubtitleBusy": "現在、字幕を共有できません。",
     "errors.rejectedSubtitle": "無効な共有字幕を拒否しました。",
-    "errors.subtitleValidationFailed": "受信した字幕の検証に失敗しました。"
+    "errors.subtitleValidationFailed": "受信した字幕の検証に失敗しました。",
+    "app.openUrl": "URLを開く…",
+    "menu.openUrl": "URLを開く(_U)…",
+    "commands.openUrl": "URL / ストリームを開く",
+    "playlist.addUrl": "+ URLを追加…",
+    "playlist.addUrlTitle": "ルーム再生リストにURLを追加",
+    "url.dialogTitle": "URLを開く",
+    "url.dialogHint": "直接動画リンク（.mp4、.m3u8）または公開動画ページのURLを貼り付けます。ルームは共有URLで同期します。",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "URLを開く",
+    "url.addToPlaylistAction": "リストに追加",
+    "url.resolving": "ストリームURLを解析中…",
+    "url.ytDlpReady": "yt-dlp は公開動画リンクに利用できます。",
+    "url.ytDlpPromptBody": "非直接リンクの再生には任意の yt-dlp が必要です。公式バイナリをダウンロードして SHA-256 を検証しますか？",
+    "url.downloadYtDlp": "yt-dlp をダウンロード",
+    "url.ytDlpDownloading": "yt-dlp をダウンロード中…",
+    "url.ytDlpDownloadingProgress": "yt-dlp をダウンロード中… {percent}%",
+    "url.ytDlpVerifying": "yt-dlp の SHA-256 を検証中…",
+    "url.errorInvalid": "認証情報を含まない有効な http:// または https:// のURLを入力してください。",
+    "url.errorMissingYtDlp": "このURLの解析には yt-dlp が必要です。先に上からダウンロードしてください。",
+    "url.errorChecksum": "yt-dlp の SHA-256 検証に失敗しました。ダウンロードを中止しました。",
+    "url.errorDownloadFailed": "yt-dlp のダウンロードに失敗しました: {error}",
+    "url.errorDrm": "この動画はDRM保護されており、SideRowでは再生できません。",
+    "url.errorUnavailable": "この動画は非公開、制限付き、または利用できません。",
+    "url.errorUnsupported": "このURLは非対応か、再生可能なストリームがありません。",
+    "url.errorResolveFailed": "このURLから再生可能なストリームを解決できませんでした。",
+    "url.errorHostOnly": "ホストのみ操作が有効な間は、ホストだけがURLを変更できます。",
+    "tools.linuxToolsDesc": "Linuxではパッケージマネージャーで ffmpeg と ffprobe をインストールし、下で場所を指定してください。",
+    "updater.linuxWritableSubtext": "検証済みAppImageをダウンロードし、置き換えて再起動します。",
+    "updater.linuxReadOnlySubtext": "新しいAppImageをダウンロードして検証し、ファイルマネージャーで表示します。",
+    "updater.linuxRevealed": "更新 v{version} を検証し、ファイルマネージャーで表示しました。AppImageを手動で置き換えてください。",
+    "errors.linuxLibVlcMissing": "LibVLC が見つかりません。SideRow を実行するには VLC と libvlc をインストールしてください。"
   }
 }

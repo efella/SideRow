@@ -33,8 +33,9 @@ public partial class MainWindow
         Episode.Parse(MediaName).Token is "" || Episode.Parse(MediaName).Token == token;
     private string MatchKind=>!EpisodeMatch(remoteToken) ? "Mismatch" : MediaIdentity.Match(Quick,remoteQuick,Manifest,remoteManifest,Duration,remoteDuration,fps,remoteFps);
     private string MediaName => (uint)currentIndex < queue.Length &&
-        (preview != null || queueId != "" && queue[currentIndex].Files?.FirstOrDefault() == movie)
+        (preview != null || IsUrlPlayback && queue[currentIndex].Url == activeUrl || queueId != "" && queue[currentIndex].Files?.FirstOrDefault() == movie)
         ? queue[currentIndex].Name :
+        IsUrlPlayback ? (activeUrlTitle.Length > 0 ? activeUrlTitle : activeUrl) :
         movie!=""?Path.GetFileName(movie):preview==null?"":transfer.Title;
     private static string Display(string name)
     {
@@ -209,7 +210,7 @@ public partial class MainWindow
     private void Locate()
     {
         matchingFile="";
-        if (remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
+        if (IsUrlPlayback || remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
         var found = episodeLookup.Find(new LocalEpisodeQuery(remoteQuick, remoteToken, remoteTitle));
         if(found==null || found==movie) return;
         matchingFile=found;
@@ -338,9 +339,9 @@ public partial class MainWindow
         MatchTools.IsVisible=connected && remoteHash!="";
         Comparison.Text=$"{remoteTitle}  ·  {Clock(remoteDuration,true)}  ·  {remoteFps:0.###} fps";
         Comparison.IsVisible=state!="Exact Match";
-        LocateButton.IsVisible=matchingFile!="" || state=="Mismatch" || !loaded;
+        LocateButton.IsVisible=!IsUrlPlayback && (matchingFile!="" || state=="Mismatch" || !loaded);
         LocateButton.Content=matchingFile!=""?"Load matching file":"Switch to matching local file…";
-        MismatchActions.IsVisible=state=="Mismatch" || !loaded;
+        MismatchActions.IsVisible=!IsUrlPlayback && (state=="Mismatch" || !loaded);
         OverrideMatch.IsVisible=state=="Mismatch";
         OverrideMatch.Content=!localOverride?"Play anyway":ready?"Stop override":remoteOverride?"Play anyway":"Waiting · Cancel";
         if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content="Accept play anyway";

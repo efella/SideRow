@@ -42,7 +42,6 @@
     "app.off": "बंद",
     "app.none": "कोई नहीं",
     "app.systemDefault": "सिस्टम डिफ़ॉल्ट",
-
     "menu.media": "मीडिया",
     "menu.openFile": "फ़ाइल खोलें…",
     "menu.openFolder": "फ़ोल्डर खोलें…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "देरी रीसेट करें",
     "menu.fitWindow": "विंडो में फ़िट करें",
     "menu.default": "डिफ़ॉल्ट",
-
     "player.play": "चलाएं",
     "player.pause": "रोकें",
     "player.playOrPause": "चलाएं या रोकें",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "रूम और ट्रांसफ़र",
     "player.tabSyncFilters": "सिंक और फ़िल्टर",
     "player.tabMediaInfo": "मीडिया जानकारी",
-
     "room.privateRoom": "निजी रूम",
     "room.createRoom": "रूम बनाएं",
     "room.joinRoom": "रूम से जुड़ें",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "ग्रुप रूम में होस्ट फ़ाइलें भेजता है।",
     "room.everyoneHasSelection": "यह चयन पहले से सभी के पास है।",
     "room.softCatchUp": "स्मूथ कैच-अप",
-
     "playlist.title": "रूम प्लेलिस्ट",
     "playlist.titleCount": "रूम प्लेलिस्ट ({count})",
     "playlist.addFiles": "+ फ़ाइलें जोड़ें…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "भेजा जा रहा है… {percent}%",
     "playlist.receivingPercent": "प्राप्त हो रहा है… {percent}%",
     "playlist.pausedPercent": "रुका हुआ… {percent}%",
-
     "reactions.showFloating": "तैरते रिएक्शन दिखाएं",
     "reactions.barTooltip": "त्वरित रिएक्शन भेजें",
-
     "hud.title": "सिंक और प्लेबैक आँकड़े",
     "hud.path": "कनेक्शन",
     "hud.rtt": "नेटवर्क RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "रिले",
     "hud.offline": "ऑफ़लाइन",
     "hud.localOnly": "100% लोकल",
-
     "chat.header": "रूम चैट",
     "chat.empty": "अभी कोई संदेश नहीं। प्लेबैक के दौरान चैट के लिए Enter दबाएं।",
     "chat.placeholder": "रूम में संदेश लिखें…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "तैयार",
     "chat.pingHaha": "हाहा",
     "chat.pingNice": "बढ़िया",
-
     "transfer.section": "ट्रांसफ़र",
     "transfer.optionsTooltip": "शेयर ट्रैक वैकल्पिक हैं। डाउनलोड जारी रहते हुए अर्ली स्टार्ट सत्यापित डेटा चलाता है।",
     "transfer.includeSubs": "सबटाइटल शामिल करें",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "डाउनलोड फ़ोल्डर चुनें",
     "transfer.savesTo": "सेव स्थान",
     "transfer.setDefaultDir": "डिफ़ॉल्ट फ़ोल्डर बनाएं",
-
     "prefs.title": "प्लेयर प्राथमिकताएं",
     "prefs.tabPlayback": "प्लेबैक और सबटाइटल",
     "prefs.tabTransfer": "ट्रांसफ़र और SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "प्राप्त कैश साफ़ करें…",
     "prefs.saved": "प्राथमिकताएं सेव हुईं",
     "prefs.sessionOnly": "केवल इस सत्र के लिए · असमर्थित प्राथमिकता फ़ाइल",
-
     "tools.trackEditorTitle": "ट्रैक और मक्स एडिटर",
     "tools.batchEmbedTitle": "सीज़न सबटाइटल एक साथ जोड़ें",
     "tools.chooseVideo": "वीडियो चुनें",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "ऑटो खोज उपयोग करें",
     "tools.macToolsDesc": "Martin Riedl से macOS Apple Silicon के लिए FFmpeg और ffprobe डाउनलोड करें, या मौजूदा जोड़ी चुनें। सेटअप दोनों SHA-256 चेकसम सत्यापित करता है। बर्न-इन के लिए libx264 और subtitles फ़िल्टर चाहिए।",
     "tools.winToolsDesc": "एडिटर और बैच टूल्स को दोनों प्रोग्राम चाहिए। ऑटो सेटअप GitHub से Windows x64 LGPL बिल्ड डाउनलोड करता है और SHA-256 चेकसम सत्यापित करता है।",
-
     "updater.storeManaged": "अपडेट Microsoft Store द्वारा प्रबंधित होते हैं।",
     "updater.available": "SideRow v{version} उपलब्ध है",
     "updater.updateNow": "अभी अपडेट करें",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "रीस्टार्ट पर यह पोर्टेबल फ़ोल्डर डाउनलोड, सत्यापित और बदला जाता है।",
     "updater.winPortableReadOnlySubtext": "पोर्टेबल फ़ोल्डर केवल-पढ़ने योग्य है। अपडेट मैन्युअल रूप से डाउनलोड और एक्सट्रैक्ट करें।",
     "updater.checksumFailed": "चेकसम सत्यापन विफल — अपडेट रोका गया।",
-
     "commands.title": "कमांड पैलेट",
     "commands.searchWatermark": "कमांड खोजें",
     "commands.noMatches": "कोई मेल खाता कमांड नहीं",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "रूम में सबटाइटल शेयर करें",
     "commands.shareSubtitleFile": "सबटाइटल फ़ाइल शेयर करें…",
     "commands.syncNow": "अभी सिंक करें",
-
     "library.filterAll": "सभी",
     "library.filterSeries": "सीरीज़",
     "library.filterMovies": "मूवीज़",
@@ -607,7 +594,6 @@
     "library.colDuration": "अवधि",
     "library.resume": "जारी रखें",
     "library.watched": "देखा गया",
-
     "errors.noSupportedVideos": "इस फ़ोल्डर में कोई समर्थित वीडियो नहीं है।",
     "errors.folderReadFailed": "यह फ़ोल्डर पढ़ा नहीं जा सका। अनुमति जांचें और फिर प्रयास करें।",
     "errors.folderPickerFailed": "फ़ोल्डर पिकर खोला नहीं जा सका।",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Discord से जुड़ने से पहले वर्तमान मीडिया कार्य पूरा करें।",
     "errors.shareSubtitleBusy": "अभी सबटाइटल शेयर नहीं किया जा सकता।",
     "errors.rejectedSubtitle": "अमान्य शेयर सबटाइटल अस्वीकार कर दिया गया।",
-    "errors.subtitleValidationFailed": "प्राप्त सबटाइटल सत्यापन में विफल रहा।"
+    "errors.subtitleValidationFailed": "प्राप्त सबटाइटल सत्यापन में विफल रहा।",
+    "app.openUrl": "URL खोलें…",
+    "menu.openUrl": "_URL खोलें…",
+    "commands.openUrl": "URL / स्ट्रीम खोलें",
+    "playlist.addUrl": "+ URL जोड़ें…",
+    "playlist.addUrlTitle": "रूम प्लेलिस्ट में URL जोड़ें",
+    "url.dialogTitle": "URL खोलें",
+    "url.dialogHint": "सीधा वीडियो लिंक (.mp4, .m3u8) या सार्वजनिक वीडियो पेज URL पेस्ट करें। रूम साझा URL से सिंक होता है।",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "URL खोलें",
+    "url.addToPlaylistAction": "प्लेलिस्ट में जोड़ें",
+    "url.resolving": "स्ट्रीम URL हल हो रहा है…",
+    "url.ytDlpReady": "सार्वजनिक वीडियो लिंक के लिए yt-dlp तैयार है।",
+    "url.ytDlpPromptBody": "गैर-सीधे वीडियो लिंक के लिए वैकल्पिक yt-dlp चाहिए। आधिकारिक फ़ाइल डाउनलोड कर SHA-256 सत्यापित करें?",
+    "url.downloadYtDlp": "yt-dlp डाउनलोड करें",
+    "url.ytDlpDownloading": "yt-dlp डाउनलोड हो रहा है…",
+    "url.ytDlpDownloadingProgress": "yt-dlp डाउनलोड हो रहा है… {percent}%",
+    "url.ytDlpVerifying": "yt-dlp SHA-256 सत्यापित हो रहा है…",
+    "url.errorInvalid": "बिना लॉगिन जानकारी वाला मान्य http:// या https:// URL दर्ज करें।",
+    "url.errorMissingYtDlp": "इस URL के लिए yt-dlp आवश्यक है। पहले ऊपर से डाउनलोड करें।",
+    "url.errorChecksum": "yt-dlp SHA-256 सत्यापन विफल हुआ। डाउनलोड रद्द कर दिया गया।",
+    "url.errorDownloadFailed": "yt-dlp डाउनलोड विफल रहा: {error}",
+    "url.errorDrm": "यह वीडियो DRM से सुरक्षित है और SideRow में नहीं चल सकता।",
+    "url.errorUnavailable": "यह वीडियो निजी, प्रतिबंधित या अनुपलब्ध है।",
+    "url.errorUnsupported": "यह URL समर्थित नहीं है या इसमें चलने योग्य स्ट्रीम नहीं मिली।",
+    "url.errorResolveFailed": "इस URL से चलने योग्य स्ट्रीम नहीं मिल सकी।",
+    "url.errorHostOnly": "होस्ट-ओनली नियंत्रण चालू रहने पर केवल होस्ट ही URL बदल सकता है।",
+    "tools.linuxToolsDesc": "Linux पर अपने पैकेज मैनेजर से ffmpeg और ffprobe इंस्टॉल करें और नीचे फ़ोल्डर चुनें।",
+    "updater.linuxWritableSubtext": "सत्यापित AppImage डाउनलोड कर बदलता है और ऐप को फिर से चालू करता है।",
+    "updater.linuxReadOnlySubtext": "नया AppImage डाउनलोड व सत्यापित कर फ़ाइल मैनेजर में दिखाता है।",
+    "updater.linuxRevealed": "अपडेट v{version} सत्यापित होकर फ़ाइल मैनेजर में दिख रहा है। AppImage को स्वयं बदलें।",
+    "errors.linuxLibVlcMissing": "इस सिस्टम पर LibVLC नहीं मिला। SideRow चलाने के लिए VLC और libvlc इंस्टॉल करें।"
   }
 }

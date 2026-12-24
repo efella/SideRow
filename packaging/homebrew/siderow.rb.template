@@ -1,0 +1,19 @@
+cask "siderow" do
+  version "__VERSION__"
+  sha256 "__SHA256__"
+
+  url "https://github.com/efella/SideRow/releases/download/v#{version}/SideRow-#{version}-macos-arm64.dmg"
+  name "SideRow"
+  desc "Watch local video files and streams in sync over direct peer-to-peer rooms"
+  homepage "https://github.com/efella/SideRow"
+
+  depends_on arch: :arm64
+
+  app "SideRow.app"
+
+  zap trash: [
+    "~/Library/Application Support/SideRow",
+    "~/Library/Caches/SideRow",
+    "~/Library/Preferences/com.efella.siderow.plist",
+  ]
+end

@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs
@@ -193,7 +193,7 @@ jobs:
         run: |
           mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs
@@ -259,6 +259,62 @@ jobs:
           }
           ./tests/Run-RoomSmoke.ps1 -Fixture early.mp4 -EarlySeason
 
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Check release version
+        shell: bash
+        run: |
+          version=$(dotnet msbuild src/SideRow.Desktop/SideRow.Desktop.csproj -getProperty:Version | tr -d '\r')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected release tag v$version"
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install stable Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-unknown-linux-gnu
+      - name: Rust tests
+        run: cargo test --locked --manifest-path subbs-core/Cargo.toml
+      - name: Peer, storage, network, transfer, season and group tests
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          npm ci --prefix native/peer --ignore-scripts
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
+          node tests/peer.cjs
+          node tests/transfer.cjs
+          node tests/season.cjs
+          node tests/group.cjs
+      - name: Download appimagetool
+        shell: bash
+        run: |
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "$RUNNER_TEMP/appimagetool"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+      - name: Build Linux x64 AppImage
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ./packaging/Build-Linux.sh --version "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-Linux
+          path: |
+            artifacts/SideRow-*-linux-x64.AppImage
+            artifacts/SideRow-*-linux-x64.AppImage.sha256
+          if-no-files-found: error
+
   windows-runtime:
     needs: build-windows
     runs-on: windows-2025
@@ -301,7 +357,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [build-windows, build-macos, windows-runtime]
+    needs: [build-windows, build-macos, build-linux, windows-runtime]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -334,7 +390,7 @@ jobs:
             exit 1
           fi
           files=()
-          for suffix in win-x64-Setup.exe win-x64.zip macos-arm64.dmg macos-arm64.zip; do
+          for suffix in win-x64-Setup.exe win-x64.zip macos-arm64.dmg macos-arm64.zip linux-x64.AppImage; do
             file="SideRow-$version-$suffix"
             test -s "$file"
             sha256sum "$file" >> SHA256SUMS
@@ -344,25 +400,25 @@ jobs:
           cat > notes.md <<'EOF'
           ## SideRow 1.0.0
 
-          Initial release of SideRow, a desktop video player for Windows and Apple Silicon macOS with direct peer-to-peer room sync, file transfer, and subtitle editing.
+          Initial release of SideRow, a desktop video player for Windows, Apple Silicon macOS, and Linux (x64 AppImage) with direct peer-to-peer room sync, file transfer, subtitle editing, and optional on-demand URL playback.
 
-          - Direct peer-to-peer rooms using `SR1-` invites (compact and full formats) over `siderow/1`, with host approval, room rosters, playback sync, and optional custom HTTPS relay support.
-          - Verified file and season transfers over `siderow/files/1` with resumable 4 MiB chunks, optional upload caps, standalone subtitle sharing, and organized `SideRow/Movies` and `SideRow/Series` download folders.
-          - Early playback during transfers and built-in subtitle/audio muxing via the bundled `subbs-core` helper (using optional user-installed FFmpeg and ffprobe).
-          - Windows per-user installer with automatic silent relaunch on updates, portable ZIP, and optional MSIX packaging when Store identity settings are configured.
+          - Direct peer-to-peer rooms using `SR1-` invites over `siderow/1`, with host approval, room rosters, playback sync, mixed-media playlists, floating reactions, and `Shift+I` telemetry HUD.
+          - Optional URL playback (direct `.mp4`/`.m3u8` URLs and public video links via on-demand SHA-256-verified `yt-dlp`) synced by canonical URL across room peers.
+          - Verified file and season transfers over `siderow/files/1` with resumable 4 MiB chunks, optional upload caps, standalone subtitle sharing, and organized download folders.
+          - Early playback during transfers, built-in subtitle/audio muxing via `subbs-core`, and 20-language localization.
+          - Windows per-user installer and portable ZIP (plus optional MSIX), Apple Silicon DMG and ZIP, and Linux x64 AppImage.
 
           ---
 
-          Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. FFmpeg and ffprobe are optional downloads for editing and embedding subtitles.
-
-          Run the per-user Windows installer or extract the portable ZIP. On Apple Silicon, open the DMG or extract the ZIP.
+          Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. On Linux, install system `libvlc` (`vlc` / `libvlc-dev`) before running the AppImage. FFmpeg/ffprobe and `yt-dlp` are optional on-demand downloads.
 
           Verify downloads against the matching entry in `SHA256SUMS`.
 
           > [!NOTE]
-          > **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
+          > **First-launch security warnings:** Releases are currently unsigned, so your OS may show a one-time warning.
           > - **macOS:** Drag **SideRow** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/SideRow.app"`).
           > - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
+          > - **Linux:** Make the AppImage executable (`chmod +x SideRow-*-linux-x64.AppImage`) and run it.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}" SHA256SUMS
@@ -370,3 +426,98 @@ jobs:
           else
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" --title "SideRow $version" --notes-file notes.md "${files[@]}" SHA256SUMS
           fi
+
+  publish-winget:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-Windows
+          path: artifacts
+      - name: Generate winget manifests
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem artifacts/SideRow-*-win-x64-Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw 'Windows installer artifact not found.' }
+          $version = $setup.BaseName -replace '^SideRow-|-win-x64-Setup$', ''
+          $outDir = Join-Path $PWD.Path "artifacts/winget/manifests/e/efella/SideRow/$version"
+          ./packaging/Update-Winget.ps1 -Version $version -InstallerPath $setup.FullName -OutputDir $outDir
+          "WINGET_DIR=$outDir" >> $env:GITHUB_ENV
+          "WINGET_VERSION=$version" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: winget-manifests
+          path: artifacts/winget
+          if-no-files-found: error
+      - name: Submit winget PR when WINGET_TOKEN is configured
+        shell: pwsh
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)) {
+            Write-Host 'Skipping winget submission: WINGET_TOKEN secret is not configured. Ready-to-submit manifests uploaded as winget-manifests artifact.'
+            exit 0
+          }
+          $wcPath = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest -Uri 'https://aka.ms/wingetcreate/latest' -OutFile $wcPath
+          & $wcPath submit --token $env:WINGET_TOKEN $env:WINGET_DIR
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  publish-homebrew:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-macOS
+          path: artifacts
+      - name: Render Homebrew cask
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg=(artifacts/SideRow-*-macos-arm64.dmg)
+          version=${dmg[0]#artifacts/SideRow-}
+          version=${version%-macos-arm64.dmg}
+          sha=$(awk '{print $1}' "${dmg[0]}.sha256" | tr -d '\r')
+          [[ $sha =~ ^[0-9a-fA-F]{64}$ ]]
+          mkdir -p artifacts/homebrew/Casks
+          sed -e "s/__VERSION__/$version/g" -e "s/__SHA256__/${sha,,}/g" \
+            packaging/homebrew/siderow.rb.template > artifacts/homebrew/Casks/siderow.rb
+          echo "TAP_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: homebrew-cask
+          path: artifacts/homebrew
+          if-no-files-found: error
+      - name: Push cask to efella/homebrew-tap when HOMEBREW_TAP_TOKEN is configured
+        shell: bash
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${HOMEBREW_TAP_TOKEN}" ]]; then
+            echo "Skipping Homebrew tap push: HOMEBREW_TAP_TOKEN secret is not configured. Rendered cask uploaded as homebrew-cask artifact."
+            exit 0
+          fi
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/efella/homebrew-tap.git" "$RUNNER_TEMP/homebrew-tap"
+          mkdir -p "$RUNNER_TEMP/homebrew-tap/Casks"
+          cp artifacts/homebrew/Casks/siderow.rb "$RUNNER_TEMP/homebrew-tap/Casks/siderow.rb"
+          cd "$RUNNER_TEMP/homebrew-tap"
+          if git diff --quiet Casks/siderow.rb && git ls-files --error-unmatch Casks/siderow.rb >/dev/null 2>&1; then
+            echo "Homebrew cask already up to date for v$TAP_VERSION."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/siderow.rb
+          git commit -m "siderow $TAP_VERSION"
+          git push origin HEAD

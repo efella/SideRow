@@ -198,6 +198,7 @@
                 <MenuItem Header="{loc:T menu.media}">
                     <MenuItem x:Name="OpenButton" Header="{loc:T menu.openFile}" InputGesture="Ctrl+O"/>
                     <MenuItem x:Name="OpenFolderButton" Header="{loc:T menu.openFolder}" InputGesture="Ctrl+Shift+O"/>
+                    <MenuItem x:Name="OpenUrlButton" Header="{loc:T menu.openUrl}" InputGesture="Ctrl+U"/>
                     <Separator/>
                     <MenuItem x:Name="QuitMenu" Header="{loc:T menu.exit}" InputGesture="Alt+F4"/>
                 </MenuItem>
@@ -470,6 +471,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                         <Button x:Name="WelcomeButton" Content="{loc:T app.openFile}" ToolTip.Tip="Ctrl+O"/>
                         <Button x:Name="LibraryButton" Content="{loc:T app.openFolder}" ToolTip.Tip="Ctrl+Shift+O"/>
+                        <Button x:Name="WelcomeUrlButton" Content="{loc:T app.openUrl}" ToolTip.Tip="Ctrl+U"/>
                         <Button x:Name="LandingRoom" Content="{loc:T app.createOrJoinRoom}" Classes="primary"/>
                     </StackPanel>
                     <Button x:Name="AddLibraryEmptyButton" Content="{loc:T app.addLibraryFolder}" Classes="flat" Foreground="#ADADAD" FontSize="12" HorizontalAlignment="Center"/>
@@ -504,6 +506,7 @@
                                 <Border Width="1" Height="18" Background="#2E2E34" Margin="2,0" VerticalAlignment="Center"/>
                                 <Button x:Name="LibOpenFileButton" Content="Open file" Classes="toolbar" ToolTip.Tip="Ctrl+O"/>
                                 <Button x:Name="LibOpenFolderButton" Content="Open folder" Classes="toolbar" ToolTip.Tip="Ctrl+Shift+O"/>
+                                <Button x:Name="LibOpenUrlButton" Content="{loc:T app.openUrl}" Classes="toolbar" ToolTip.Tip="Ctrl+U"/>
                                 <Button x:Name="LibAddFolderButton" Content="+ Add folder" Classes="toolbar"/>
                                 <Button x:Name="LibRoomButton" Content="Create or join room" Classes="primary"/>
                             </StackPanel>
@@ -687,6 +690,7 @@
                         <StackPanel Spacing="6">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <Button x:Name="PlaylistAddButton" Content="{loc:T playlist.addFiles}" Focusable="False" Padding="8,3" FontSize="11"/>
+                                <Button x:Name="PlaylistAddUrlButton" Content="{loc:T playlist.addUrl}" Focusable="False" Padding="8,3" FontSize="11"/>
                                 <Button x:Name="PlaylistClearButton" Content="{loc:T app.clear}" Classes="flat" Focusable="False" Padding="6,3" FontSize="11" IsVisible="False"/>
                             </StackPanel>
                             <TextBlock x:Name="PlaylistEmpty" Classes="caption" Text="{loc:T playlist.empty}"/>

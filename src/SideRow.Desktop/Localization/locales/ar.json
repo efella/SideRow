@@ -42,7 +42,6 @@
     "app.off": "إيقاف",
     "app.none": "بلا",
     "app.systemDefault": "افتراضي النظام",
-
     "menu.media": "الوسائط",
     "menu.openFile": "فتح ملف…",
     "menu.openFolder": "فتح مجلد…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "إعادة تعيين التأخير",
     "menu.fitWindow": "ملاءمة النافذة",
     "menu.default": "افتراضي",
-
     "player.play": "تشغيل",
     "player.pause": "إيقاف مؤقت",
     "player.playOrPause": "تشغيل أو إيقاف مؤقت",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "الغرفة والنقل",
     "player.tabSyncFilters": "المزامنة والفلاتر",
     "player.tabMediaInfo": "معلومات الوسائط",
-
     "room.privateRoom": "غرفة خاصة",
     "room.createRoom": "إنشاء غرفة",
     "room.joinRoom": "الانضمام إلى غرفة",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "يقوم المضيف بإرسال الملفات في غرف المجموعات.",
     "room.everyoneHasSelection": "الجميع يمتلك هذا الاختيار بالفعل.",
     "room.softCatchUp": "مزامنة تدريجية",
-
     "playlist.title": "قائمة تشغيل الغرفة",
     "playlist.titleCount": "قائمة تشغيل الغرفة ({count})",
     "playlist.addFiles": "+ إضافة ملفات…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "جارٍ الإرسال… {percent}%",
     "playlist.receivingPercent": "جارٍ الاستلام… {percent}%",
     "playlist.pausedPercent": "متوقف مؤقتًا… {percent}%",
-
     "reactions.showFloating": "إظهار التفاعلات العائمة",
     "reactions.barTooltip": "إرسال تفاعل سريع",
-
     "hud.title": "إحصائيات المزامنة والتشغيل",
     "hud.path": "الاتصال",
     "hud.rtt": "زمن استجابة RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "مرحل",
     "hud.offline": "غير متصل",
     "hud.localOnly": "محلي 100%",
-
     "chat.header": "دردشة الغرفة",
     "chat.empty": "لا توجد رسائل بعد. اضغط Enter أثناء التشغيل للدردشة.",
     "chat.placeholder": "مراسلة الغرفة…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "جاهز",
     "chat.pingHaha": "ههه",
     "chat.pingNice": "رائع",
-
     "transfer.section": "النقل",
     "transfer.optionsTooltip": "المسارات المشتركة اختيارية. يشغّل البدء المبكر البيانات المُتحقَّق منها أثناء استمرار التنزيل.",
     "transfer.includeSubs": "تضمين الترجمة",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "اختر مجلد التنزيل",
     "transfer.savesTo": "يُحفظ في",
     "transfer.setDefaultDir": "تعيين كمجلد افتراضي",
-
     "prefs.title": "تفضيلات المشغل",
     "prefs.tabPlayback": "التشغيل والترجمة",
     "prefs.tabTransfer": "النقل و SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "مسح ذاكرة الملفات المستلمة…",
     "prefs.saved": "تم حفظ التفضيلات",
     "prefs.sessionOnly": "للجلسة فقط · ملف تفضيلات غير مدعوم",
-
     "tools.trackEditorTitle": "محرر المسارات والدمج",
     "tools.batchEmbedTitle": "دمج ترجمات الموسم دفعةً واحدة",
     "tools.chooseVideo": "اختر فيديو",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "استخدام الاكتشاف التلقائي",
     "tools.macToolsDesc": "نزّل FFmpeg و ffprobe لنظام macOS Apple Silicon من Martin Riedl، أو اختر زوجًا مثبتًا. يتحقق الإعداد من مجموعتي SHA-256. يتطلب حرق الترجمة libx264 وفلتر الترجمة.",
     "tools.winToolsDesc": "يحتاج المحرر وأدوات الدفعة إلى كلا البرنامجين. ينزّل الإعداد التلقائي إصدار Windows x64 LGPL من GitHub ويتحقق من مجموع SHA-256.",
-
     "updater.storeManaged": "تُدار التحديثات عبر Microsoft Store.",
     "updater.available": "يتوفر SideRow v{version}",
     "updater.updateNow": "تحديث الآن",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "ينزّل ويتحقق ويستبدل هذا المجلد المحمول عند إعادة التشغيل.",
     "updater.winPortableReadOnlySubtext": "المجلد المحمول للقراءة فقط. نزّل التحديث واستخرجه يدويًا.",
     "updater.checksumFailed": "فشل التحقق من المجموع الاختباري — أُلغي التحديث.",
-
     "commands.title": "لوحة الأوامر",
     "commands.searchWatermark": "البحث في الأوامر",
     "commands.noMatches": "لا توجد أوامر مطابقة",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "مشاركة الترجمة مع الغرفة",
     "commands.shareSubtitleFile": "مشاركة ملف ترجمة…",
     "commands.syncNow": "مزامنة الآن",
-
     "library.filterAll": "الكل",
     "library.filterSeries": "المسلسلات",
     "library.filterMovies": "الأفلام",
@@ -607,7 +594,6 @@
     "library.colDuration": "المدة",
     "library.resume": "استئناف",
     "library.watched": "تمت مشاهدته",
-
     "errors.noSupportedVideos": "لا توجد مقاطع فيديو مدعومة في هذا المجلد.",
     "errors.folderReadFailed": "تعذرت قراءة هذا المجلد. تحقق من الصلاحيات وحاول مجددًا.",
     "errors.folderPickerFailed": "تعذر فتح منتقي المجلدات.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "أنهِ عملية الوسائط الحالية قبل الانضمام من Discord.",
     "errors.shareSubtitleBusy": "تعذرت مشاركة الترجمة الآن.",
     "errors.rejectedSubtitle": "تم رفض ملف الترجمة المشترك غير الصالح.",
-    "errors.subtitleValidationFailed": "فشل التحقق من الترجمة المستلمة."
+    "errors.subtitleValidationFailed": "فشل التحقق من الترجمة المستلمة.",
+    "app.openUrl": "فتح رابط…",
+    "menu.openUrl": "فتح _رابط…",
+    "commands.openUrl": "فتح رابط / بث",
+    "playlist.addUrl": "+ إضافة رابط…",
+    "playlist.addUrlTitle": "إضافة رابط إلى قائمة الغرفة",
+    "url.dialogTitle": "فتح رابط",
+    "url.dialogHint": "الصق رابط فيديو مباشر (.mp4، .m3u8) أو صفحة فيديو عامة. تتم مزامنة الغرفة عبر الرابط المشترك.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "فتح الرابط",
+    "url.addToPlaylistAction": "إضافة للقائمة",
+    "url.resolving": "جارٍ جلب رابط البث…",
+    "url.ytDlpReady": "أداة yt-dlp جاهزة لروابط الفيديو العامة.",
+    "url.ytDlpPromptBody": "تُعد أداة yt-dlp الاختيارية مطلوبة للروابط غير المباشرة. هل تريد تنزيل الملف الرسمي والتحقق من SHA-256؟",
+    "url.downloadYtDlp": "تنزيل yt-dlp",
+    "url.ytDlpDownloading": "جارٍ تنزيل yt-dlp…",
+    "url.ytDlpDownloadingProgress": "جارٍ تنزيل yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "جارٍ التحقق من SHA-256 لـ yt-dlp…",
+    "url.errorInvalid": "أدخل رابط http:// أو https:// صالحاً بدون بيانات دخول.",
+    "url.errorMissingYtDlp": "تُلزم أداة yt-dlp لمعالجة هذا الرابط. نزّلها أولاً أعلاه.",
+    "url.errorChecksum": "فشل التحقق من بصمة SHA-256 لأداة yt-dlp. أُلغي التنزيل.",
+    "url.errorDownloadFailed": "فشل تنزيل yt-dlp: {error}",
+    "url.errorDrm": "هذا الفيديو محمي بتقنية DRM ولا يمكن تشغيله في SideRow.",
+    "url.errorUnavailable": "هذا الفيديو خاص أو مقيد أو غير متاح.",
+    "url.errorUnsupported": "هذا الرابط غير مدعوم أو لا يحتوي على بث قابل للتشغيل.",
+    "url.errorResolveFailed": "تعذر جلب بث قابل للتشغيل من هذا الرابط.",
+    "url.errorHostOnly": "يمكن للمضيف فقط تغيير الرابط عند تفعيل التحكم للمضيف فقط.",
+    "tools.linuxToolsDesc": "على Linux، ثبّت ffmpeg وffprobe عبر مدير الحزم ثم حدد مكانهما أدناه.",
+    "updater.linuxWritableSubtext": "ينزّل AppImage المتحقق منه ويستبدله ثم يعيد التشغيل.",
+    "updater.linuxReadOnlySubtext": "ينزّل AppImage الجديد ويتحقق منه ثم يعرضه في مدير الملفات.",
+    "updater.linuxRevealed": "تم التحقق من التحديث v{version} وعرضه في مدير الملفات. استبدل ملف AppImage يدوياً.",
+    "errors.linuxLibVlcMissing": "لم يُعثر على LibVLC في هذا النظام. ثبّت VLC ومكتبات libvlc لتشغيل SideRow."
   }
 }

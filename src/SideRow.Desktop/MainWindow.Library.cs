@@ -801,6 +801,7 @@ public partial class MainWindow
         player.Stop();
         ReleasePlaybackMedia(player);
         movie = "";
+        ClearActiveUrl(broadcastIfHost: false);
         queue = [];
         currentIndex = -1;
         detectedSeasons = [];

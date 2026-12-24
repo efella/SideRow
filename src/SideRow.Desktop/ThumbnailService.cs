@@ -242,6 +242,12 @@ internal sealed class ThumbnailService : IDisposable
             dirs.Add("/opt/local/bin");
             dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            dirs.Add("/usr/bin");
+            dirs.Add("/usr/local/bin");
+            dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
+        }
         dirs.AddRange(ToolPlatform.SearchPath);
 
         string? foundFfmpeg = null;

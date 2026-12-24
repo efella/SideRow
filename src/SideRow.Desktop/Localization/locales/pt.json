@@ -42,7 +42,6 @@
     "app.off": "Desativado",
     "app.none": "Nenhum",
     "app.systemDefault": "Padrão do sistema",
-
     "menu.media": "_Mídia",
     "menu.openFile": "_Abrir arquivo…",
     "menu.openFolder": "Abrir _pasta…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Redefinir atraso",
     "menu.fitWindow": "Ajustar à janela",
     "menu.default": "Padrão",
-
     "player.play": "Reproduzir",
     "player.pause": "Pausar",
     "player.playOrPause": "Reproduzir ou pausar",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Sala e envio",
     "player.tabSyncFilters": "Sincronia e filtros",
     "player.tabMediaInfo": "Dados da mídia",
-
     "room.privateRoom": "Sala privada",
     "room.createRoom": "Criar sala",
     "room.joinRoom": "Entrar na sala",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "O anfitrião envia arquivos em salas em grupo.",
     "room.everyoneHasSelection": "Todos já têm esta seleção.",
     "room.softCatchUp": "Ajuste suave",
-
     "playlist.title": "Fila da sala",
     "playlist.titleCount": "Fila da sala ({count})",
     "playlist.addFiles": "+ Adicionar…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Enviando… {percent}%",
     "playlist.receivingPercent": "Recebendo… {percent}%",
     "playlist.pausedPercent": "Pausado… {percent}%",
-
     "reactions.showFloating": "Mostrar reações flutuantes",
     "reactions.barTooltip": "Enviar reação rápida",
-
     "hud.title": "Estatísticas de sincronia",
     "hud.path": "Conexão",
     "hud.rtt": "RTT da rede",
@@ -316,7 +310,6 @@
     "hud.relay": "Relay",
     "hud.offline": "Offline",
     "hud.localOnly": "100% local",
-
     "chat.header": "Chat da sala",
     "chat.empty": "Sem mensagens. Pressione Enter ao assistir para conversar.",
     "chat.placeholder": "Enviar mensagem…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Pronto",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Boa",
-
     "transfer.section": "TRANSFERÊNCIA",
     "transfer.optionsTooltip": "Faixas extras são opcionais. O início rápido reproduz dados verificados enquanto baixa.",
     "transfer.includeSubs": "Incluir legendas",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Escolher pasta de download",
     "transfer.savesTo": "SALVAR EM",
     "transfer.setDefaultDir": "Definir como pasta padrão",
-
     "prefs.title": "Preferências do player",
     "prefs.tabPlayback": "Reprodução e legendas",
     "prefs.tabTransfer": "Envio e SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Limpar cache recebido…",
     "prefs.saved": "Preferências salvas",
     "prefs.sessionOnly": "Só nesta sessão · Arquivo inválido",
-
     "tools.trackEditorTitle": "Editor de faixas e mux",
     "tools.batchEmbedTitle": "Incorporar legendas em lote",
     "tools.chooseVideo": "Escolha um vídeo",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Usar detecção automática",
     "tools.macToolsDesc": "Baixe FFmpeg e ffprobe para macOS Apple Silicon (Martin Riedl) ou aponte uma instalação. Os checksums SHA-256 são verificados. Queima de legenda exige libx264 e o filtro subtitles.",
     "tools.winToolsDesc": "O editor e o lote exigem ambos os programas. A configuração automática baixa a versão Windows x64 LGPL do GitHub e verifica o SHA-256.",
-
     "updater.storeManaged": "Atualizações gerenciadas pela Microsoft Store.",
     "updater.available": "SideRow v{version} disponível",
     "updater.updateNow": "Atualizar agora",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Baixa, verifica e substitui esta pasta portátil ao reiniciar.",
     "updater.winPortableReadOnlySubtext": "Pasta portátil somente leitura. Baixe e extraia manualmente.",
     "updater.checksumFailed": "Falha na verificação SHA-256 — atualização cancelada.",
-
     "commands.title": "Paleta de comandos",
     "commands.searchWatermark": "Pesquisar comandos",
     "commands.noMatches": "Nenhum comando encontrado",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Compartilhar legenda na sala",
     "commands.shareSubtitleFile": "Compartilhar legenda…",
     "commands.syncNow": "Sincronizar agora",
-
     "library.filterAll": "Tudo",
     "library.filterSeries": "Séries",
     "library.filterMovies": "Filmes",
@@ -607,7 +594,6 @@
     "library.colDuration": "Duração",
     "library.resume": "Continuar",
     "library.watched": "Assistido",
-
     "errors.noSupportedVideos": "Nenhum vídeo compatível nesta pasta.",
     "errors.folderReadFailed": "Não foi possível ler esta pasta. Verifique o acesso e tente novamente.",
     "errors.folderPickerFailed": "Não foi possível abrir o seletor de pastas.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Conclua a operação atual antes de entrar pelo Discord.",
     "errors.shareSubtitleBusy": "Não é possível compartilhar a legenda agora.",
     "errors.rejectedSubtitle": "Legenda compartilhada inválida rejeitada.",
-    "errors.subtitleValidationFailed": "A legenda recebida falhou na validação."
+    "errors.subtitleValidationFailed": "A legenda recebida falhou na validação.",
+    "app.openUrl": "Abrir URL…",
+    "menu.openUrl": "Abrir _URL…",
+    "commands.openUrl": "Abrir URL / transmissão",
+    "playlist.addUrl": "+ Adicionar URL…",
+    "playlist.addUrlTitle": "Adicionar URL à lista da sala",
+    "url.dialogTitle": "Abrir URL",
+    "url.dialogHint": "Cole um link direto de vídeo (.mp4, .m3u8) ou uma página pública de vídeo. Os participantes sincronizam pela URL compartilhada.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Abrir URL",
+    "url.addToPlaylistAction": "Adicionar à lista",
+    "url.resolving": "Resolvendo URL do stream…",
+    "url.ytDlpReady": "yt-dlp está pronto para links públicos de vídeo.",
+    "url.ytDlpPromptBody": "O yt-dlp opcional é necessário para links não diretos. Baixar o binário oficial e verificar o SHA-256?",
+    "url.downloadYtDlp": "Baixar yt-dlp",
+    "url.ytDlpDownloading": "Baixando yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Baixando yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Verificando SHA-256 do yt-dlp…",
+    "url.errorInvalid": "Informe uma URL http:// ou https:// válida sem credenciais.",
+    "url.errorMissingYtDlp": "O yt-dlp é necessário para resolver esta URL. Baixe-o acima primeiro.",
+    "url.errorChecksum": "Falha na verificação SHA-256 do yt-dlp. Download cancelado.",
+    "url.errorDownloadFailed": "Falha ao baixar o yt-dlp: {error}",
+    "url.errorDrm": "Este vídeo é protegido por DRM e não pode ser reproduzido no SideRow.",
+    "url.errorUnavailable": "Este vídeo é privado, restrito ou indisponível.",
+    "url.errorUnsupported": "Esta URL não é suportada ou não possui stream reproduzível.",
+    "url.errorResolveFailed": "Não foi possível resolver um stream reproduzível a partir desta URL.",
+    "url.errorHostOnly": "Apenas o anfitrião pode alterar a URL com controles exclusivos ativados.",
+    "tools.linuxToolsDesc": "No Linux, instale ffmpeg e ffprobe pelo gerenciador de pacotes da distribuição e localize-os abaixo.",
+    "updater.linuxWritableSubtext": "Baixa o AppImage verificado, substitui no local e reinicia.",
+    "updater.linuxReadOnlySubtext": "Baixa e verifica o novo AppImage e o exibe no gerenciador de arquivos.",
+    "updater.linuxRevealed": "Atualização v{version} verificada e exibida no gerenciador de arquivos. Substitua o AppImage manualmente.",
+    "errors.linuxLibVlcMissing": "LibVLC não foi encontrado neste sistema. Instale o VLC e as bibliotecas libvlc."
   }
 }

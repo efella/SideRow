@@ -42,7 +42,6 @@
     "app.off": "آف",
     "app.none": "کوئی نہیں",
     "app.systemDefault": "سسٹم ڈیفالٹ",
-
     "menu.media": "میڈیا",
     "menu.openFile": "فائل کھولیں…",
     "menu.openFolder": "فولڈر کھولیں…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "تاخیر ری سیٹ کریں",
     "menu.fitWindow": "ونڈو کے مطابق",
     "menu.default": "ڈیفالٹ",
-
     "player.play": "چلائیں",
     "player.pause": "روکیں",
     "player.playOrPause": "چلائیں یا روکیں",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "روم اور ٹرانسفر",
     "player.tabSyncFilters": "سنک اور فلٹرز",
     "player.tabMediaInfo": "میڈیا معلومات",
-
     "room.privateRoom": "نجی روم",
     "room.createRoom": "روم بنائیں",
     "room.joinRoom": "روم میں شامل ہوں",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "گروپ رومز میں ہوسٹ فائلیں بھیجتا ہے۔",
     "room.everyoneHasSelection": "یہ انتخاب پہلے ہی سب کے پاس ہے۔",
     "room.softCatchUp": "نرم ہم آہنگی",
-
     "playlist.title": "روم پلے لسٹ",
     "playlist.titleCount": "روم پلے لسٹ ({count})",
     "playlist.addFiles": "+ فائلیں شامل کریں…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "بھیجا جا رہا ہے… {percent}%",
     "playlist.receivingPercent": "موصول ہو رہا ہے… {percent}%",
     "playlist.pausedPercent": "رکا ہوا… {percent}%",
-
     "reactions.showFloating": "تیرتے ردعمل دکھائیں",
     "reactions.barTooltip": "فوری ردعمل بھیجیں",
-
     "hud.title": "سنک اور پلے بیک کے اعداد و شمار",
     "hud.path": "کنکشن",
     "hud.rtt": "نیٹ ورک RTT",
@@ -316,7 +310,6 @@
     "hud.relay": "ریلے",
     "hud.offline": "آف لائن",
     "hud.localOnly": "100% مقامی",
-
     "chat.header": "روم چیٹ",
     "chat.empty": "ابھی کوئی پیغام نہیں۔ چیٹ کے لیے پلے بیک کے دوران Enter دبائیں۔",
     "chat.placeholder": "روم میں پیغام لکھیں…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "تیار",
     "chat.pingHaha": "ہاہا",
     "chat.pingNice": "خوب",
-
     "transfer.section": "ٹرانسفر",
     "transfer.optionsTooltip": "مشترکہ ٹریکس اختیاری ہیں۔ جلد آغاز ڈاؤن لوڈ جاری رہتے ہوئے تصدیق شدہ ڈیٹا چلاتا ہے۔",
     "transfer.includeSubs": "سب ٹائٹلز شامل کریں",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "ڈاؤن لوڈ فولڈر منتخب کریں",
     "transfer.savesTo": "محفوظ ہونے کی جگہ",
     "transfer.setDefaultDir": "ڈیفالٹ فولڈر مقرر کریں",
-
     "prefs.title": "پلیئر کی ترجیحات",
     "prefs.tabPlayback": "پلے بیک اور سب ٹائٹلز",
     "prefs.tabTransfer": "ٹرانسفر اور SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "موصولہ کیشے صاف کریں…",
     "prefs.saved": "ترجیحات محفوظ ہو گئیں",
     "prefs.sessionOnly": "صرف اس سیشن کے لیے · غیر معاون ترجیحات کی فائل",
-
     "tools.trackEditorTitle": "ٹریک اور مکس ایڈیٹر",
     "tools.batchEmbedTitle": "سیزن کے سب ٹائٹلز یکجا ایمبیڈ کریں",
     "tools.chooseVideo": "ویڈیو منتخب کریں",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "خودکار تلاش استعمال کریں",
     "tools.macToolsDesc": "Martin Riedl سے macOS Apple Silicon کے لیے FFmpeg اور ffprobe ڈاؤن لوڈ کریں یا پہلے سے انسٹال شدہ جوڑا چنیں۔ سیٹ اپ دونوں SHA-256 چیک سم کی تصدیق کرتا ہے۔ برن اِن کے لیے libx264 اور subtitles فلٹر درکار ہے۔",
     "tools.winToolsDesc": "ایڈیٹر اور بیچ ٹولز کو دونوں پروگرام درکار ہیں۔ خودکار سیٹ اپ GitHub سے Windows x64 LGPL بلڈ ڈاؤن لوڈ کر کے اس کا SHA-256 چیک سم چیک کرتا ہے۔",
-
     "updater.storeManaged": "اپ ڈیٹس Microsoft Store کے ذریعے منظم ہوتی ہیں۔",
     "updater.available": "SideRow v{version} دستیاب ہے",
     "updater.updateNow": "ابھی اپ ڈیٹ کریں",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "ری اسٹارٹ پر اس پورٹ ایبل فولڈر کو ڈاؤن لوڈ، تصدیق اور تبدیل کرتا ہے۔",
     "updater.winPortableReadOnlySubtext": "پورٹ ایبل فولڈر صرف پڑھنے کے لیے ہے۔ اپ ڈیٹ دستی ڈاؤن لوڈ اور نکالیں۔",
     "updater.checksumFailed": "چیک سم کی تصدیق ناکام — اپ ڈیٹ منسوخ کر دی گئی۔",
-
     "commands.title": "کمانڈ پیلیٹ",
     "commands.searchWatermark": "کمانڈز تلاش کریں",
     "commands.noMatches": "کوئی مماثل کمانڈ نہیں ملی",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "روم کے ساتھ سب ٹائٹل شیئر کریں",
     "commands.shareSubtitleFile": "سب ٹائٹل فائل شیئر کریں…",
     "commands.syncNow": "ابھی سنک کریں",
-
     "library.filterAll": "سب",
     "library.filterSeries": "سیریز",
     "library.filterMovies": "فلمیں",
@@ -607,7 +594,6 @@
     "library.colDuration": "دورانیہ",
     "library.resume": "جاری رکھیں",
     "library.watched": "دیکھ لی",
-
     "errors.noSupportedVideos": "اس فولڈر میں کوئی معاون ویڈیو نہیں ہے۔",
     "errors.folderReadFailed": "یہ فولڈر پڑھا نہیں جا سکا۔ رسائی چیک کر کے دوبارہ کوشش کریں۔",
     "errors.folderPickerFailed": "فولڈر پکر نہیں کھل سکا۔",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Discord سے شامل ہونے سے پہلے موجودہ میڈیا عمل مکمل کریں۔",
     "errors.shareSubtitleBusy": "ابھی سب ٹائٹل شیئر نہیں کیا جا سکتا۔",
     "errors.rejectedSubtitle": "غلط مشترکہ سب ٹائٹل مسترد کر دیا گیا۔",
-    "errors.subtitleValidationFailed": "موصول شدہ سب ٹائٹل کی تصدیق ناکام ہوئی۔"
+    "errors.subtitleValidationFailed": "موصول شدہ سب ٹائٹل کی تصدیق ناکام ہوئی۔",
+    "app.openUrl": "لنک کھولیں…",
+    "menu.openUrl": "_لنک کھولیں…",
+    "commands.openUrl": "URL / اسٹریم کھولیں",
+    "playlist.addUrl": "+ لنک شامل کریں…",
+    "playlist.addUrlTitle": "روم پلے لسٹ میں لنک شامل کریں",
+    "url.dialogTitle": "لنک کھولیں",
+    "url.dialogHint": "براہ راست ویڈیو لنک (.mp4، .m3u8) یا عوامی ویڈیو صفحہ پیسٹ کریں۔ روم مشترکہ URL سے ہم آہنگ ہوتا ہے۔",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "لنک کھولیں",
+    "url.addToPlaylistAction": "پلے لسٹ میں شامل کریں",
+    "url.resolving": "اسٹریم لنک تلاش کیا جا رہا ہے…",
+    "url.ytDlpReady": "عوامی ویڈیو لنکس کے لیے yt-dlp تیار ہے۔",
+    "url.ytDlpPromptBody": "غیر براہ راست ویڈیو لنکس کے لیے اختیاری yt-dlp درکار ہے۔ سرکاری فائل ڈاؤن لوڈ کر کے SHA-256 کی تصدیق کریں؟",
+    "url.downloadYtDlp": "yt-dlp ڈاؤن لوڈ کریں",
+    "url.ytDlpDownloading": "yt-dlp ڈاؤن لوڈ ہو رہا ہے…",
+    "url.ytDlpDownloadingProgress": "yt-dlp ڈاؤن لوڈ ہو رہا ہے… {percent}%",
+    "url.ytDlpVerifying": "yt-dlp SHA-256 کی تصدیق ہو رہی ہے…",
+    "url.errorInvalid": "بغیر پاس ورڈ والا درست http:// یا https:// URL درج کریں۔",
+    "url.errorMissingYtDlp": "اس لنک کے لیے yt-dlp ضروری ہے۔ پہلے اوپر سے ڈاؤن لوڈ کریں۔",
+    "url.errorChecksum": "yt-dlp SHA-256 تصدیق ناکام ہو گئی۔ ڈاؤن لوڈ منسوخ کر دیا گیا۔",
+    "url.errorDownloadFailed": "yt-dlp ڈاؤن لوڈ ناکام: {error}",
+    "url.errorDrm": "یہ ویڈیو DRM سے محفوظ ہے اور SideRow میں نہیں چل سکتی۔",
+    "url.errorUnavailable": "یہ ویڈیو نجی، محدود یا دستیاب نہیں ہے۔",
+    "url.errorUnsupported": "یہ URL معاون نہیں ہے یا اس میں چلنے کے قابل اسٹریم نہیں ہے۔",
+    "url.errorResolveFailed": "اس URL سے چلنے کے قابل اسٹریم حاصل نہیں ہو سکا۔",
+    "url.errorHostOnly": "صرف میزبان ہی URL تبدیل کر سکتا ہے جب میزبان کا کنٹرول فعال ہو۔",
+    "tools.linuxToolsDesc": "Linux پر پیکج مینیجر سے ffmpeg اور ffprobe انسٹال کریں اور نیچے فولڈر منتخب کریں۔",
+    "updater.linuxWritableSubtext": "تصدیق شدہ AppImage ڈاؤن لوڈ کر کے تبدیل کرتا ہے اور دوبارہ شروع کرتا ہے۔",
+    "updater.linuxReadOnlySubtext": "نیا AppImage ڈاؤن لوڈ اور تصدیق کر کے فائل مینیجر میں دکھاتا ہے۔",
+    "updater.linuxRevealed": "اپ ڈیٹ v{version} تصدیق کر کے فائل مینیجر میں دکھا دیا گیا۔ AppImage خود تبدیل کریں۔",
+    "errors.linuxLibVlcMissing": "اس سسٹم پر LibVLC نہیں ملا۔ SideRow چلانے کے لیے VLC اور libvlc انسٹال کریں۔"
   }
 }

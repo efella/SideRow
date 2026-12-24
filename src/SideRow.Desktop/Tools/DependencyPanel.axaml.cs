@@ -14,7 +14,9 @@ public partial class DependencyPanel : UserControl
     {
         InitializeComponent();
         MacDescription.IsVisible = OperatingSystem.IsMacOS();
-        WindowsDescription.IsVisible = !MacDescription.IsVisible;
+        LinuxDescription.IsVisible = OperatingSystem.IsLinux();
+        WindowsDescription.IsVisible = OperatingSystem.IsWindows();
+        Download.IsVisible = !OperatingSystem.IsLinux();
         CancelWork.Click += (_, _) => work?.Cancel();
         Download.Click += async (_, _) => await Resolve(null, true);
         Reset.Click += async (_, _) => await Resolve(null, false);

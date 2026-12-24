@@ -328,6 +328,7 @@ public partial class MainWindow
         var commands=new List<(string Name,string Key,Action Run)> {
             (L["commands.openFile"],"Ctrl+O",()=>_ = Pick(false)),
             (L["commands.openFolder"],"Ctrl+Shift+O",()=>_ = PickFolder()),
+            (L["commands.openUrl"],"Ctrl+U",()=>_ = PromptOpenUrlAsync()),
             (L["commands.preferences"],"Ctrl+,",()=>_ = Settings()),
             (L["commands.trackMuxEditor"],"Ctrl+M",()=>_ = OpenTools(false)),
             (L["commands.roomAndTransfer"],"",()=>ShowInspector(0)),

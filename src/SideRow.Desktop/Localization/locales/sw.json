@@ -42,7 +42,6 @@
     "app.off": "Zima",
     "app.none": "Hakuna",
     "app.systemDefault": "Chaguo-msingi la mfumo",
-
     "menu.media": "_Midia",
     "menu.openFile": "_Fungua faili…",
     "menu.openFolder": "Fungua f_olda…",
@@ -95,7 +94,6 @@
     "menu.resetDelay": "Weka upya ucheleweshaji",
     "menu.fitWindow": "Linganisha dirisha",
     "menu.default": "Chaguo-msingi",
-
     "player.play": "Cheza",
     "player.pause": "Sitisha",
     "player.playOrPause": "Cheza au sitisha",
@@ -172,7 +170,6 @@
     "player.tabRoomTransfer": "Chumba na Uhamisho",
     "player.tabSyncFilters": "Usawazishaji na Vichujio",
     "player.tabMediaInfo": "Maelezo ya Midia",
-
     "room.privateRoom": "Chumba binafsi",
     "room.createRoom": "Unda chumba",
     "room.joinRoom": "Jiunge na chumba",
@@ -267,7 +264,6 @@
     "room.hostSendsInGroup": "Mwenyeji hutuma faili katika vyumba vya kikundi.",
     "room.everyoneHasSelection": "Kila mtu tayari ana chaguo hili.",
     "room.softCatchUp": "Usawazishaji laini",
-
     "playlist.title": "Orodha ya kucheza ya chumba",
     "playlist.titleCount": "Orodha ya kucheza ya chumba ({count})",
     "playlist.addFiles": "+ Ongeza faili…",
@@ -299,10 +295,8 @@
     "playlist.sendingPercent": "Inatuma… {percent}%",
     "playlist.receivingPercent": "Inapokea… {percent}%",
     "playlist.pausedPercent": "Imesitishwa… {percent}%",
-
     "reactions.showFloating": "Onyesha miitikio inayoelea",
     "reactions.barTooltip": "Tuma mwitikio wa haraka",
-
     "hud.title": "Takwimu za Usawazishaji na Uchezaji",
     "hud.path": "Muunganisho",
     "hud.rtt": "RTT ya mtandao",
@@ -316,7 +310,6 @@
     "hud.relay": "Kipitishio",
     "hud.offline": "Nje ya mtandao",
     "hud.localOnly": "100% ya ndani",
-
     "chat.header": "Gumzo la chumba",
     "chat.empty": "Hakuna ujumbe bado. Bonyeza Enter wakati wa kucheza kupiga gumzo.",
     "chat.placeholder": "Tuma ujumbe chumbani…",
@@ -327,7 +320,6 @@
     "chat.pingReady": "Tayari",
     "chat.pingHaha": "Haha",
     "chat.pingNice": "Safi",
-
     "transfer.section": "UHAMISHO",
     "transfer.optionsTooltip": "Traki zilizoshirikiwa ni za hiari. Anza Mapema hucheza data iliyothibitishwa wakati upakuaji ukiendelea.",
     "transfer.includeSubs": "Jumuisha manukuu",
@@ -368,7 +360,6 @@
     "transfer.chooseDownloadDir": "Chagua folda ya kupakua",
     "transfer.savesTo": "INAHIFADHI KWA",
     "transfer.setDefaultDir": "Weka kama folda chaguo-msingi",
-
     "prefs.title": "Mapendeleo ya Kicheza",
     "prefs.tabPlayback": "Uchezaji na Manukuu",
     "prefs.tabTransfer": "Uhamisho na SideRow",
@@ -467,7 +458,6 @@
     "prefs.clearReceivedCache": "Futa akiba iliyopokelewa…",
     "prefs.saved": "Mapendeleo yamehifadhiwa",
     "prefs.sessionOnly": "Kipindi hiki pekee · Faili ya mapendeleo haiauniwi",
-
     "tools.trackEditorTitle": "Kihariri cha Traki na Mchanganyiko",
     "tools.batchEmbedTitle": "Pachika Manukuu ya Msimu kwa Pamoja",
     "tools.chooseVideo": "Chagua video",
@@ -509,7 +499,6 @@
     "tools.useAutoDiscovery": "Tumia ugunduzi otomatiki",
     "tools.macToolsDesc": "Pakua FFmpeg na ffprobe kwa macOS Apple Silicon kutoka Martin Riedl, au chagua jozi iliyosakinishwa. Usanidi huthibitisha hakiki zote mbili za SHA-256. Kuchoma manukuu kunahitaji libx264 na kichujio cha subtitles.",
     "tools.winToolsDesc": "Kihariri na zana za pamoja zinahitaji programu zote mbili. Usanidi otomatiki hupakua toleo la Windows x64 LGPL kutoka GitHub na kuthibitisha hakiki yake ya SHA-256.",
-
     "updater.storeManaged": "Masasisho yanasimamiwa na Microsoft Store.",
     "updater.available": "SideRow v{version} inapatikana",
     "updater.updateNow": "Sasisha sasa",
@@ -535,7 +524,6 @@
     "updater.winPortableWritableSubtext": "Hupakua, huthibitisha na kubadilisha folda hii inayobebeka wakati wa kuanzisha upya.",
     "updater.winPortableReadOnlySubtext": "Folda inayobebeka ni ya kusoma pekee. Pakua na ufungue sasisho mwenyewe.",
     "updater.checksumFailed": "Uthibitishaji wa hakiki umeshindwa — sasisho limesitishwa.",
-
     "commands.title": "Orodha ya amri",
     "commands.searchWatermark": "Tafuta amri",
     "commands.noMatches": "Hakuna amri zinazolingana",
@@ -587,7 +575,6 @@
     "commands.shareSubtitle": "Shiriki manukuu chumbani",
     "commands.shareSubtitleFile": "Shiriki faili ya manukuu…",
     "commands.syncNow": "Sawazisha sasa",
-
     "library.filterAll": "Zote",
     "library.filterSeries": "Misururu",
     "library.filterMovies": "Filamu",
@@ -607,7 +594,6 @@
     "library.colDuration": "Muda",
     "library.resume": "Endelea",
     "library.watched": "Imetazamwa",
-
     "errors.noSupportedVideos": "Hakuna video zinazoauniwa kwenye folda hii.",
     "errors.folderReadFailed": "Haikuweza kusoma folda hii. Kagua ruhusa na ujaribu tena.",
     "errors.folderPickerFailed": "Haikuweza kufungua kichagua folda.",
@@ -633,6 +619,37 @@
     "errors.discordBusy": "Malizia shughuli ya midia ya sasa kabla ya kujiunga kutoka Discord.",
     "errors.shareSubtitleBusy": "Haiwezi kushiriki manukuu sasa hivi.",
     "errors.rejectedSubtitle": "Manukuu yaliyoshirikiwa si halali na yamekataliwa.",
-    "errors.subtitleValidationFailed": "Manukuu yaliyopokelewa yameshindwa uthibitishaji."
+    "errors.subtitleValidationFailed": "Manukuu yaliyopokelewa yameshindwa uthibitishaji.",
+    "app.openUrl": "Fungua URL…",
+    "menu.openUrl": "Fungua _URL…",
+    "commands.openUrl": "Fungua URL / mtiririko",
+    "playlist.addUrl": "+ Ongeza URL…",
+    "playlist.addUrlTitle": "Ongeza URL kwenye orodha ya chumba",
+    "url.dialogTitle": "Fungua URL",
+    "url.dialogHint": "Bandika kiungo cha video cha moja kwa moja (.mp4, .m3u8) au ukurasa wa video wa umma. Chumba husawazishwa kupitia URL hii.",
+    "url.inputWatermark": "https://…",
+    "url.openAction": "Fungua URL",
+    "url.addToPlaylistAction": "Ongeza kwenye orodha",
+    "url.resolving": "Inatafuta URL ya mtiririko…",
+    "url.ytDlpReady": "yt-dlp iko tayari kwa viungo vya video vya umma.",
+    "url.ytDlpPromptBody": "yt-dlp ya hiari inahitajika kwa viungo visivyo vya moja kwa moja. Pakua faili rasmi na uthibitishe SHA-256?",
+    "url.downloadYtDlp": "Pakua yt-dlp",
+    "url.ytDlpDownloading": "Inapakua yt-dlp…",
+    "url.ytDlpDownloadingProgress": "Inapakua yt-dlp… {percent}%",
+    "url.ytDlpVerifying": "Inathibitisha SHA-256 ya yt-dlp…",
+    "url.errorInvalid": "Weka URL sahihi ya http:// au https:// bila nenosiri.",
+    "url.errorMissingYtDlp": "yt-dlp inahitajika kufungua URL hii. Ipakue hapo juu kwanza.",
+    "url.errorChecksum": "Uthibitishaji wa SHA-256 wa yt-dlp umeshindwa. Upakuaji umeghairiwa.",
+    "url.errorDownloadFailed": "Imeshindwa kupakua yt-dlp: {error}",
+    "url.errorDrm": "Video hii inalindwa na DRM na haiwezi kuchezwa kwenye SideRow.",
+    "url.errorUnavailable": "Video hii ni ya faragha, imewekewa vikwazo au haipatikani.",
+    "url.errorUnsupported": "URL hii haitumiki au haina mtiririko unaochezeka.",
+    "url.errorResolveFailed": "Imeshindwa kupata mtiririko unaochezeka kutoka URL hii.",
+    "url.errorHostOnly": "Mwenyeji pekee anaweza kubadilisha URL wakati udhibiti wa mwenyeji umewashwa.",
+    "tools.linuxToolsDesc": "Kwenye Linux, sakinisha ffmpeg na ffprobe kupitia kidhibiti vifurushi chako kisha uchague folda hapa chini.",
+    "updater.linuxWritableSubtext": "Inapakua AppImage iliyothibitishwa, kuibadilisha na kuanzisha upya.",
+    "updater.linuxReadOnlySubtext": "Inapakua na kuthibitisha AppImage mpya kisha kuionyesha kwenye kidhibiti faili.",
+    "updater.linuxRevealed": "Sasisho v{version} limethibitishwa na kuonyeshwa kwenye kidhibiti faili. Badilisha AppImage mwenyewe.",
+    "errors.linuxLibVlcMissing": "LibVLC haikupatikana kwenye mfumo huu. Sakinisha VLC na maktaba za libvlc ili kutumia SideRow."
   }
 }
