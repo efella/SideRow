@@ -47,12 +47,24 @@ const sourceNodeModules = path.join(source, 'node_modules');
 const destNodeModules = path.join(destination, 'node_modules');
 mkdirSync(destNodeModules, { recursive: true });
 
+// macOS codesign treats any directory with a '.' in its name under Contents/MacOS
+// as a nested bundle and rejects the app (e.g. k-bucket/.github). Drop hidden
+// metadata directories (.github, .bin, .vscode, .circleci, .nyc_output, ...) and
+// Finder litter; they are never needed at runtime.
+function keepForRuntime(from) {
+  const name = path.basename(from);
+  if (name === '.DS_Store') return false;
+  if (name.startsWith('.') && statSync(from).isDirectory()) return false;
+  return true;
+}
+
 if (existsSync(sourceNodeModules)) {
   for (const entry of readdirSync(sourceNodeModules)) {
-    if (entry === '@number0' || entry === '.bin' || entry === '.package-lock.json') continue;
+    if (entry === '@number0' || entry === '.package-lock.json') continue;
     const from = path.join(sourceNodeModules, entry);
+    if (!keepForRuntime(from)) continue;
     const to = path.join(destNodeModules, entry);
-    cpSync(from, to, { recursive: true, dereference: true });
+    cpSync(from, to, { recursive: true, dereference: true, filter: keepForRuntime });
   }
 }
 
@@ -71,3 +83,23 @@ function assertNoUnexpectedNativeAddons(dir) {
   }
 }
 assertNoUnexpectedNativeAddons(destNodeModules);
+
+// Regression guard: no staged directory may contain '.' (codesign bundle rule).
+// If a runtime package ever ships such a directory, fail here rather than at
+// signing time; it then needs explicit handling instead of silent pruning.
+function findDottedDirectories(dir, found = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name.includes('.')) found.push(path.relative(destination, full));
+    findDottedDirectories(full, found);
+  }
+  return found;
+}
+const dotted = findDottedDirectories(destination);
+if (dotted.length) {
+  throw new Error(
+    'Staged peer contains directories with "." in their names, which macOS codesign rejects as nested bundles:\n  '
+    + dotted.join('\n  '),
+  );
+}

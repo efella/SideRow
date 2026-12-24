@@ -107,6 +107,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$app/Contents/Info.plist"
 
+# codesign rejects any directory with '.' in its name under Contents/MacOS as an
+# unsigned nested bundle; stage-peer.cjs prunes these, so this must stay empty.
+dotted="$(find "$bin/peer" -mindepth 1 -type d -name '*.*' -print)"
+[[ -z $dotted ]] || die "Dot-named directories under $bin/peer would break codesign:
+$dotted"
+
 sign=(codesign --force --sign "$identity")
 if [[ $identity == - ]]; then
   sign+=(--timestamp=none)
