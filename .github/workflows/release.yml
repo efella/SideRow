@@ -199,11 +199,11 @@ jobs:
           node tests/season.cjs
           node tests/group.cjs
       - name: Stage Apple Silicon Subbs for MuxChecks
-        run: ./packaging/build-subbs-core.sh
+        run: bash ./packaging/build-subbs-core.sh
       - name: MuxChecks
         run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live --ci
       - name: Apple Silicon bundle
-        run: ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
+        run: bash ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-macOS
@@ -296,17 +296,40 @@ jobs:
           node tests/transfer.cjs
           node tests/season.cjs
           node tests/group.cjs
-      - name: Download appimagetool
+      - name: Check packaging shell scripts
         shell: bash
         run: |
-          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "$RUNNER_TEMP/appimagetool"
+          set -euo pipefail
+          status=0
+          for script in packaging/*.sh; do
+            if grep -q $'\r' "$script"; then
+              echo "::error file=$script::CRLF line endings found"
+              status=1
+            fi
+            mode=$(git ls-files -s -- "$script" | cut -d' ' -f1)
+            if [[ $mode != 100755 ]]; then
+              echo "::error file=$script::Git mode is $mode, expected 100755"
+              status=1
+            fi
+            bash -n "$script"
+          done
+          exit $status
+      - name: Download appimagetool
+        shell: bash
+        env:
+          APPIMAGETOOL_VERSION: '1.9.1'
+          APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage" -o "$RUNNER_TEMP/appimagetool"
+          echo "$APPIMAGETOOL_SHA256  $RUNNER_TEMP/appimagetool" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/appimagetool"
       - name: Build Linux x64 AppImage
         shell: bash
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" ./packaging/Build-Linux.sh --version "$RELEASE_VERSION"
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" bash ./packaging/Build-Linux.sh --version "$RELEASE_VERSION"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-Linux

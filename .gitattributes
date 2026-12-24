@@ -1,0 +1,15 @@
+# Normalize text to LF in the repository; Windows checkouts may still use CRLF
+# for ordinary text files via core.autocrlf.
+* text=auto
+
+# Shell scripts must stay LF in every working tree (Linux/macOS CI runners and
+# Git Bash fail on CRLF shebangs and "\r" in commands).
+*.sh text eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.icns binary
+*.dsstore binary
+*.node binary
+*.AppImage binary
