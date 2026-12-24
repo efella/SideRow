@@ -32,4 +32,4 @@ SideRow has no backend service operated by the maintainer. External connections 
 
 ## Contact
 
-For privacy questions or requests, open an issue at [https://github.com/efella/SideRow/issues](https://github.com/efella/SideRow/issues). For security issues, use [GitHub Private Vulnerability Reporting](https://github.com/efella/SideRow/security/advisories/new).
+For privacy or support questions, email [siderow@efella.dev](mailto:siderow@efella.dev) or open an issue at [https://github.com/efella/SideRow/issues](https://github.com/efella/SideRow/issues). For security issues, use [GitHub Private Vulnerability Reporting](https://github.com/efella/SideRow/security/advisories/new).

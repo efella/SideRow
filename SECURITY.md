@@ -8,7 +8,7 @@ Run the latest [1.x release](https://github.com/efella/SideRow/releases/latest) 
 
 ## Report a vulnerability privately
 
-Submit reports through [GitHub Private Vulnerability Reporting](https://github.com/efella/SideRow/security/advisories/new). Do not open public issues or pull requests for security vulnerabilities.
+Submit reports through [GitHub Private Vulnerability Reporting](https://github.com/efella/SideRow/security/advisories/new) or email `siderow@efella.dev`. Do not open public issues or pull requests for security vulnerabilities.
 
 Include:
 
