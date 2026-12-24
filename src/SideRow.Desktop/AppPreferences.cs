@@ -27,6 +27,7 @@ internal sealed record AppPreferences
     public string[] Subtitles { get; init; } = [];
     public int Encoding { get; init; }
     public bool Night { get; init; }
+    public bool DialogueBoostEnabled { get; init; }
     public string EqualizerPreset { get; init; } = "Off";
     public float[] CustomEqualizerBands { get; init; } = [];
     public bool AutoCropBlackBars { get; init; }
@@ -46,6 +47,9 @@ internal sealed record AppPreferences
     public int Capacity { get; init; } = 8;
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
+    public bool KnockToJoin { get; init; } = true;
+    public bool TimelineOnly { get; init; }
+    public RoomPreset[] RoomPresets { get; init; } = [];
     public bool ShowRoomChatOverlay { get; init; } = true;
     public bool ShowFloatingReactions { get; init; } = true;
     public bool PrefetchNextQueueItem { get; init; }
@@ -55,6 +59,7 @@ internal sealed record AppPreferences
     public bool UpNext { get; init; } = true;
     public bool AutoFollow { get; init; }
     public decimal Limit { get; init; }
+    public int UploadLimitMbps { get; init; }
     public int Threshold { get; init; } = 25;
     public int LongSeconds { get; init; } = 90;
     public int ShortSeconds { get; init; } = 45;

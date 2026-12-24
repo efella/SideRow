@@ -70,6 +70,7 @@ internal static class PolishChecks
         Phase2Checks.Run();
         V1UpgradesChecks.Run();
         await UrlPlaybackChecks.Run();
+        PassAChecks.Run();
         LocalizationChecks.Run();
     }
 }

@@ -37,7 +37,7 @@ public partial class MainWindow
 
     private void BroadcastRoomUrlIfHost(string canonicalUrl, string title, long durationMs)
     {
-        if (!host || peer == null) return;
+        if (!host || peer == null || TimelineOnlySyncPolicy.ShouldIgnoreRemoteUrl(timelineOnly)) return;
         roomUrlRevision++;
         peer.Send(new
         {
@@ -203,14 +203,14 @@ public partial class MainWindow
 
     private void HandleUrlLoadFrame(Frame f)
     {
-        if (!host || (hostOnly && f.Origin == "guest")) return;
+        if (!host || TimelineOnlySyncPolicy.ShouldIgnoreRemoteUrl(timelineOnly) || (hostOnly && f.Origin == "guest")) return;
         if (!UrlPlayback.TryNormalizeUrl(f.Url, out _, out var normalized, out _)) return;
         _ = OpenUrlFromSourceAsync(normalized, f.DisplayTitle, f.Duration, broadcastRoom: true, promptIfMissingYtDlp: true);
     }
 
     private void ApplyRemoteRoomUrl(JsonElement value)
     {
-        if (host) return;
+        if (host || TimelineOnlySyncPolicy.ShouldIgnoreRemoteUrl(timelineOnly)) return;
         if (value.ValueKind == JsonValueKind.Null)
         {
             pendingRemoteUrl = null;

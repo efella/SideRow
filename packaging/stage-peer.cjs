@@ -1,6 +1,6 @@
 'use strict';
 
-const { chmodSync, copyFileSync, mkdirSync } = require('node:fs');
+const { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, statSync } = require('node:fs');
 const path = require('node:path');
 
 const [publishDirectory] = process.argv.slice(2);
@@ -27,8 +27,9 @@ copyFileSync(process.execPath, executable);
 if (process.platform !== 'win32') {
   chmodSync(executable, 0o755);
 }
-for (const file of ['peer.cjs','bulk.cjs','scheduler.cjs','storage.cjs','preview.cjs','season.cjs','portmap.cjs'])
+for (const file of ['peer.cjs', 'bulk.cjs', 'scheduler.cjs', 'storage.cjs', 'preview.cjs', 'season.cjs', 'portmap.cjs', 'short-code.cjs']) {
   copyFileSync(path.join(source, file), path.join(destination, file));
+}
 
 for (const [name, files] of [
   ['iroh', ['index.js', 'package.json']],
@@ -41,3 +42,32 @@ for (const [name, files] of [
     copyFileSync(path.join(source, packagePath, file), path.join(packageDestination, file));
   }
 }
+
+const sourceNodeModules = path.join(source, 'node_modules');
+const destNodeModules = path.join(destination, 'node_modules');
+mkdirSync(destNodeModules, { recursive: true });
+
+if (existsSync(sourceNodeModules)) {
+  for (const entry of readdirSync(sourceNodeModules)) {
+    if (entry === '@number0' || entry === '.bin' || entry === '.package-lock.json') continue;
+    const from = path.join(sourceNodeModules, entry);
+    const to = path.join(destNodeModules, entry);
+    cpSync(from, to, { recursive: true, dereference: true });
+  }
+}
+
+const allowedNodeAddon = path.resolve(destNodeModules, '@number0', `iroh-${target.binding}`, `iroh.${target.binding}.node`);
+function assertNoUnexpectedNativeAddons(dir) {
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) {
+      assertNoUnexpectedNativeAddons(full);
+    } else if (entry.toLowerCase().endsWith('.node')) {
+      if (path.resolve(full) !== allowedNodeAddon) {
+        throw new Error(`Unexpected native addon found in staged peer dependencies: ${full}`);
+      }
+    }
+  }
+}
+assertNoUnexpectedNativeAddons(destNodeModules);

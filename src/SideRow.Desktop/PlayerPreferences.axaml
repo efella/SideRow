@@ -120,6 +120,8 @@
                             <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="StreamsChoice" Minimum="1" Maximum="15" FormatString="0"/>
                         </Grid>
                         <CheckBox x:Name="ControlChoice" Content="{loc:T prefs.hostOnlyControls}"/>
+                        <CheckBox x:Name="KnockToJoinChoice" Content="{loc:T room.knockToJoin}"/>
+                        <CheckBox x:Name="TimelineOnlyChoice" Content="{loc:T room.timelineOnly}"/>
                         <CheckBox x:Name="RoomChatOverlayChoice" Content="{loc:T prefs.showChatOverlay}" />
                         <CheckBox x:Name="FloatingReactionsChoice" Content="{loc:T prefs.showFloatingReactions}" />
                         <CheckBox x:Name="PrefetchNextChoice" Content="{loc:T prefs.prefetchNext}" />
@@ -135,11 +137,19 @@
                         <CheckBox x:Name="IncludeChoice" Content="Include subtitle files with transfers" />
                         <CheckBox x:Name="PreferredChoice" Content="Include only preferred subtitle languages" />
                         <CheckBox x:Name="EarlyChoice" Content="Allow playback before a download finishes" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <TextBlock Text="Upload limit (MiB/s)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="LimitChoice" Grid.Column="1" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" AutomationProperties.Name="Upload limit in MiB per second" />
-                            <TextBlock Grid.Row="1" Text="Early playback threshold (%)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="ThresholdChoice" Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Early playback threshold percentage" />
+                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <TextBlock Text="{loc:T transfer.uploadCapLabel}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <ComboBox x:Name="UploadCapPresetChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="Upload bandwidth limit" />
+                                <StackPanel x:Name="UploadCapCustomRowChoice" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                                    <NumericUpDown x:Name="UploadCapCustomChoice" FlowDirection="LeftToRight" Width="120" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="Custom upload limit Mbps" />
+                                    <TextBlock Text="Mbps" FlowDirection="LeftToRight" VerticalAlignment="Center" Classes="hint" />
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Grid.Row="1" Text="Upload limit (MiB/s)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="LimitChoice" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" AutomationProperties.Name="Upload limit in MiB per second" />
+                            <TextBlock Grid.Row="2" Text="Early playback threshold (%)" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="ThresholdChoice" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Early playback threshold percentage" />
                         </Grid>
                         <TextBlock Classes="hint" Text="An upload limit of 0 allows unlimited speed." />
                         <TextBlock Classes="section" Text="Download folder" />

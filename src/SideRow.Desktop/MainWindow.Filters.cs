@@ -8,11 +8,12 @@ public partial class MainWindow
     private const int CustomEqualizer = -2;
     private const int DialogueBoostEqualizer = -3;
     internal const string DialogueBoostPresetName = "Dialogue Boost";
-    internal const float DialogueBoostPreamp = 1.0f;
-    internal static readonly float[] DialogueBoostBands = [-3.0f, -2.0f, -0.5f, 1.5f, 4.0f, 4.5f, 2.0f, -1.0f, -1.5f, -2.0f];
+    internal static readonly float DialogueBoostPreamp = AudioDialogueBoost.PreampDb;
+    internal static readonly float[] DialogueBoostBands = AudioDialogueBoost.Bands;
     private readonly List<Slider> eqBandSliders = [];
     private readonly Dictionary<VideoAdjustOption, Slider> pictureSliders = [];
     private float[] customEqBands = new float[10];
+    private bool dialogueBoostEnabled;
     private bool syncingEqualizer;
     private bool resettingPicture;
     private bool nightMode;
@@ -31,6 +32,7 @@ public partial class MainWindow
         {
             if (syncingEqualizer || Filters.EqPreset.SelectedIndex < 0) return;
             var index = Filters.EqPreset.SelectedIndex;
+            dialogueBoostEnabled = false;
             equalizer = index == presets.Length ? CustomEqualizer : index == 0 ? -1 : index == 1 ? DialogueBoostEqualizer : index - 2;
             ApplyFilterEqualizer();
             RefreshEqualizer();
@@ -47,6 +49,7 @@ public partial class MainWindow
             {
                 if (syncingEqualizer) return;
                 if (bandIndex < customEqBands.Length) customEqBands[bandIndex] = (float)slider.Value;
+                dialogueBoostEnabled = false;
                 equalizer = CustomEqualizer;
                 ApplyFilterEqualizer();
                 RefreshEqualizer();
@@ -75,11 +78,38 @@ public partial class MainWindow
             choice.Click += (_, _) => RefreshFraming();
 
         Filters.NightMode.Click += (_, _) => ToggleNight();
+        Filters.DialogueBoost.Click += (_, _) => SetDialogueBoost(Filters.DialogueBoost.IsChecked == true);
+        DialogueBoostMenu.Click += (_, _) => ToggleDialogueBoost();
         RefreshFraming();
+    }
+
+    private void ToggleDialogueBoost() => SetDialogueBoost(!dialogueBoostEnabled);
+
+    private void SetDialogueBoost(bool enabled)
+    {
+        if (dialogueBoostEnabled == enabled)
+        {
+            SyncDialogueBoostUi();
+            return;
+        }
+        dialogueBoostEnabled = enabled;
+        ApplyFilterEqualizer();
+        RefreshEqualizer();
+        if (settingsEnabled)
+            ScheduleSaveSettings(prefs with { DialogueBoostEnabled = dialogueBoostEnabled });
+        var L = Localization.Loc.Instance;
+        Notice(dialogueBoostEnabled ? L["player.dialogueBoostOn"] : L["player.dialogueBoostOff"]);
+    }
+
+    private void SyncDialogueBoostUi()
+    {
+        Filters.DialogueBoost.IsChecked = dialogueBoostEnabled;
+        DialogueBoostMenu.IsChecked = dialogueBoostEnabled;
     }
 
     private void RestoreEqualizerPreference()
     {
+        dialogueBoostEnabled = prefs.DialogueBoostEnabled;
         if (prefs.CustomEqualizerBands is { Length: > 0 } saved)
         {
             customEqBands = new float[10];
@@ -125,6 +155,7 @@ public partial class MainWindow
             : prefs.CustomEqualizerBands;
         ScheduleSaveSettings(prefs with
         {
+            DialogueBoostEnabled = dialogueBoostEnabled,
             EqualizerPreset = CurrentEqualizerPresetName(),
             CustomEqualizerBands = bands
         });
@@ -133,25 +164,27 @@ public partial class MainWindow
     private void RefreshEqualizer()
     {
         syncingEqualizer = true;
+        SyncDialogueBoostUi();
         var menu = Equalizers.Items.OfType<MenuItem>().ToArray();
-        var selection = equalizer == CustomEqualizer
+        var effectiveEq = dialogueBoostEnabled ? DialogueBoostEqualizer : equalizer;
+        var selection = effectiveEq == CustomEqualizer
             ? menu.Length
-            : equalizer == DialogueBoostEqualizer
+            : effectiveEq == DialogueBoostEqualizer
                 ? 1
-                : equalizer == -1
+                : effectiveEq == -1
                     ? 0
-                    : equalizer + 2;
+                    : effectiveEq + 2;
         Filters.EqPreset.SelectedIndex = selection;
         for (var index = 0; index < menu.Length; index++)
             menu[index].IsChecked = index == selection;
 
-        if (equalizer == DialogueBoostEqualizer)
+        if (effectiveEq == DialogueBoostEqualizer)
         {
             eqPreamp = DialogueBoostPreamp;
             for (var band = 0; band < eqBandSliders.Count; band++)
                 eqBandSliders[band].Value = band < DialogueBoostBands.Length ? DialogueBoostBands[band] : 0;
         }
-        else if (equalizer == CustomEqualizer)
+        else if (effectiveEq == CustomEqualizer)
         {
             eqPreamp = 0;
             for (var band = 0; band < eqBandSliders.Count; band++)
@@ -159,7 +192,7 @@ public partial class MainWindow
         }
         else
         {
-            using var preset = equalizer >= 0 ? new Equalizer((uint)equalizer) : null;
+            using var preset = effectiveEq >= 0 ? new Equalizer((uint)effectiveEq) : null;
             eqPreamp = preset?.Preamp ?? 0;
             for (var band = 0; band < eqBandSliders.Count; band++)
                 eqBandSliders[band].Value = preset?.Amp((uint)band) ?? 0;
@@ -169,7 +202,7 @@ public partial class MainWindow
 
     private void ApplyFilterEqualizer()
     {
-        if (equalizer == DialogueBoostEqualizer)
+        if (dialogueBoostEnabled || equalizer == DialogueBoostEqualizer)
         {
             using var boost = new Equalizer();
             boost.SetPreamp(DialogueBoostPreamp);

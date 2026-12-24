@@ -13,6 +13,75 @@ const total=m=>m.files.reduce((n,f)=>n+f.size,0);
 const bytes=m=>Buffer.from(JSON.stringify(m));
 const networkError=()=>Error('Connection interrupted');
 const uploadCap=value=>Number(value)>0?Math.max(.01,Math.min(1024,Number(value))):0;
+const mbpsCap=value=>Number(value)>0?Math.max(.01,Math.min(1000,Number(value))):0;
+class TokenBucketLimiter {
+  constructor(limitMbps=0) {
+    this.bytesPerSec=0;
+    this.capMbps=0;
+    this.capMiBps=0;
+    this.burst=0;
+    this.tokens=0;
+    this.lastRefill=performance.now();
+    this.turn=Promise.resolve();
+    this.setLimitMbps(limitMbps);
+  }
+  _configure(bytesPerSec) {
+    const now=performance.now();
+    this._refill(now);
+    this.bytesPerSec=bytesPerSec>0?bytesPerSec:0;
+    if(this.bytesPerSec>0) {
+      // Keep burst compact (100 ms clamped to 64-256 KiB) to protect voice-call latency.
+      this.burst=Math.max(65536,Math.min(262144,this.bytesPerSec*0.1));
+      this.tokens=Math.min(this.tokens,this.burst);
+    } else {
+      this.burst=0;
+      this.tokens=0;
+    }
+    this.lastRefill=now;
+  }
+  setLimitMbps(mbps) {
+    const clean=mbpsCap(mbps);
+    this.capMbps=clean;
+    this.capMiBps=clean>0?clean*125000/(1024*1024):0;
+    this._configure(clean*125000);
+  }
+  setLimitMiBps(mibps) {
+    const clean=uploadCap(mibps);
+    this.capMiBps=clean;
+    this.capMbps=clean>0?clean*1024*1024/125000:0;
+    this._configure(clean*1024*1024);
+  }
+  _refill(now) {
+    if(this.bytesPerSec<=0) {
+      this.lastRefill=now;
+      return;
+    }
+    const elapsedSec=Math.max(0,(now-this.lastRefill)/1000);
+    this.tokens=Math.min(this.burst,this.tokens+elapsedSec*this.bytesPerSec);
+    this.lastRefill=now;
+  }
+  async consume(byteCount, isCancelled=()=>false) {
+    if(!(byteCount>0) || this.bytesPerSec<=0) return;
+    const task=this.turn.then(async()=>{
+      let remaining=byteCount;
+      while(remaining>0) {
+        if(isCancelled() || this.bytesPerSec<=0) return;
+        const now=performance.now();
+        this._refill(now);
+        if(this.tokens>=1) {
+          const take=Math.min(remaining,this.tokens);
+          this.tokens-=take;
+          remaining-=take;
+          if(remaining<=0) return;
+        }
+        const waitMs=(Math.min(remaining,this.burst||remaining)-this.tokens)*1000/this.bytesPerSec;
+        await sleep(Math.max(1,Math.min(25,Math.ceil(waitMs))));
+      }
+    });
+    this.turn=task.catch(()=>{});
+    await task;
+  }
+}
 async function timed(promise,ms=20000) {
   let timer;
   try { return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(networkError()),ms);})]); }
@@ -81,7 +150,18 @@ async function accept(a,remote) {
 function createBulk(emit,control,settings) {
   let job,online=false,finishedPreview;
   const {scheduler,peerId}=settings();
+  const ownLimiter=settings().limiter||scheduler?.limiter||new TokenBucketLimiter();
   function releaseSlot(){scheduler?.leave(peerId);}
+  function applyLimitCommand(cmd) {
+    if(cmd.capMbps!==undefined && Number(cmd.capMbps)>0) {
+      ownLimiter.setLimitMbps(cmd.capMbps);
+    } else if(cmd.cap!==undefined && Number(cmd.cap)>0) {
+      ownLimiter.setLimitMiBps(cmd.cap);
+    } else if(cmd.capMbps!==undefined || cmd.cap!==undefined) {
+      ownLimiter.setLimitMbps(0);
+    }
+    if(job) job.cap=ownLimiter.capMiBps;
+  }
   async function slot(j,a) {
     if(!scheduler || !j.sender) return;
     if(!scheduler.active.has(peerId)) {
@@ -148,9 +228,9 @@ function createBulk(emit,control,settings) {
   async function offer(cmd) {
     check(!job && online && (Array.isArray(cmd.paths)||Array.isArray(cmd.season)));
     const subOnly=cmd.subOnly===true;
-    const j=job={sender:true,subOnly,id:'',paths:cmd.paths,cap:uploadCap(cmd.cap),shared:cmd.shared};
+    const j=job={sender:true,subOnly,id:'',paths:cmd.paths,cap:ownLimiter.capMiBps,shared:cmd.shared};
     const once=fn=>j.shared?j.shared.once(fn):fn();
-    if(scheduler) scheduler.cap=j.cap;
+    if(cmd.capMbps!==undefined || cmd.cap!==undefined) applyLimitCommand(cmd);
     report(j,'preparing',subOnly?'Preparing subtitle…':'Hashing the selected files…');
     let last=0;
     const progress=(n,size)=>{
@@ -321,7 +401,6 @@ function createBulk(emit,control,settings) {
     alive(a);
   }
   async function upload(j,a,send,recv) {
-    let next=0;
     const sent=new Set();
     while(true) {
       alive(a);
@@ -378,11 +457,7 @@ function createBulk(emit,control,settings) {
         await waitPaused(j,a);
         const block=data.subarray(offset,offset+slice);
         if(scheduler) await scheduler.write(peerId,block.length);
-        else if(j.cap>0) {
-          const now=performance.now();
-          if(next>now) await sleep(next-now);
-          next=Math.max(next,performance.now())+1000*block.length/(j.cap*1024**2);
-        }
+        else await ownLimiter.consume(block.length,()=>a.cancelled || j.paused);
         await waitPaused(j,a);
         await send.writeAll([...block]);
         progress(j,a,offset+block.length);
@@ -654,6 +729,7 @@ function createBulk(emit,control,settings) {
       return;
     }
     if(cmd.action==='offer' && !j && online) return offer(cmd);
+    if(cmd.action==='limit') { applyLimitCommand(cmd); return; }
     if(!j) return;
     switch(cmd.action) {
       case 'early':
@@ -673,7 +749,6 @@ function createBulk(emit,control,settings) {
         break;
       case 'cancel':signal(j,'cancel');clear(j,'Stopped. Choose the same folder next time to resume.');break;
       case 'pause': signal(j,'pause',{paused:cmd.paused});pause(j,cmd.paused);break;
-      case 'limit': j.cap=uploadCap(cmd.cap);if(scheduler) scheduler.cap=j.cap;break;
       case 'policy':
         if(settings().autoAllowRelayTransfers && !j.paused) approve(j);
         break;
@@ -698,4 +773,4 @@ function createBulk(emit,control,settings) {
     message(msg,observed) {try {onMessage(msg,observed);} catch {if(job) fail(job,Error('Invalid transfer metadata'));}},
     command(cmd) {command(cmd).catch(e=>{if(job) fail(job,e);});}};
 }
-module.exports={createBulk};
+module.exports={createBulk,TokenBucketLimiter};

@@ -139,6 +139,7 @@ public partial class MainWindow
     private long nextLookup;
     private void TryOpenTarget()
     {
+        if (TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly)) return;
         if (host || closed || epoch == "" || remoteHash.Length != 64 || operations.Busy ||
             browser.IsVisible || replacing || hashing != null || finishingEpisode ||
             loaded && MatchKind == "Exact Match") return;
@@ -210,7 +211,7 @@ public partial class MainWindow
     private void Locate()
     {
         matchingFile="";
-        if (IsUrlPlayback || remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
+        if (timelineOnly || IsUrlPlayback || remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
         var found = episodeLookup.Find(new LocalEpisodeQuery(remoteQuick, remoteToken, remoteTitle));
         if(found==null || found==movie) return;
         matchingFile=found;
@@ -284,7 +285,7 @@ public partial class MainWindow
         remoteBinge=f.Binge;
         if(!host && f.Target==identity && offsetDue==0 && f.Offset is >=-30000 and <=30000) offsetMs=f.Offset;
         if((!host || !Group) && (changed || lastLocated!=remoteQuick)) Locate();
-        if(!finishingEpisode && waitingVideo=="" && (changed || requested) && MatchKind=="Mismatch" && remoteDuration>0 && Duration>0) ShowInspector(0);
+        if(!timelineOnly && !finishingEpisode && waitingVideo=="" && (changed || requested) && MatchKind=="Mismatch" && remoteDuration>0 && Duration>0) ShowInspector(0);
     }
 
     private void SetOffset(int ms)
@@ -338,11 +339,12 @@ public partial class MainWindow
             "Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
         MatchTools.IsVisible=connected && remoteHash!="";
         Comparison.Text=$"{remoteTitle}  ·  {Clock(remoteDuration,true)}  ·  {remoteFps:0.###} fps";
-        Comparison.IsVisible=state!="Exact Match";
-        LocateButton.IsVisible=!IsUrlPlayback && (matchingFile!="" || state=="Mismatch" || !loaded);
+        Comparison.IsVisible=state!="Exact Match" && !timelineOnly;
+        var suppressMatch = TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly);
+        LocateButton.IsVisible=!suppressMatch && !IsUrlPlayback && (matchingFile!="" || state=="Mismatch" || !loaded);
         LocateButton.Content=matchingFile!=""?"Load matching file":"Switch to matching local file…";
-        MismatchActions.IsVisible=!IsUrlPlayback && (state=="Mismatch" || !loaded);
-        OverrideMatch.IsVisible=state=="Mismatch";
+        MismatchActions.IsVisible=!suppressMatch && !IsUrlPlayback && (state=="Mismatch" || !loaded);
+        OverrideMatch.IsVisible=!suppressMatch && state=="Mismatch";
         OverrideMatch.Content=!localOverride?"Play anyway":ready?"Stop override":remoteOverride?"Play anyway":"Waiting · Cancel";
         if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content="Accept play anyway";
         OffsetDisclosure.IsVisible=TimelineSync.ShouldShowOffsetDisclosure(host && Group,Group,state,offsetMs,manualOffsetExpanded);

@@ -336,6 +336,7 @@ public partial class MainWindow
             (L["commands.mediaInfo"],"",()=>ShowInspector(2)),
             (L["commands.toggleInspector"],"",ToggleInspector),
             (L["commands.alwaysOnTop"],"T",Pin),
+            (L["commands.toggleDialogueBoost"],"",ToggleDialogueBoost),
             (L["commands.nightMode"],"",ToggleNight),
             (L["commands.subtitleAppearance"],"",()=>StyleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)))};
         if(browser.IsVisible) commands.Add((L["commands.searchLibrary"],"Ctrl+F",browser.FocusSearch));

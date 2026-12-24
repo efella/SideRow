@@ -29,8 +29,11 @@ public partial class MainWindow
         Overlay.FlowDirection = dir;
         if (OverlayWindow is { } surface && surface != this)
             surface.FlowDirection = dir;
-        // Explicitly lock LTR for timelines, timecodes, volume/EQ controls, invite codes, and telemetry numeric column.
+        // Explicitly lock LTR for timelines, timecodes, volume/EQ controls, invite codes, Mbps values, and telemetry numeric column.
         InviteBox.FlowDirection = FlowDirection.LeftToRight;
+        DirectCodeBox.FlowDirection = FlowDirection.LeftToRight;
+        UploadCapCustom.FlowDirection = FlowDirection.LeftToRight;
+        UploadCapBadge.FlowDirection = FlowDirection.LeftToRight;
         MiniTimeline.FlowDirection = FlowDirection.LeftToRight;
         MiniVolume.FlowDirection = FlowDirection.LeftToRight;
         SyncOffset.FlowDirection = FlowDirection.LeftToRight;
@@ -59,6 +62,11 @@ public partial class MainWindow
         UpdateReadyCheckUi();
         RefreshDiscordBanner();
         RefreshPlaylistUi();
+        PopulateUploadCapCombo();
+        RefreshDhtStatusText();
+        RefreshSecurityControlsUi();
+        RefreshRoomPresetPicker();
+        OptionsLabel();
         if (TelemetryHud.IsVisible) RefreshTelemetryHud();
         if (members.Length > 0) RenderMembers();
         if (OperatingSystem.IsMacOS())

@@ -42,6 +42,8 @@ public partial class MainWindow
         PreferredSubs.IsCheckedChanged+=(_,_)=>SaveOptions();
         UploadLimit.ValueChanged+=(_,_)=>SaveOptions();
         EarlyPercent.ValueChanged+=(_,_)=>SaveOptions();
+        UploadCapPreset.SelectionChanged+=(_,_)=>OnUploadCapPresetChanged();
+        UploadCapCustom.ValueChanged+=(_,_)=>OnUploadCapCustomChanged();
         Gear.Click+=async (_,_)=>await Settings();
         PreferencesMenu.Click+=async (_,_)=>await Settings();
         StyleMenu.Click+=async (_,_)=>await Settings();
@@ -55,6 +57,52 @@ public partial class MainWindow
         Overlay.AddHandler(PointerWheelChangedEvent,Wheel,RoutingStrategies.Tunnel);
     }
 
+    private void PopulateUploadCapCombo()
+    {
+        var prev = applyingOptions;
+        applyingOptions = true;
+        var L = Localization.Loc.Instance;
+        UploadCapPreset.ItemsSource = new[]
+        {
+            L["transfer.capUnlimited"],
+            L["transfer.capVoiceSafe"],
+            L["transfer.capMedium"],
+            L["transfer.capLow"],
+            L["transfer.capCustom"],
+        };
+        var capMbps = UploadCapPresets.ClampMbps(prefs.UploadLimitMbps);
+        var idx = UploadCapPresets.PresetIndex(capMbps);
+        UploadCapPreset.SelectedIndex = idx;
+        UploadCapCustomRow.IsVisible = idx == 4;
+        UploadCapCustom.Value = capMbps > 0 ? capMbps : UploadCapPresets.VoiceSafe;
+        applyingOptions = prev;
+    }
+
+    private void OnUploadCapPresetChanged()
+    {
+        if (applyingOptions || UploadCapPreset.SelectedIndex < 0) return;
+        var idx = UploadCapPreset.SelectedIndex;
+        UploadCapCustomRow.IsVisible = idx == 4;
+        var mbps = UploadCapPresets.ValueForPresetIndex(idx, (int)Math.Round(UploadCapCustom.Value ?? UploadCapPresets.VoiceSafe));
+        ApplyUploadLimitMbps(mbps);
+    }
+
+    private void OnUploadCapCustomChanged()
+    {
+        if (applyingOptions || UploadCapPreset.SelectedIndex != 4 || UploadCapCustom.Value == null) return;
+        var mbps = UploadCapPresets.ClampMbps((int)Math.Round(UploadCapCustom.Value.Value));
+        ApplyUploadLimitMbps(mbps);
+    }
+
+    private void ApplyUploadLimitMbps(int mbps)
+    {
+        var clean = UploadCapPresets.ClampMbps(mbps);
+        SaveSettings(prefs with { UploadLimitMbps = clean });
+        peer?.SetUploadLimitMbps(clean);
+        OptionsLabel();
+        if (TelemetryHud.IsVisible) RefreshTelemetryHud();
+    }
+
     private void ApplyOptions()
     {
         applyingOptions=true;
@@ -64,6 +112,7 @@ public partial class MainWindow
         EarlyPercent.Value=prefs.Threshold;
         UploadLimit.Value=prefs.Limit;
         applyingOptions=false;
+        PopulateUploadCapCombo();
         OptionsLabel();
     }
 
@@ -79,8 +128,12 @@ public partial class MainWindow
     {
         browser.DefaultPreferredOnly=prefs.PreferredOnly;
         PreferredSubs.IsEnabled=prefs.IncludeSubs;
-        var cap=prefs.Limit==0?"Unlimited":$"{prefs.Limit:0.##} MiB/s";
+        var cap = prefs.UploadLimitMbps > 0
+            ? $"{prefs.UploadLimitMbps} Mbps"
+            : prefs.Limit == 0 ? "Unlimited" : $"{prefs.Limit:0.##} MiB/s";
         OptionsSummary.Text=$"Subs {(prefs.IncludeSubs?"on":"off")} · {cap} · Early {(prefs.Early?prefs.Threshold+"%":"off")}";
+        UploadCapBadge.IsVisible = prefs.UploadLimitMbps > 0 && epoch != "";
+        UploadCapBadgeText.Text = prefs.UploadLimitMbps > 0 ? $"{prefs.UploadLimitMbps} Mbps" : "";
     }
 
     private void ScheduleSaveSettings(AppPreferences value,int delayMs=350)
@@ -133,12 +186,17 @@ public partial class MainWindow
             var subsEnabled = subsListChanged
                 ? !(updated.Subtitles.Length > 0 && updated.Subtitles[0] == "off")
                 : prefs.SubtitlesEnabled;
+            var capChanged = prefs.UploadLimitMbps != updated.UploadLimitMbps;
+            var knockChanged = prefs.KnockToJoin != updated.KnockToJoin;
+            var timelineChanged = prefs.TimelineOnly != updated.TimelineOnly;
             SaveSettings(updated with
             {
                 LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
                 DismissedUpdateVersion = prefs.DismissedUpdateVersion,
+                DialogueBoostEnabled = prefs.DialogueBoostEnabled,
                 EqualizerPreset = prefs.EqualizerPreset,
                 CustomEqualizerBands = prefs.CustomEqualizerBands,
+                RoomPresets = prefs.RoomPresets,
                 Volume = prefs.Volume,
                 Muted = prefs.Muted,
                 SubtitlesEnabled = subsEnabled,
@@ -150,6 +208,14 @@ public partial class MainWindow
                 WindowY = prefs.WindowY,
                 WindowMaximized = prefs.WindowMaximized,
             });
+            if (capChanged) peer?.SetUploadLimitMbps(prefs.UploadLimitMbps);
+            if (host && peer != null && knockChanged) peer.SetSecurity(knockToJoin: prefs.KnockToJoin);
+            if (host && peer != null && timelineChanged)
+            {
+                timelineOnly = prefs.TimelineOnly;
+                peer.SetTimelineOnly(timelineOnly);
+            }
+            SyncRoomOptionsUi();
             Localization.Loc.Instance.SetLanguage(updated.UiLanguage);
             RefreshUpdateBanner();
             ApplyDiscordPreferences();

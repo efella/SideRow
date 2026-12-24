@@ -42,12 +42,22 @@ internal sealed class RoomPeer : IDisposable
             prefs.Capacity,
             streams = prefs.UploadStreams,
             prefs.HostOnly,
+            knockToJoin = prefs.KnockToJoin,
+            timelineOnly = prefs.TimelineOnly,
+            uploadLimitMbps = prefs.UploadLimitMbps,
             hostPort = overrideAutoPort ? 0 : prefs.HostUdpPort,
             portMapping = prefs.EnablePortMapping
         });
     }
 
     public void RenewInvite() => Send(new { op = "renewInvite" });
+    public void RotateCode() => Send(new { op = "rotateCode" });
+    public void SetSecurity(bool? roomLocked = null, bool? knockToJoin = null) =>
+        Send(new { op = "security", roomLocked, knockToJoin });
+    public void SetTimelineOnly(bool timelineOnly) =>
+        Send(new { op = "timelineOnly", timelineOnly });
+    public void SetUploadLimitMbps(int mbps) =>
+        Send(new { op = "transfer", action = "limit", capMbps = UploadCapPresets.ClampMbps(mbps) });
 
     public void Send(object message)
     {

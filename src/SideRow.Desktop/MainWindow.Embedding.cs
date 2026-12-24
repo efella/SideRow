@@ -124,9 +124,9 @@ public partial class MainWindow
                         local = i == start && !MediaReplacement.Staging(prepared) ? new[] { local } : e.Subs.Where(File.Exists).Prepend(e.Video).ToArray(),
                         lazy = i != start
                     }).ToArray();
-                    peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, season = items, start, upNext, cap = UploadLimit.Value ?? 0 });
+                    peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, season = items, start, upNext, cap = UploadLimit.Value ?? 0, capMbps = prefs.UploadLimitMbps });
                 }
-                else peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, paths = new[] { prepared }, names = new[] { selection[start].Name }, local, cap = UploadLimit.Value ?? 0 });
+                else peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, paths = new[] { prepared }, names = new[] { selection[start].Name }, local, cap = UploadLimit.Value ?? 0, capMbps = prefs.UploadLimitMbps });
             }
             else
             {
@@ -137,8 +137,8 @@ public partial class MainWindow
                     var paths = e.Subs.Prepend(e.Video).ToArray();
                     return new { paths, names = ShareNames(paths) };
                 }).ToArray();
-                if (season) peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, season = items, start, upNext, cap = UploadLimit.Value ?? 0 });
-                else peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, items[0].paths, items[0].names, cap = UploadLimit.Value ?? 0 });
+                if (season) peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, season = items, start, upNext, cap = UploadLimit.Value ?? 0, capMbps = prefs.UploadLimitMbps });
+                else peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, items[0].paths, items[0].names, cap = UploadLimit.Value ?? 0, capMbps = prefs.UploadLimitMbps });
             }
         }
         catch (Exception ex)

@@ -104,12 +104,14 @@ public partial class MainWindow
         using var catalog=new Equalizer();
         for(uint i=0;i<catalog.PresetCount;i++) presets.Add(catalog.PresetName(i)??$"Preset {i+1}");
         Choices(Equalizers,presets,i=>{
+            dialogueBoostEnabled = false;
             equalizer = i == 0 ? -1 : i == 1 ? DialogueBoostEqualizer : i - 2;
             ApplyFilterEqualizer();
             RefreshEqualizer();
             PersistEqualizerSelection();
         });
         RestoreEqualizerPreference();
+        SyncDialogueBoostUi();
     }
 
     private static void Choices(MenuItem parent,IReadOnlyList<string> labels,Action<int> select)

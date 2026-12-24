@@ -28,6 +28,7 @@ internal sealed record DiscordValidatedInvite(
 internal static class DiscordInviteCodec
 {
     public const string Sr1Prefix = "SR1-";
+    public const int ShortCodeLength = 12;
     public const int MaxFullLength = 2048;
     public const int MaxCompactLength = 128;
     public const int CoreBytes = 69;
@@ -43,7 +44,46 @@ internal static class DiscordInviteCodec
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private static readonly Regex Base64UrlPattern = new("^[A-Za-z0-9_-]+$", RegexOptions.CultureInvariant);
     private static readonly Regex Hex64Pattern = new("^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
+    private static readonly Regex ShortCodePattern = new("^[0-9A-HJKMNP-TV-Z]{12}$", RegexOptions.CultureInvariant);
     private static readonly Regex RedactPattern = new(@"(SR1-)[A-Za-z0-9_-]+", RegexOptions.CultureInvariant);
+
+    public static bool TryNormalizeShortCode(string? input, out string formatted, out string raw)
+    {
+        formatted = "";
+        raw = "";
+        if (string.IsNullOrWhiteSpace(input)) return false;
+
+        var sb = new StringBuilder(ShortCodeLength);
+        foreach (var ch in input.Trim())
+        {
+            if (ch == '-' || char.IsWhiteSpace(ch)) continue;
+            var upper = char.ToUpperInvariant(ch);
+            upper = upper switch
+            {
+                'I' or 'L' => '1',
+                'O' => '0',
+                _ => upper
+            };
+            sb.Append(upper);
+            if (sb.Length > ShortCodeLength) return false;
+        }
+
+        if (sb.Length != ShortCodeLength) return false;
+        var candidate = sb.ToString();
+        if (!ShortCodePattern.IsMatch(candidate)) return false;
+        raw = candidate;
+        formatted = $"{candidate[..4]}-{candidate[4..8]}-{candidate[8..12]}";
+        return true;
+    }
+
+    public static bool IsShortCode(string? input) => TryNormalizeShortCode(input, out _, out _);
+
+    public static bool IsSupportedJoinCode(string? input)
+    {
+        var trimmed = input?.Trim() ?? "";
+        if (IsShortCode(trimmed)) return true;
+        return trimmed.StartsWith(Sr1Prefix, StringComparison.Ordinal) && trimmed.Length <= MaxFullLength;
+    }
 
     public static DiscordInviteCompactResult TryCompact(string? fullCode, bool local)
     {

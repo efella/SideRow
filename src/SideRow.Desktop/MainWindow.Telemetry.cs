@@ -70,7 +70,8 @@ public partial class MainWindow
             Width: videoWidth,
             Height: videoHeight,
             Fps: fps,
-            AutoCropState: cropState);
+            AutoCropState: cropState,
+            UploadLimitMbps: prefs.UploadLimitMbps);
 
         var rows = TelemetryHudFormatter.Format(snapshot);
         TelemetryRows.Children.Clear();

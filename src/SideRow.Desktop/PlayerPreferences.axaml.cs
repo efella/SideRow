@@ -85,6 +85,7 @@ public partial class PlayerPreferences : Window
                 Localization.Loc.Instance.SetLanguage(picked.Value);
                 FlowDirection = Localization.Loc.Instance.FlowDirection;
                 UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
+                PopulateUploadCapPresets();
                 if (StorePackage.IsPackaged)
                     UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
             }
@@ -185,6 +186,16 @@ public partial class PlayerPreferences : Window
         PreferredChoice.IsChecked = current.PreferredOnly;
         EarlyChoice.IsChecked = current.Early;
         AutoRelayChoice.IsChecked = current.AutoAllowRelayTransfers;
+        PopulateUploadCapPresets();
+        var capMbps = UploadCapPresets.ClampMbps(current.UploadLimitMbps);
+        var capPresetIndex = UploadCapPresets.PresetIndex(capMbps);
+        UploadCapPresetChoice.SelectedIndex = capPresetIndex;
+        UploadCapCustomChoice.Value = capMbps > 0 ? capMbps : UploadCapPresets.VoiceSafe;
+        UploadCapCustomRowChoice.IsVisible = capPresetIndex == 4;
+        UploadCapPresetChoice.SelectionChanged += (_, _) =>
+        {
+            UploadCapCustomRowChoice.IsVisible = UploadCapPresetChoice.SelectedIndex == 4;
+        };
         LimitChoice.Value = Math.Clamp(current.Limit, LimitChoice.Minimum, LimitChoice.Maximum);
         ThresholdChoice.Value = Math.Clamp(current.Threshold, 1, 100);
         FolderChoice.Text = current.Folder;
@@ -194,6 +205,8 @@ public partial class PlayerPreferences : Window
         CapacityChoice.Value=Math.Clamp(current.Capacity,2,16);
         StreamsChoice.Value=Math.Clamp(current.UploadStreams,1,15);
         ControlChoice.IsChecked=current.HostOnly;
+        KnockToJoinChoice.IsChecked = current.KnockToJoin;
+        TimelineOnlyChoice.IsChecked = current.TimelineOnly;
         RoomChatOverlayChoice.IsChecked = current.ShowRoomChatOverlay;
         FloatingReactionsChoice.IsChecked = current.ShowFloatingReactions;
         PrefetchNextChoice.IsChecked = current.PrefetchNextQueueItem;
@@ -224,6 +237,22 @@ public partial class PlayerPreferences : Window
     {
         if(select) Sections.SelectedItem=ToolsTab;
         ToolOptions.Configure(this,discovery,_current.ToolFolder);
+    }
+
+    private void PopulateUploadCapPresets()
+    {
+        var L = Localization.Loc.Instance;
+        var prevIdx = UploadCapPresetChoice.SelectedIndex;
+        UploadCapPresetChoice.ItemsSource = new[]
+        {
+            L["transfer.capUnlimited"],
+            L["transfer.capVoiceSafe"],
+            L["transfer.capMedium"],
+            L["transfer.capLow"],
+            L["transfer.capCustom"],
+        };
+        if (prevIdx >= 0 && prevIdx < 5)
+            UploadCapPresetChoice.SelectedIndex = prevIdx;
     }
 
     private void SetSize(int value)
@@ -417,6 +446,9 @@ public partial class PlayerPreferences : Window
             Early = EarlyChoice.IsChecked == true,
             AutoAllowRelayTransfers = AutoRelayChoice.IsChecked == true,
             Limit = LimitChoice.Value ?? 0,
+            UploadLimitMbps = UploadCapPresets.ValueForPresetIndex(
+                UploadCapPresetChoice.SelectedIndex,
+                (int)Math.Round(UploadCapCustomChoice.Value ?? UploadCapPresets.VoiceSafe)),
             Threshold = (int)Math.Round(ThresholdChoice.Value ?? 25),
             Folder = folder,
             ToolFolder = ToolOptions.Folder,
@@ -424,6 +456,8 @@ public partial class PlayerPreferences : Window
             UiLanguage = (UiLanguageChoice.SelectedItem as Choice<string>)?.Value ?? Localization.Loc.SystemCode,
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,
+            KnockToJoin = KnockToJoinChoice.IsChecked == true,
+            TimelineOnly = TimelineOnlyChoice.IsChecked == true,
             ShowRoomChatOverlay = RoomChatOverlayChoice.IsChecked == true,
             ShowFloatingReactions = FloatingReactionsChoice.IsChecked == true,
             PrefetchNextQueueItem = PrefetchNextChoice.IsChecked == true,

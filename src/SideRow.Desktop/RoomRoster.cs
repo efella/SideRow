@@ -37,8 +37,14 @@ public partial class MainWindow
         var list=value.GetProperty("members").Deserialize<Member[]>(JsonSerializerOptions.Web);
         if(list is not {Length:>0 and <=16} || list.Any(m=>m?.PeerId is not {Length:64} || m.Name is not {Length:<=64} || m.Available==null)) return;
         hostOnly=value.GetProperty("hostOnly").GetBoolean();
+        if (value.TryGetProperty("timelineOnly", out var toEl))
+            timelineOnly = toEl.GetBoolean();
+        if (value.TryGetProperty("roomLocked", out var rlEl))
+            roomLocked = rlEl.GetBoolean();
         Permissions.IsEnabled=host;
         Permissions.IsChecked=hostOnly;
+        SyncRoomOptionsUi();
+        RefreshSecurityControlsUi();
         Participants.IsVisible=list.Length>1;
         if(list.SequenceEqual(members)) return;
         members=list;
@@ -74,8 +80,10 @@ public partial class MainWindow
         if (!EpisodeMatch(m.EpisodeToken)) return "Mismatch";
         return MediaIdentity.Match(Quick,m.QuickFingerprint,Manifest,m.ManifestId,Duration,m.Duration,fps,m.Fps);
     }
-    bool Matched(Guest g)=>identity.Length==64 && Duration>0 && g.Media is {Hash.Length:64,Duration:>0} m &&
-        (Tier(g) is "Exact Match" or "Compatible" || localOverride && m.Override && m.Target==identity);
+    bool Matched(Guest g)=> timelineOnly
+        ? Duration > 0 && g.Media is { Duration: > 0 }
+        : identity.Length==64 && Duration>0 && g.Media is {Hash.Length:64,Duration:>0} m &&
+          (Tier(g) is "Exact Match" or "Compatible" || localOverride && m.Override && m.Target==identity);
     bool HasEpisode(Guest guest,int i)
     {
         if(guest.Media is not Frame m) return false;

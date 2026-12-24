@@ -35,3 +35,8 @@ Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon m
 - Added `winget` manifest generation (`packaging/Update-Winget.ps1`), Homebrew cask template (`packaging/homebrew/siderow.rb.template`), and gated release workflow automation.
 - Added Linux XDG paths, `xdg-open` reveal, AppImage update support, and actionable diagnostics when system `libvlc` is missing.
 - Added mixed-media room playlists, floating emoji reactions, `Shift+I` sync telemetry HUD, macOS in-place `.zip` updater, and 20-language localization (including RTL layout for Arabic and Urdu).
+- Added 12-character Crockford Base32 DHT room codes (`XXXX-XXXX-XXXX`) using pure-JS `bittorrent-dht`, hourly `scrypt` + RFC 8410 Ed25519 + AES-256-GCM records, rollover pre-publishing, and expandable `SR1-` direct invite fallback.
+- Added host-enforced join security: 3-strike per-peer ban, 8-in-60 s unknown-peer circuit breaker (120 s cooldown), 1-click Lock room, Knock-to-join waiting room with zero-leak isolation (capped at 10 pending knocks), and Rotate code without disconnecting active peers.
+- Added token-bucket P2P upload bandwidth pacing in `native/peer/bulk.cjs` with live mid-transfer updates (`Unlimited`, `Voice-call safe (25 Mbps)`, `Medium (10 Mbps)`, `Low (5 Mbps)`, custom `1`–`1000` Mbps) and telemetry HUD display.
+- Added Voice-Call Dialogue Boost toggle using the 10-band LibVLC `Equalizer` API with safe preamp headroom while preserving and restoring custom EQ settings.
+- Added **Timeline-only sync (bring your own source)** and saved local room presets.

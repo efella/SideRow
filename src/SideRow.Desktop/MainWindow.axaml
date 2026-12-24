@@ -218,6 +218,7 @@
                     <MenuItem x:Name="AudioTracks" Header="{loc:T menu.audioTrack}"/>
                     <MenuItem x:Name="AudioTiming" Header="{loc:T menu.audioDelay}"/>
                     <MenuItem x:Name="Equalizers" Header="{loc:T menu.equalizer}"/>
+                    <MenuItem x:Name="DialogueBoostMenu" Header="{loc:T menu.dialogueBoost}" ToggleType="CheckBox"/>
                     <Separator/>
                     <MenuItem x:Name="MuteMenu" Header="{loc:T menu.mute}" InputGesture="M"/>
                 </MenuItem>
@@ -609,15 +610,27 @@
               <ScrollViewer x:Name="RoomInspectorScroll">
                 <StackPanel Margin="14,12" Spacing="10">
                     <TextBlock x:Name="RoomStatus" Classes="caption" Text="Private room"/>
+                    <TextBlock x:Name="DhtStatusText" Classes="caption" IsVisible="False" FontSize="11"/>
+                    <Border x:Name="SecurityAlertBanner" IsVisible="False" Background="#3B2120" BorderBrush="#8A3D38" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                        <TextBlock x:Name="SecurityAlertText" FontSize="11" Foreground="#FFD2CE" TextWrapping="Wrap"/>
+                    </Border>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <TextBlock x:Name="HashStatus" FontWeight="SemiBold"/>
                         <TextBlock Grid.Column="1" x:Name="PeerMetrics" Classes="mono caption" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Button x:Name="CopyInviteButton" Content="Copy invite" IsVisible="False"/>
-                        <Button x:Name="LeaveRoomButton" Content="Leave" IsVisible="False"/>
-                        <Button x:Name="SyncButton" Content="Sync now" IsVisible="False"/>
-                    </StackPanel>
+                    <WrapPanel>
+                        <Button x:Name="CopyInviteButton" Content="{loc:T room.copyCode}" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="RotateCodeButton" Content="{loc:T room.rotateCode}" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="LockRoomButton" Content="{loc:T room.lockRoom}" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="LeaveRoomButton" Content="{loc:T room.leave}" IsVisible="False" Margin="0,0,5,5"/>
+                        <Button x:Name="SyncButton" Content="{loc:T room.syncNow}" IsVisible="False" Margin="0,0,5,5"/>
+                    </WrapPanel>
+                    <Expander x:Name="DirectFallbackExpander" Header="{loc:T room.directFallback}" HorizontalAlignment="Stretch" IsVisible="False">
+                        <StackPanel Spacing="6">
+                            <TextBox x:Name="DirectCodeBox" FlowDirection="LeftToRight" IsReadOnly="True" FontSize="11" AutomationProperties.Name="Direct invite code"/>
+                            <Button x:Name="CopyDirectCodeButton" Content="{loc:T room.copyDirectCode}" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </Expander>
                     <WrapPanel x:Name="RoomActionRow" IsVisible="False">
                         <Button x:Name="ReadyCheckButton" Content="Ready check" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
                         <Button x:Name="ShareSubtitleButton" Content="Share subtitle" ToolTip.Tip="Share the active subtitle file with the room" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
@@ -632,12 +645,30 @@
                     <Expander x:Name="Participants" Header="Participants" HorizontalAlignment="Stretch" IsVisible="False">
                         <StackPanel Spacing="6">
                             <ToggleSwitch x:Name="Permissions" OnContent="Host only" OffContent="Everyone can control" AutomationProperties.Name="Playback permissions"/>
+                            <TextBlock x:Name="TimelineOnlyBadge" Classes="caption" Foreground="#E59A38" FontSize="11" Text="{loc:T room.timelineOnlyActive}" IsVisible="False"/>
                             <StackPanel x:Name="MemberRows" Spacing="6"/>
                         </StackPanel>
                     </Expander>
                     <TextBlock x:Name="BandwidthTip" Classes="caption" IsVisible="False" Text="Several guests are downloading. Lower the upload limit if playback stutters."/>
                     <StackPanel x:Name="RoomPanel" Spacing="8">
                         <TextBox x:Name="InviteBox" FlowDirection="LeftToRight" Watermark="{loc:T room.inviteWatermark}" AutomationProperties.Name="Invite code"/>
+                        <StackPanel x:Name="RoomOptionsPanel" Spacing="4">
+                            <CheckBox x:Name="KnockToJoinToggle" Content="{loc:T room.knockToJoin}"/>
+                            <CheckBox x:Name="TimelineOnlyToggle" Content="{loc:T room.timelineOnly}"/>
+                            <StackPanel x:Name="RoomPresetPanel" Spacing="4" Margin="0,2,0,0">
+                                <TextBlock Classes="caption" FontSize="11" Text="{loc:T room.presets}"/>
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                    <ComboBox x:Name="RoomPresetPicker" HorizontalAlignment="Stretch" AutomationProperties.Name="Room preset"/>
+                                    <Button Grid.Column="1" x:Name="SavePresetButton" Content="{loc:T room.savePreset}" Padding="7,4" FontSize="11"/>
+                                    <Button Grid.Column="2" x:Name="DeletePresetButton" Content="✕" Padding="7,4" FontSize="11" IsEnabled="False" ToolTip.Tip="{loc:T room.deletePreset}"/>
+                                </Grid>
+                                <Grid x:Name="PresetNameRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsVisible="False">
+                                    <TextBox x:Name="PresetNameBox" MaxLength="48" Watermark="{loc:T room.presetNamePlaceholder}" FontFamily="Default" FontSize="11" Padding="6,4"/>
+                                    <Button Grid.Column="1" x:Name="ConfirmPresetSaveButton" Content="{loc:T app.save}" Classes="primary" Padding="8,4" FontSize="11"/>
+                                    <Button Grid.Column="2" x:Name="CancelPresetSaveButton" Content="{loc:T app.cancel}" Padding="7,4" FontSize="11"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
                         <WrapPanel>
                             <Button x:Name="CreateRoomButton" Content="{loc:T room.createRoom}" Margin="0,0,6,0"/>
                             <Button x:Name="JoinRoomButton" Content="{loc:T room.joinRoom}"/>
@@ -702,9 +733,12 @@
                     <Button x:Name="PendingSeasonButton" Content="Send selected season" IsVisible="False"/>
                     <StackPanel x:Name="TransferPanel" IsVisible="False" Spacing="8">
                         <TextBlock x:Name="TransferTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                             <ProgressBar x:Name="TransferProgress" Maximum="100" Height="4" VerticalAlignment="Center" Foreground="#E59A38"/>
-                            <Border Grid.Column="1" x:Name="RouteBadge" IsVisible="False" Background="#343434" CornerRadius="8" Margin="8,0,0,0" Padding="7,2">
+                            <Border Grid.Column="1" x:Name="UploadCapBadge" IsVisible="False" Background="#2B231A" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="8" Margin="8,0,0,0" Padding="7,2" FlowDirection="LeftToRight">
+                                <TextBlock x:Name="UploadCapBadgeText" FontSize="11" Foreground="#F0C88A"/>
+                            </Border>
+                            <Border Grid.Column="2" x:Name="RouteBadge" IsVisible="False" Background="#343434" CornerRadius="8" Margin="8,0,0,0" Padding="7,2">
                                 <TextBlock x:Name="RouteLabel" FontSize="11" Foreground="#D3D3D3"/>
                             </Border>
                         </Grid>
@@ -738,6 +772,14 @@
                           <Expander.Header><TextBlock x:Name="OptionsSummary" Classes="mono caption" FontSize="11"/></Expander.Header>
                           <StackPanel Spacing="5">
                         <CheckBox x:Name="IncludeSubs" Content="Include subtitles"/>
+                        <StackPanel x:Name="UploadCapRow" Spacing="4">
+                            <TextBlock Classes="caption" FontSize="11" Text="{loc:T transfer.uploadCapLabel}"/>
+                            <ComboBox x:Name="UploadCapPreset" HorizontalAlignment="Stretch" AutomationProperties.Name="Upload bandwidth limit"/>
+                            <StackPanel x:Name="UploadCapCustomRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                                <NumericUpDown x:Name="UploadCapCustom" FlowDirection="LeftToRight" Width="116" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="Custom upload limit Mbps"/>
+                                <TextBlock Classes="caption" Text="Mbps" FlowDirection="LeftToRight" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <NumericUpDown x:Name="UploadLimit" Width="126" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" Value="0" AutomationProperties.Name="Upload limit"/>
                             <TextBlock x:Name="LimitLabel" Classes="caption" Text="MiB/s (0 unlimited)" VerticalAlignment="Center"/>

@@ -104,7 +104,8 @@ public partial class MainWindow
             paths = new[] { filePath },
             names = new[] { shareName },
             targets,
-            cap = UploadLimit.Value ?? 0
+            cap = UploadLimit.Value ?? 0,
+            capMbps = prefs.UploadLimitMbps
         });
         if (excludePeerId == null)
             Notice($"Sharing {shareName}…");
@@ -244,7 +245,7 @@ public partial class MainWindow
             {op="transfer",action="pause",paused=transfer.State!="paused"});
         UploadLimit.ValueChanged += (_, _) =>
         {
-            if (transfer.Sender) peer?.Send(new {op="transfer",action="limit",cap=UploadLimit.Value??0});
+            if (transfer.Sender && prefs.UploadLimitMbps == 0) peer?.Send(new {op="transfer",action="limit",cap=UploadLimit.Value??0});
         };
         RelayButton.Click += (_, _) =>
         {

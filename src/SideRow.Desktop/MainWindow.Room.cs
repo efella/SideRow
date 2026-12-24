@@ -11,8 +11,11 @@ public partial class MainWindow
     private RoomPeer? peer;
     private TimelineSync clock = new();
     private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private bool host, ready, running, correction, hashFailed, roomLocal;
+    private bool host, ready, running, correction, hashFailed, roomLocal, roomLocked, timelineOnly, syncingRoomOptions;
     private string epoch = "", identity = "", remoteHash = "", path = "", movie = "";
+    private string activeShortCode = "", directInviteCode = "", dhtStatus = "";
+    private string securityAlertKind = "";
+    private int securityAlertSeconds;
     private readonly List<string> sidecars = [];
     private long outSeq, inSeq, revision, remoteDuration, lastHeard, nextPing, nextBeat, settle, correctingSince;
     private double baseRate = 1;
@@ -47,6 +50,50 @@ public partial class MainWindow
         Permissions.Click+=(_,_)=>{
             if(host && peer!=null) peer.Send(new {op="permissions",hostOnly=Permissions.IsChecked==true});
         };
+        KnockToJoinToggle.Click += (_, _) =>
+        {
+            if (syncingRoomOptions) return;
+            var knock = KnockToJoinToggle.IsChecked == true;
+            SaveSettings(prefs with { KnockToJoin = knock });
+            if (host && peer != null) peer.SetSecurity(knockToJoin: knock);
+        };
+        TimelineOnlyToggle.Click += (_, _) =>
+        {
+            if (syncingRoomOptions) return;
+            var enabled = TimelineOnlyToggle.IsChecked == true;
+            timelineOnly = enabled;
+            SaveSettings(prefs with { TimelineOnly = enabled });
+            if (host && peer != null) peer.SetTimelineOnly(enabled);
+            TimelineOnlyBadge.IsVisible = enabled;
+            nextBeat = 0;
+        };
+        RotateCodeButton.Click += (_, _) =>
+        {
+            if (!host || peer == null) return;
+            peer.RotateCode();
+            Notice(Localization.Loc.Instance["room.codeRotated"]);
+        };
+        LockRoomButton.Click += (_, _) =>
+        {
+            if (!host || peer == null) return;
+            roomLocked = !roomLocked;
+            peer.SetSecurity(roomLocked: roomLocked);
+            RefreshSecurityControlsUi();
+            var L = Localization.Loc.Instance;
+            Notice(roomLocked ? L["room.roomLockedNotice"] : L["room.roomUnlockedNotice"]);
+        };
+        CopyDirectCodeButton.Click += async (_, _) =>
+        {
+            if (Clipboard == null || string.IsNullOrEmpty(directInviteCode)) return;
+            try
+            {
+                await Clipboard.SetTextAsync(directInviteCode);
+                RoomHelp.Text = Localization.Loc.Instance["room.directCodeCopied"];
+            }
+            catch { RoomHelp.Text = "Select the code and copy it manually."; }
+        };
+        SetupRoomPresets();
+        SyncRoomOptionsUi();
         SyncButton.Click += (_, _) => Intent("sync");
         CopyInviteButton.Click += async (_, _) =>
         {
@@ -61,6 +108,162 @@ public partial class MainWindow
         pulse.Tick += (_, _) => Pulse();
     }
 
+    private void SyncRoomOptionsUi()
+    {
+        syncingRoomOptions = true;
+        KnockToJoinToggle.IsChecked = prefs.KnockToJoin;
+        TimelineOnlyToggle.IsChecked = peer != null ? timelineOnly : prefs.TimelineOnly;
+        TimelineOnlyToggle.IsEnabled = peer == null || host;
+        TimelineOnlyBadge.IsVisible = peer != null && timelineOnly;
+        syncingRoomOptions = false;
+    }
+
+    private void RefreshDhtStatusText()
+    {
+        if (peer == null || !host)
+        {
+            DhtStatusText.IsVisible = false;
+            DhtStatusText.Text = "";
+            return;
+        }
+        var L = Localization.Loc.Instance;
+        DhtStatusText.Text = dhtStatus switch
+        {
+            "publishing" => L["room.dhtPublishing"],
+            "published" => L["room.dhtPublished"],
+            "unavailable" => L["room.dhtUnavailable"],
+            _ => ""
+        };
+        DhtStatusText.Foreground = dhtStatus switch
+        {
+            "published" => Avalonia.Media.Brushes.MediumSeaGreen,
+            "unavailable" => Avalonia.Media.Brushes.Goldenrod,
+            _ => Avalonia.Media.Brushes.LightGray
+        };
+        DhtStatusText.IsVisible = !string.IsNullOrEmpty(DhtStatusText.Text);
+    }
+
+    private void RefreshSecurityControlsUi()
+    {
+        var hosting = peer != null && host;
+        RotateCodeButton.IsVisible = hosting;
+        LockRoomButton.IsVisible = hosting;
+        DirectFallbackExpander.IsVisible = hosting && !roomLocal && !string.IsNullOrEmpty(directInviteCode);
+        var L = Localization.Loc.Instance;
+        LockRoomButton.Content = roomLocked ? L["room.unlockRoom"] : L["room.lockRoom"];
+        if (string.IsNullOrEmpty(securityAlertKind))
+        {
+            SecurityAlertBanner.IsVisible = false;
+            SecurityAlertText.Text = "";
+        }
+        else
+        {
+            SecurityAlertText.Text = securityAlertKind switch
+            {
+                "circuitBreaker" => L.Format("room.alertCircuitBreaker", ("seconds", securityAlertSeconds)),
+                "peerBanned" => L["room.alertPeerBanned"],
+                _ => ""
+            };
+            SecurityAlertBanner.IsVisible = !string.IsNullOrEmpty(SecurityAlertText.Text);
+        }
+    }
+
+    private bool syncingPresets;
+    private void SetupRoomPresets()
+    {
+        RefreshRoomPresetPicker();
+        RoomPresetPicker.SelectionChanged += (_, _) =>
+        {
+            if (syncingPresets || RoomPresetPicker.SelectedIndex <= 0)
+            {
+                DeletePresetButton.IsEnabled = false;
+                return;
+            }
+            var presetIdx = RoomPresetPicker.SelectedIndex - 1;
+            var presets = prefs.RoomPresets ?? [];
+            if ((uint)presetIdx >= presets.Length)
+            {
+                DeletePresetButton.IsEnabled = false;
+                return;
+            }
+            var preset = presets[presetIdx];
+            DeletePresetButton.IsEnabled = true;
+            var updated = PreferencesStore.ApplyRoomPreset(prefs, preset);
+            SaveSettings(updated);
+            ApplyOptions();
+            timelineOnly = updated.TimelineOnly;
+            SyncRoomOptionsUi();
+            if (host && peer != null)
+            {
+                peer.Send(new { op = "permissions", hostOnly = updated.HostOnly, timelineOnly = updated.TimelineOnly });
+                peer.SetSecurity(knockToJoin: updated.KnockToJoin);
+                peer.SetUploadLimitMbps(updated.UploadLimitMbps);
+            }
+            Notice(Localization.Loc.Instance.Format("room.presetApplied", ("name", preset.Name)));
+        };
+        SavePresetButton.Click += (_, _) =>
+        {
+            PresetNameBox.Text = "";
+            PresetNameRow.IsVisible = true;
+            PresetNameBox.Focus();
+        };
+        CancelPresetSaveButton.Click += (_, _) =>
+        {
+            PresetNameRow.IsVisible = false;
+            PresetNameBox.Text = "";
+        };
+        ConfirmPresetSaveButton.Click += (_, _) =>
+        {
+            var name = RoomPresetStore.SanitizeName(PresetNameBox.Text);
+            if (name.Length == 0)
+            {
+                PresetNameBox.Focus();
+                return;
+            }
+            var preset = new RoomPreset(
+                Id: Guid.NewGuid().ToString("N")[..12],
+                Name: name,
+                HostOnly: host ? hostOnly : prefs.HostOnly,
+                KnockToJoin: KnockToJoinToggle.IsChecked == true,
+                TimelineOnly: TimelineOnlyToggle.IsChecked == true,
+                UploadLimitMbps: prefs.UploadLimitMbps,
+                ShowFloatingReactions: prefs.ShowFloatingReactions);
+            SaveSettings(PreferencesStore.UpsertRoomPreset(prefs, preset));
+            PresetNameRow.IsVisible = false;
+            PresetNameBox.Text = "";
+            RefreshRoomPresetPicker(selectName: name);
+            Notice(Localization.Loc.Instance.Format("room.presetSaved", ("name", name)));
+        };
+        DeletePresetButton.Click += (_, _) =>
+        {
+            var presetIdx = RoomPresetPicker.SelectedIndex - 1;
+            var presets = prefs.RoomPresets ?? [];
+            if ((uint)presetIdx >= presets.Length) return;
+            var target = presets[presetIdx];
+            SaveSettings(PreferencesStore.DeleteRoomPreset(prefs, target.Id));
+            RefreshRoomPresetPicker();
+            Notice(Localization.Loc.Instance.Format("room.presetDeleted", ("name", target.Name)));
+        };
+    }
+
+    private void RefreshRoomPresetPicker(string? selectName = null)
+    {
+        syncingPresets = true;
+        var presets = prefs.RoomPresets ?? [];
+        var items = new List<string>(presets.Length + 1) { Localization.Loc.Instance["room.presetsPlaceholder"] };
+        foreach (var p in presets) items.Add(p.Name);
+        RoomPresetPicker.ItemsSource = items;
+        var selectIdx = 0;
+        if (!string.IsNullOrEmpty(selectName))
+        {
+            var found = Array.FindIndex(presets, p => string.Equals(p.Name, selectName, StringComparison.OrdinalIgnoreCase));
+            if (found >= 0) selectIdx = found + 1;
+        }
+        RoomPresetPicker.SelectedIndex = selectIdx;
+        DeletePresetButton.IsEnabled = selectIdx > 0;
+        syncingPresets = false;
+    }
+
     private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false, string? overrideCode = null)
     {
         if (peer != null) return;
@@ -69,12 +272,19 @@ public partial class MainWindow
         DiscordValidatedInvite? parsedInvite = null;
         if (!hosting)
         {
-            var validPrefix =
-                code.StartsWith(DiscordInviteCodec.Sr1Prefix, StringComparison.Ordinal) &&
-                code.Length <= DiscordInviteCodec.MaxFullLength;
-            if (!validPrefix)
-            { RoomHelp.Text = "Paste a valid invite code first."; return; }
-            DiscordInviteCodec.TryValidate(code, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), out parsedInvite);
+            if (DiscordInviteCodec.TryNormalizeShortCode(code, out var formattedShort, out _))
+            {
+                code = formattedShort;
+            }
+            else
+            {
+                var validPrefix =
+                    code.StartsWith(DiscordInviteCodec.Sr1Prefix, StringComparison.Ordinal) &&
+                    code.Length <= DiscordInviteCodec.MaxFullLength;
+                if (!validPrefix)
+                { RoomHelp.Text = Localization.Loc.Instance["room.invalidCode"]; return; }
+                DiscordInviteCodec.TryValidate(code, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), out parsedInvite);
+            }
         }
         if (!NetworkConfig.TryNormalizeRelayUrl(prefs.Relay, out var relay, out var relayError))
         { RoomHelp.Text = relayError; return; }
@@ -82,6 +292,12 @@ public partial class MainWindow
         { RoomHelp.Text = "Host UDP port must be 0 (automatic) or between 1024 and 65535."; return; }
         host = hosting;
         roomLocal = local;
+        roomLocked = false;
+        timelineOnly = hosting && prefs.TimelineOnly;
+        activeShortCode = directInviteCode = dhtStatus = securityAlertKind = "";
+        securityAlertSeconds = 0;
+        DirectCodeBox.Text = "";
+        PresetNameRow.IsVisible = false;
         try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
         catch (Exception) { roomLocal = false; RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
         ClearDiscordRoomState();
@@ -91,7 +307,10 @@ public partial class MainWindow
         RoomHelp.Text = "Connecting securely…";
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible = true;
-        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = false;
+        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = RoomOptionsPanel.IsVisible = false;
+        RefreshDhtStatusText();
+        RefreshSecurityControlsUi();
+        SyncRoomOptionsUi();
         UpdateLibraryButtonVisibility();
         PauseRoom();
         Identify();
@@ -109,9 +328,19 @@ public partial class MainWindow
         peer.Dispose();
         peer = null;
         roomLocal = false;
+        roomLocked = false;
+        timelineOnly = false;
+        activeShortCode = directInviteCode = dhtStatus = securityAlertKind = "";
+        securityAlertSeconds = 0;
+        DirectCodeBox.Text = "";
+        PresetNameRow.IsVisible = false;
         ClearDiscordRoomState();
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
+        RefreshDhtStatusText();
+        RefreshSecurityControlsUi();
+        SyncRoomOptionsUi();
+        OptionsLabel();
         ResetMatch();
         ResetNext(preserveDismissal:true);
         if(queueId!="") { queue=[]; queueId=""; currentIndex=-1; customPlaylist=false; }
@@ -137,7 +366,7 @@ public partial class MainWindow
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible =
             CopyInviteButton.IsVisible = AcceptButton.IsVisible = false;
-        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = true;
+        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = RoomOptionsPanel.IsVisible = true;
         UpdateLibraryButtonVisibility();
         RoomHelp.Text = message;
         RoomPanel.IsVisible = true;
@@ -207,14 +436,54 @@ public partial class MainWindow
                 AutoPortButton.IsVisible = true;
                 break;
             case "invite":
-                InviteBox.Text = text;
-                CopyInviteButton.IsVisible = true;
+                directInviteCode = text;
+                DirectCodeBox.Text = text;
+                if (roomLocal || string.IsNullOrEmpty(activeShortCode))
+                {
+                    InviteBox.Text = text;
+                    CopyInviteButton.IsVisible = true;
+                }
+                RefreshSecurityControlsUi();
                 if (epoch == "")
                 {
                     RoomStatus.Text = "Waiting for guests";
-                    RoomHelp.Text = "Private invite · expires in 10 min";
+                    RoomHelp.Text = roomLocal ? "Private invite · expires in 10 min" : Localization.Loc.Instance["room.shortCodeShareHint"];
                 }
                 OnDiscordRoomInvite(text);
+                break;
+            case "shortCode":
+                activeShortCode = text;
+                if (!roomLocal && !string.IsNullOrEmpty(text))
+                {
+                    InviteBox.Text = text;
+                    CopyInviteButton.IsVisible = true;
+                    CopyInviteButton.Content = Localization.Loc.Instance["room.copyCode"];
+                }
+                RefreshSecurityControlsUi();
+                break;
+            case "dhtStatus":
+                dhtStatus = text;
+                RefreshDhtStatusText();
+                break;
+            case "resolving":
+                RoomStatus.Text = Localization.Loc.Instance["room.resolvingCode"];
+                RoomHelp.Text = Localization.Loc.Instance["room.resolvingCodeHint"];
+                break;
+            case "security":
+                if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("kind", out var kindEl))
+                {
+                    securityAlertKind = kindEl.GetString() ?? "";
+                    securityAlertSeconds = value.TryGetProperty("cooldownSeconds", out var secEl) && secEl.TryGetInt32(out var secs) ? secs : 120;
+                    RefreshSecurityControlsUi();
+                    if (!string.IsNullOrEmpty(SecurityAlertText.Text)) Notice(SecurityAlertText.Text);
+                }
+                break;
+            case "securityState":
+                if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("roomLocked", out var lockEl))
+                {
+                    roomLocked = lockEl.GetBoolean();
+                    RefreshSecurityControlsUi();
+                }
                 break;
             case "offline": RoomHelp.Text = "Relay unavailable. Direct connections may still work. Check your network."; break;
             case "waiting": RoomHelp.Text = "Waiting for host approval. Your joining ID is " + text; break;
@@ -270,6 +539,10 @@ public partial class MainWindow
                 RefreshChatOverlay();
                 RefreshPlaylistUi();
                 RefreshReactionStripVisibility();
+                RefreshSecurityControlsUi();
+                RefreshDhtStatusText();
+                SyncRoomOptionsUi();
+                OptionsLabel();
                 if (host && HasPlaylist) BroadcastPlaylistIfHost();
                 if(approvalId=="") {RoomPanel.IsVisible=false;RoomHelp.Text="";}
                 if (useHistory) RefreshLibrary();
@@ -357,9 +630,20 @@ public partial class MainWindow
             mediaPosition += (long)(Math.Clamp(now-sampleAt, 0, 400) * player.Rate);
     }
 
-    private bool BothReady => host && guests.Count>1 ?
-        guests.Values.Any(Matched) && guests.Values.Where(g=>g.Admitted).All(Matched) : identity.Length==64 && remoteHash.Length==64 && Duration>0 && remoteDuration>0 &&
-        (MatchKind is "Exact Match" or "Compatible" || localOverride && remoteOverride);
+    private bool BothReady
+    {
+        get
+        {
+            var standard = host && guests.Count > 1
+                ? guests.Values.Any(Matched) && guests.Values.Where(g => g.Admitted).All(Matched)
+                : identity.Length == 64 && remoteHash.Length == 64 && Duration > 0 && remoteDuration > 0 &&
+                  (MatchKind is "Exact Match" or "Compatible" || localOverride && remoteOverride);
+            if (!timelineOnly) return standard;
+            if (host && guests.Count > 1)
+                return loaded && Duration > 0 && guests.Values.Any(g => g.Media is { Duration: > 0 });
+            return TimelineOnlySyncPolicy.IsReadyToSync(true, loaded, Duration, remoteDuration, standard);
+        }
+    }
     private void Pulse()
     {
         if (peer == null || closed) return;
@@ -441,8 +725,8 @@ public partial class MainWindow
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
             !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
-            identity == "" ? "Verifying movie…" : remoteHash == "" ? (IsUrlPlayback ? "Waiting for room…" : "Waiting for room · Use Transfer to send the movie.") :
-            !ready ? (Inspector.IsVisible?"":"Check the media match in SideRow.") :
+            identity == "" ? "Verifying movie…" : remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? "Waiting for room…" : "Waiting for room · Use Transfer to send the movie.") :
+            !ready ? (timelineOnly ? Localization.Loc.Instance["room.timelineOnlyWaiting"] : (Inspector.IsVisible?"":"Check the media match in SideRow.")) :
             holding ? (running ? "Buffering · Space cancels auto-resume" : "Paused · Buffering") :
             preview!=null && !previewComplete ? $"Early Start · {bufferSeconds:0} s buffered (est.)" :
             correction ? "Adjusting sync…" : "");
@@ -515,7 +799,7 @@ public partial class MainWindow
         if(f.Type=="url_load") { HandleUrlLoadFrame(f); return; }
         if(f.Type is "ready_check" or "ready_reply" or "ready_state") { HandleReadyCheckFrame(f); return; }
         if(HandleTools(f)) return;
-        if(!ready || !BothReady || f.Hash!=(sender?.Media?.Hash??remoteHash) || host && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;
+        if(!ready || !BothReady || (!timelineOnly && f.Hash!=(sender?.Media?.Hash??remoteHash)) || host && !timelineOnly && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;
         if(!host && f.Type is "state" or "beat")
             f=f with {Position=Math.Clamp(f.Position+offsetMs,0,Duration-1)};
         if(host && (f.Type is "select" or "cancelnext" or "nextrequest") && f.Rev!=revision) return;

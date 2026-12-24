@@ -3,8 +3,15 @@ const { Endpoint, EndpointId, EndpointAddr, RelayMode } = require('@number0/iroh
 const { randomBytes, createHmac, timingSafeEqual } = require('node:crypto');
 const { createInterface } = require('node:readline');
 const { setTimeout: sleep } = require('node:timers/promises');
-const {createBulk}=require('./bulk.cjs');
+const {createBulk,TokenBucketLimiter}=require('./bulk.cjs');
 const {mapUdpPort}=require('./portmap.cjs');
+const {
+  generateShortCode,
+  isShortCode,
+  DhtRoomPublisher,
+  resolveShortCode,
+  HostSecurityGate,
+} = require('./short-code.cjs');
 const alpn = [...Buffer.from('siderow/1')];
 process.stdout.on('error',error=>{if(error.code==='EPIPE') process.exit(0);else throw error;});
 const emit = (event, value = '') => process.stdout.write(JSON.stringify({event, value}) + '\n');
@@ -39,11 +46,17 @@ function cleanupMapping() {
   const m=portMapping;
   portMapping=null;
   if(m?.cleanup) m.cleanup().catch(()=>{});
+  const pub=dhtPublisher;
+  dhtPublisher=null;
+  if(pub) pub.close().catch(()=>{});
 }
 process.on('exit',cleanupMapping);
 process.on('SIGINT',()=>{cleanupMapping();process.exit(0);});
 process.on('SIGTERM',()=>{cleanupMapping();process.exit(0);});
-let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch, roomPlaylist=null, roomUrl=null;
+let appEpoch='', capacity, ownName, hostOnly=false, timelineOnly=false, scheduler, batch, roomPlaylist=null, roomUrl=null;
+let shortCode='', dhtPublisher=null, dhtEnabled=false;
+const securityGate=new HostSecurityGate();
+const uploadLimiter=new TokenBucketLimiter();
 const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map(),reactionTimes=new Map();
 const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext','playlist','playlist_op','url_load']);
 const ALLOWED_REACTIONS=new Set(['😂','🔥','😱','❤️','👏','💀']);
@@ -119,14 +132,24 @@ function roster() {
   const members=[{peerId:room,name:ownName,role:'host',...stats[room]},
     ...Array.from(sessions.values(),s=>({peerId:s.remote,name:s.name,role:'guest',...stats[s.remote],
       transferProgress:links.get(s.remote)?.progress??0}))];
-  const value={members:members.map(m=>({ready:false,matchTier:'Waiting',rttMs:0,offsetMs:0,transferProgress:0,...m})),hostOnly};
+  const value={
+    members:members.map(m=>({ready:false,matchTier:'Waiting',rttMs:0,offsetMs:0,transferProgress:0,...m})),
+    hostOnly,
+    timelineOnly,
+    roomLocked:securityGate.roomLocked,
+    knockToJoin:securityGate.knockToJoin,
+  };
   emit('roster',value);
   for(const s of sessions.values()) queue(s,{epoch:s.epoch,roster:value});
+}
+function emitSecurityState() {
+  if(!host) return;
+  emit('securityState', securityGate.snapshot());
 }
 function prompt() {
   const first=pending.values().next().value;
   if(!first) {emit('dismiss');return;}
-  emit('approval',{peerId:first.remote,name:first.name});
+  emit('approval',{peerId:first.remote,name:first.name,pendingCount:pending.size});
   emit('request',first.remote.slice(0,10));
 }
 function report(id,event,value) {
@@ -161,18 +184,26 @@ function getLink(id) {
       const paths=s.conn.paths().filter(p=>p.isIp);
       const observed=(paths.find(p=>p.isSelected)??paths[0])?.remoteAddr;
       queue(s,{epoch:s.epoch,bulk:packet,observed});
-    },()=>({local,relay,autoAllowRelayTransfers,scheduler,peerId:id}));
+    },()=>({local,relay,autoAllowRelayTransfers,scheduler,limiter:uploadLimiter,peerId:id}));
     links.set(id,link);
   }
   return links.get(id);
 }
 function transfer(cmd) {
   if(cmd.action==='policy') autoAllowRelayTransfers=cmd.autoAllowRelayTransfers===true;
+  if(cmd.action==='limit') {
+    if(cmd.capMbps!==undefined && Number(cmd.capMbps)>0) uploadLimiter.setLimitMbps(cmd.capMbps);
+    else if(cmd.cap!==undefined && Number(cmd.cap)>0) uploadLimiter.setLimitMiBps(cmd.cap);
+    else if(cmd.capMbps!==undefined || cmd.cap!==undefined) uploadLimiter.setLimitMbps(0);
+  }
   if(cmd.action==='prepared' && batch?.pending && batch.pending.index===cmd.index) {
     batch.pending.resolve(cmd.path);batch.pending=null;return;
   }
   if(cmd.action==='offer' && host) {
     if(batch) return;
+    if(cmd.capMbps!==undefined && Number(cmd.capMbps)>0) uploadLimiter.setLimitMbps(cmd.capMbps);
+    else if(cmd.cap!==undefined && Number(cmd.cap)>0) uploadLimiter.setLimitMiBps(cmd.cap);
+    else if(cmd.capMbps!==undefined || cmd.cap!==undefined) uploadLimiter.setLimitMbps(0);
     const ids=[...sessions.keys()].filter(id=>(!cmd.targets || cmd.targets.includes(id))&&!getLink(id).bulk.busy);
     if(!ids.length) {emit('transfer',{state:'idle',detail:'No available recipients.'});return;}
     batch=new SharedOffer(ids,emit);
@@ -247,23 +278,53 @@ function parseInviteCode(raw) {
     hint: code.hint ?? null,
   };
 }
+function currentDirectAddrs(limitCount = 10) {
+  let addrs = endpoint.addr().directAddresses().slice(0, limitCount);
+  if (portMapping) {
+    const extAddr = `${portMapping.externalIp}:${portMapping.externalPort}`;
+    addrs = [extAddr, ...addrs.filter(a => a !== extAddr)].slice(0, limitCount);
+  }
+  return addrs;
+}
 function emitHostInvite() {
   if (!host || !endpoint || !secret || !room) return null;
   expires = Date.now() + 600000;
   const hint = endpoint.addr().relayUrl() || (relay ? relay : null);
-  let addrs = endpoint.addr().directAddresses().slice(0, 10);
-  if (portMapping) {
-    const extAddr = `${portMapping.externalIp}:${portMapping.externalPort}`;
-    addrs = [extAddr, ...addrs.filter(a => a !== extAddr)].slice(0, 10);
-  }
+  const addrs = currentDirectAddrs(10);
   const invite = {room, key:secret.toString('hex'), expires, addrs, hint};
   if (!local && relay) invite.relay = relay;
   emit('invite', 'SR1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
+  if (shortCode) emit('shortCode', shortCode);
   if (expiryTimer) clearTimeout(expiryTimer);
   expiryTimer = setTimeout(() => {
-    if (!approved.size && Date.now() >= expires) fatal('Invite expired. Create a fresh room.');
+    if (!approved.size && !dhtEnabled && Date.now() >= expires) fatal('Invite expired. Create a fresh room.');
   }, 600000);
   return hint;
+}
+async function publishShortCode(rotate = false) {
+  if (!host || !endpoint || !secret || !room || !shortCode) return;
+  if (!dhtEnabled) {
+    emit('dhtStatus', 'unavailable');
+    return;
+  }
+  if (!dhtPublisher) {
+    dhtPublisher = new DhtRoomPublisher({
+      onStatus: (status, detail) => {
+        if (status === 'published') expires = Date.now() + 3600000;
+        emit('dhtStatus', status);
+        if (detail?.reannounce && host && endpoint) emitSecurityState();
+      },
+    });
+  }
+  const info = {
+    code: shortCode,
+    nodeId: room,
+    relayUrl: (!local && relay) ? relay : (endpoint.addr().relayUrl() || ''),
+    directAddrs: currentDirectAddrs(4),
+    roomSecret: secret.toString('hex'),
+  };
+  if (rotate) await dhtPublisher.rotate(info);
+  else await dhtPublisher.publish(info);
 }
 function fatal(message) { emit('error', redactInvites(message)); process.exitCode = 1; setTimeout(() => process.exit(1), 50); }
 function check(value) { if (!value) throw new Error('Rejected'); }
@@ -290,20 +351,44 @@ function write(send, object) {
 }
 async function authenticate(conn) {
   const remote = conn.remoteId().toString();
-  check(host?!blocked.has(remote):remote===room);
+  if (host) {
+    check(!blocked.has(remote));
+    const gate = securityGate.canAcceptIncoming(remote, Date.now());
+    check(gate.ok);
+  } else {
+    check(remote === room);
+  }
   const me = endpoint.id().toString();
   const stream = host ? await conn.acceptBi() : await conn.openBi();
   const send = stream.send, recv = stream.recv;
   let epoch,name;
   if (host) {
-    const hello=await read(recv);
-    const {challenge}=hello;
-    name=cleanName(hello.name)||"Guest";
-    check(/^[0-9a-f]{32}$/.test(challenge));
-    epoch = nonce();
-    await write(send, {epoch});
-    const { mac } = await read(recv);
-    check(timingSafeEqual(proof(me, remote, challenge, epoch), Buffer.from(mac, 'hex')));
+    try {
+      const hello=await read(recv);
+      const {challenge}=hello;
+      name=cleanName(hello.name)||"Guest";
+      check(/^[0-9a-f]{32}$/.test(challenge));
+      epoch = nonce();
+      await write(send, {epoch});
+      const { mac } = await read(recv);
+      check(typeof mac === 'string' && /^[0-9a-f]{64}$/i.test(mac));
+      const expected = proof(me, remote, challenge, epoch);
+      const supplied = Buffer.from(mac, 'hex');
+      check(supplied.length === expected.length && timingSafeEqual(expected, supplied));
+      securityGate.resetFailures(remote);
+    } catch (err) {
+      const sec = securityGate.recordFailure(remote, Date.now(), approved.has(remote));
+      if (sec.banned) {
+        blocked.add(remote);
+        emit('security', { kind: 'peerBanned', peerId: remote });
+        emitSecurityState();
+      }
+      if (sec.circuitBreaker) {
+        emit('security', { kind: 'circuitBreaker', cooldownSeconds: sec.cooldownSeconds, until: sec.cooldownUntil });
+        emitSecurityState();
+      }
+      throw err;
+    }
   } else {
     const challenge = nonce();
     await write(send, {challenge,name:ownName});
@@ -320,20 +405,26 @@ async function serve(conn) {
     const {remote, send, recv, epoch} = session;
     if (host) {
       check(!blocked.has(remote) && !sessions.has(remote) && !pending.has(remote));
+      check(securityGate.canAcceptIncoming(remote, Date.now()).ok);
       check(sessions.size+pending.size<capacity-1);
       if(!approved.has(remote)) {
         check(Date.now()<expires);
-        const decision=Promise.withResolvers();
-        pending.set(remote,{remote,name:session.name,...decision});
-        if(pending.size===1) prompt();
-        try {
-          check(await limit(Promise.race([decision.promise,conn.closed().then(()=>false)]),60000));
-          check(Date.now()<expires && !blocked.has(remote));
+        if (securityGate.knockToJoin) {
+          check(securityGate.canAcceptPendingKnock(pending.size));
+          const decision=Promise.withResolvers();
+          pending.set(remote,{remote,name:session.name,...decision});
+          if(pending.size===1) prompt();
+          try {
+            check(await limit(Promise.race([decision.promise,conn.closed().then(()=>false)]),60000));
+            check(Date.now()<expires && !blocked.has(remote) && !securityGate.isBanned(remote));
+            approved.add(remote);
+          } finally {
+            const front=pending.keys().next().value===remote;
+            pending.delete(remote);
+            if(front) prompt();
+          }
+        } else {
           approved.add(remote);
-        } finally {
-          const front=pending.keys().next().value===remote;
-          pending.delete(remote);
-          if(front) prompt();
         }
       }
       check(!blocked.has(remote) && sessions.size<capacity-1 && !sessions.has(remote));
@@ -353,7 +444,7 @@ async function serve(conn) {
     link.bulk.connected();
     roster();
     if(host && roomPlaylist) queue(session,{epoch,playlist:roomPlaylist});
-    if(host && roomUrl) queue(session,{epoch,roomUrl});
+    if(host && roomUrl && !timelineOnly) queue(session,{epoch,roomUrl});
     emit('joined',{peerId:remote,name:session.name,epoch});
     let count = 0, reset = Date.now();
     while (true) {
@@ -386,6 +477,7 @@ async function serve(conn) {
         if(!checkReactionLimit(remote)) continue;
       }
       if(host && hostOnly && controls.has(msg.type)) continue;
+      if(host && timelineOnly && msg.type==='url_load') continue;
       msg.epoch=appEpoch;
       if(msg.type) {
         msg.fromId=remote;
@@ -437,17 +529,28 @@ async function dial() {
 async function start(opts) {
   host = opts.host;
   capacity=Math.max(2,Math.min(16,Math.trunc(opts.capacity)||8));
-  scheduler=new Scheduler(opts.streams);
+  if(opts.uploadLimitMbps!==undefined && Number(opts.uploadLimitMbps)>0) uploadLimiter.setLimitMbps(opts.uploadLimitMbps);
+  else uploadLimiter.setLimitMbps(0);
+  scheduler=new Scheduler(opts.streams,uploadLimiter);
   ownName=cleanName(opts.name)||(host?'Host':'Guest');
   hostOnly=opts.hostOnly===true;
+  timelineOnly=opts.timelineOnly===true;
+  securityGate.knockToJoin=opts.knockToJoin!==false;
+  securityGate.roomLocked=opts.roomLocked===true;
   autoAllowRelayTransfers=opts.autoAllowRelayTransfers===true;
   local = opts.local === true;
+  dhtEnabled = !local;
   const hostPort = host ? parseHostPort(opts.hostPort) : 0;
   const enablePortMapping = host && !local && opts.portMapping === true;
   let configuredRelay = local ? '' : parseRelayUrl(opts.relay || '');
   let code = null;
   if (!host) {
-    code = parseInviteCode(opts.code);
+    if (isShortCode(opts.code)) {
+      emit('resolving', opts.code);
+      code = await resolveShortCode(opts.code);
+    } else {
+      code = parseInviteCode(opts.code);
+    }
     room = code.room; expires = code.expires; secret = Buffer.from(code.key,'hex');
     if (!local && !configuredRelay && typeof code.relay === 'string' && code.relay) {
       configuredRelay = parseRelayUrl(code.relay);
@@ -487,9 +590,16 @@ async function start(opts) {
       }
     }
     secret = randomBytes(32);
+    shortCode = generateShortCode();
     room = endpoint.id().toString();
     const hint = emitHostInvite();
+    emitSecurityState();
     if (!local && !hint) emit('offline');
+    if (dhtEnabled) {
+      publishShortCode(false).catch(() => emit('dhtStatus', 'unavailable'));
+    } else {
+      emit('dhtStatus', 'unavailable');
+    }
     return listen();
   }
   let hint = null;
@@ -540,7 +650,27 @@ if (require.main === module) {
       links.get(s.remote)?.bulk.cancel();
       queue(s,{epoch:s.epoch,kicked:true});
       setTimeout(()=>close(s.conn),80);
-    } else if(host && cmd.op==='permissions') {hostOnly=!!cmd.hostOnly;roster();}
+    } else if(host && cmd.op==='permissions') {
+      hostOnly=!!cmd.hostOnly;
+      if(cmd.timelineOnly!==undefined) timelineOnly=!!cmd.timelineOnly;
+      roster();
+    }
+    else if(host && cmd.op==='timelineOnly') {timelineOnly=!!cmd.timelineOnly;roster();}
+    else if(host && cmd.op==='security') {
+      if(cmd.roomLocked!==undefined) securityGate.roomLocked=!!cmd.roomLocked;
+      if(cmd.knockToJoin!==undefined) securityGate.knockToJoin=!!cmd.knockToJoin;
+      emitSecurityState();
+      roster();
+    }
+    else if(host && cmd.op==='rotateCode') {
+      secret = randomBytes(32);
+      shortCode = generateShortCode();
+      emitHostInvite();
+      if (dhtEnabled) {
+        publishShortCode(true).catch(() => emit('dhtStatus', 'unavailable'));
+      }
+      emitSecurityState();
+    }
     else if(host && cmd.op==='playlist') {
       const pl=sanitizePlaylist(cmd.value);
       if(pl) {
@@ -549,6 +679,7 @@ if (require.main === module) {
       }
     }
     else if(host && cmd.op==='roomUrl') {
+      if(timelineOnly) return;
       if(cmd.value===null) {
         roomUrl=null;
         for(const s of sessions.values()) queue(s,{epoch:s.epoch,roomUrl:null});

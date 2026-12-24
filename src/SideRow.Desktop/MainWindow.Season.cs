@@ -213,7 +213,7 @@ public partial class MainWindow
         }
         if(WaitingCard.IsVisible || !HasPlaylist || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
         if(peer!=null && queueId=="" && next is {Hash:"",Checking:false,Files:not null}) _=CheckNext(next);
-        if(prefs.PrefetchNextQueueItem && peer!=null && host && epoch!="" && ready && BothReady && running && !holding && scheduled==null && player.IsPlaying && player.Time>=5000 &&
+        if(!timelineOnly && prefs.PrefetchNextQueueItem && peer!=null && host && epoch!="" && ready && BothReady && running && !holding && scheduled==null && player.IsPlaying && player.Time>=5000 &&
            next.Files is {Length:>0} && next.Hash.Length==64 && !PartnerHas(currentIndex+1) &&
            prefetchedNextHash!=next.Hash && transfer.State is "idle" or "sent" or "received" && CanSendFollowing(next))
         {

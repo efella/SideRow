@@ -20,7 +20,8 @@ internal sealed record TelemetrySnapshot(
     int Width,
     int Height,
     double Fps,
-    string AutoCropState);
+    string AutoCropState,
+    int UploadLimitMbps = 0);
 
 internal readonly record struct TelemetryRow(string LabelKey, string Value);
 
@@ -60,8 +61,8 @@ internal static class TelemetryHudFormatter
         var codecsValue = $"{vCodec} / {aCodec}";
         var cropValue = string.IsNullOrWhiteSpace(s.AutoCropState) ? "Off" : s.AutoCropState;
 
-        return
-        [
+        var rows = new List<TelemetryRow>(9)
+        {
             new("hud.path", $"{pathValue} · {peersValue}"),
             new("hud.rtt", rttValue),
             new("hud.drift", $"{driftValue} ({rateValue})"),
@@ -70,6 +71,9 @@ internal static class TelemetryHudFormatter
             new("hud.video", resolutionValue),
             new("hud.codecs", codecsValue),
             new("hud.crop", cropValue),
-        ];
+        };
+        if (s.UploadLimitMbps > 0)
+            rows.Add(new("hud.uploadCap", $"{s.UploadLimitMbps.ToString(inv)} Mbps"));
+        return rows.ToArray();
     }
 }

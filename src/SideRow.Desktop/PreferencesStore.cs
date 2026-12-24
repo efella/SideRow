@@ -48,6 +48,8 @@ internal static class PreferencesStore
             Capacity = Math.Clamp(value.Capacity, 2, 16),
             UploadStreams = Math.Clamp(value.UploadStreams, 1, 15),
             Limit = Math.Clamp(value.Limit, 0, 1024),
+            UploadLimitMbps = UploadCapPresets.ClampMbps(value.UploadLimitMbps),
+            RoomPresets = RoomPresetStore.SanitizeAll(value.RoomPresets),
             Threshold = Math.Clamp(value.Threshold, 1, 100),
             LongSeconds = Math.Clamp(value.LongSeconds, 0, 3600),
             ShortSeconds = Math.Clamp(value.ShortSeconds, 0, 3600),
@@ -62,6 +64,22 @@ internal static class PreferencesStore
             WindowHeight = height,
         };
     }
+
+    public static AppPreferences UpsertRoomPreset(AppPreferences prefs, RoomPreset preset) =>
+        Sanitize(prefs with { RoomPresets = RoomPresetStore.Upsert(prefs.RoomPresets, preset) });
+
+    public static AppPreferences DeleteRoomPreset(AppPreferences prefs, string id) =>
+        Sanitize(prefs with { RoomPresets = RoomPresetStore.Delete(prefs.RoomPresets, id) });
+
+    public static AppPreferences ApplyRoomPreset(AppPreferences prefs, RoomPreset preset) =>
+        Sanitize(prefs with
+        {
+            HostOnly = preset.HostOnly,
+            KnockToJoin = preset.KnockToJoin,
+            TimelineOnly = preset.TimelineOnly,
+            UploadLimitMbps = UploadCapPresets.ClampMbps(preset.UploadLimitMbps),
+            ShowFloatingReactions = preset.ShowFloatingReactions,
+        });
 
     private static float[] SanitizeEqBands(float[]? bands)
     {

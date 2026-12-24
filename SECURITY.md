@@ -21,7 +21,14 @@ Strip `SR1-` invite codes, tokens, and personal file paths from logs and screens
 
 ## Protocol and invite security
 
-- **Room control (`siderow/1`):** Uses ephemeral Iroh endpoint keys over encrypted, authenticated QUIC streams. Guests prove possession of the invite secret with an HMAC challenge, and the host approves each guest individually. Invites expire after 10 minutes (auto-renewed while hosting with Discord invites enabled).
+- **Room control (`siderow/1`):** Uses ephemeral Iroh endpoint keys over encrypted, authenticated QUIC streams. Guests prove possession of the room secret with an HMAC challenge before entering either the waiting room (`knockToJoin`) or the session.
+- **Short 12-char DHT room codes (`XXXX-XXXX-XXXX`):** Online rooms derive an hourly Ed25519 keypair and AES-256-GCM key using `crypto.scrypt` (`N=32768`, `r=8`, `p=1`) with salt `siderow:dht:v1:<utcHourBucket>` (RFC 8410 DER wrapping, pure-JS `bittorrent-dht`, zero native crypto addons). The host publishes the encrypted endpoint payload as a signed BEP 44 mutable item, re-announces every 45 minutes, and pre-publishes the next hour bucket 5 minutes before rollover. Guests verify the Ed25519 signature and GCM authentication tag before dialing Iroh.
+- **Host-enforced security controls:** All join protections run strictly on the host peer process so modified clients cannot bypass them:
+  - Per-peer ban for the room session after 3 failed room-secret proofs.
+  - Global anti-Sybil circuit breaker that pauses new unauthenticated joins for 120 seconds after 8 failed handshakes from unknown peers in a 60-second window, without disturbing connected peers.
+  - 1-click **Lock room** drops all new incoming handshakes immediately.
+  - **Knock to join** isolates valid-code callers in a `pending` queue (capped at 10, 60 s timeout) and sends zero playlist, chat, file offer, or playback data until accepted.
+  - **Rotate code** generates a fresh 12-char code and room secret, updates the DHT record, and keeps existing sessions connected.
 - **File and subtitle transfer (`siderow/files/1`):** Uses a separate encrypted QUIC connection with ephemeral peer IDs pinned over `siderow/1`. Relay fallback is disabled unless both peers agree to allow it. Every 4 MiB chunk and every completed file is verified with SHA-256.
 - **`SR1-` invite codes:** Full JSON `SR1-` invites (up to 2048 chars) and compact binary `SR1-` invites (up to 128 chars, used in Discord `secrets.join`) carry room keys. Share them only with people you intend to admit, and redact the entire token from screenshots, issues, or recordings.
 - **Early Start loopback preview server:** During partial playback, `native/peer/preview.cjs` binds a read-only HTTP server to `127.0.0.1` on an ephemeral port. It accepts only `GET` and `HEAD`, validates an exact `Host` header, requires a per-movie random token in the path, and serves only verified byte ranges.

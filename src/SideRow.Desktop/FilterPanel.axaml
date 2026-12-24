@@ -32,6 +32,9 @@
         <StackPanel Spacing="12">
             <StackPanel Spacing="7">
                 <TextBlock Classes="section" Text="{loc:T player.audioLabel}"/>
+                <CheckBox x:Name="DialogueBoost" Content="{loc:T player.dialogueBoost}"/>
+                <TextBlock Foreground="#AEAEAE" FontSize="11" TextWrapping="Wrap"
+                           Text="{loc:T player.dialogueBoostHint}"/>
                 <CheckBox x:Name="NightMode" Content="{loc:T player.nightMode}"/>
                 <TextBlock Foreground="#AEAEAE" FontSize="11" TextWrapping="Wrap"
                            Text="{loc:T player.nightModeHint}"/>
