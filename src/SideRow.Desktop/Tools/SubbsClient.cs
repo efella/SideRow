@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +8,24 @@ namespace SideRow.Desktop;
 internal sealed class SubbsClient(ToolPair pair)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly ConcurrentDictionary<int, Process> ActiveProcesses = new();
+
+    internal static void TerminateAllActive()
+    {
+        foreach (var (pid, proc) in ActiveProcesses.ToArray())
+        {
+            ActiveProcesses.TryRemove(pid, out _);
+            try
+            {
+                if (!proc.HasExited)
+                {
+                    proc.Kill(entireProcessTree: true);
+                    proc.WaitForExit(1000);
+                }
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+    }
 
     // One process per operation keeps cancellation and stderr scoped to a single job.
     internal async Task<JsonElement> Request(string command, CancellationToken cancel, string? path = null, MuxJob? job = null,
@@ -19,6 +38,7 @@ internal sealed class SubbsClient(ToolPair pair)
         info.RedirectStandardInput = true;
         info.StandardInputEncoding = new UTF8Encoding(false);
         using var child = Process.Start(info)!;
+        ActiveProcesses[child.Id] = child;
         var errors = child.StandardError.ReadToEndAsync();
         try
         {
@@ -54,8 +74,9 @@ internal sealed class SubbsClient(ToolPair pair)
         }
         finally
         {
-            child.StandardInput.Close();
-            await child.WaitForExitAsync();
+            ActiveProcesses.TryRemove(child.Id, out _);
+            try { child.StandardInput.Close(); } catch { }
+            try { await child.WaitForExitAsync(); } catch { }
         }
     }
 }

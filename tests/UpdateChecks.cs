@@ -207,6 +207,60 @@ internal static class UpdateChecks
             isStorePackaged: false);
         Require(macX64.Kind == UpdateInstallKind.Unsupported && !macX64.CanAutoUpdate, "macOS x64 unsupported");
 
+        // macOS prefers .zip over .dmg even when both are present
+        var bothMacRelease = release with
+        {
+            Assets =
+            [
+                ..release.Assets,
+                new UpdateAsset("SideRow-6.0.0-macos-arm64.dmg", new Uri("https://github.com/efella/SideRow/releases/download/v6.0.0/SideRow-6.0.0-macos-arm64.dmg"), 4000000)
+            ]
+        };
+        var macPreferZip = UpdateInstaller.ResolvePlan(
+            bothMacRelease,
+            OSPlatform.OSX,
+            Architecture.Arm64,
+            "/Applications/SideRow.app/Contents/MacOS/",
+            fileExists: _ => true,
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
+        Require(macPreferZip.Kind == UpdateInstallKind.MacAppBundle &&
+            macPreferZip.CanAutoUpdate &&
+            macPreferZip.PackageAsset?.Name == "SideRow-6.0.0-macos-arm64.zip", "macOS prefers zip over dmg");
+
+        // macOS read-only directory falls back to Finder reveal with verified zip
+        var macReadOnly = UpdateInstaller.ResolvePlan(
+            bothMacRelease,
+            OSPlatform.OSX,
+            Architecture.Arm64,
+            "/Applications/SideRow.app/Contents/MacOS/",
+            fileExists: _ => true,
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false);
+        Require(macReadOnly.Kind == UpdateInstallKind.MacAppBundleReadOnly &&
+            macReadOnly.CanAutoUpdate &&
+            macReadOnly.PackageAsset?.Name == "SideRow-6.0.0-macos-arm64.zip" &&
+            macReadOnly.Subtext?.Contains("Finder", StringComparison.OrdinalIgnoreCase) == true, "macOS read-only fallback plan");
+
+        // macOS dmg-only cannot auto-update in-place
+        var dmgOnlyRelease = release with
+        {
+            Assets =
+            [
+                new UpdateAsset("SHA256SUMS", new Uri("https://github.com/efella/SideRow/releases/download/v6.0.0/SHA256SUMS"), 512),
+                new UpdateAsset("SideRow-6.0.0-macos-arm64.dmg", new Uri("https://github.com/efella/SideRow/releases/download/v6.0.0/SideRow-6.0.0-macos-arm64.dmg"), 4000000)
+            ]
+        };
+        var macDmgOnly = UpdateInstaller.ResolvePlan(
+            dmgOnlyRelease,
+            OSPlatform.OSX,
+            Architecture.Arm64,
+            "/Applications/SideRow.app/Contents/MacOS/",
+            fileExists: _ => true,
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
+        Require(!macDmgOnly.CanAutoUpdate, "macOS dmg-only disables auto-update");
+
         // Missing SHA256SUMS falls back
         var noSums = release with { Assets = release.Assets.Where(a => a.Name != "SHA256SUMS").ToArray() };
         var noSumsPlan = UpdateInstaller.ResolvePlan(
@@ -471,7 +525,7 @@ internal static class UpdateChecks
         Require(macScript.Contains("'/Applications/SideRow.app.update-backup'", StringComparison.Ordinal), "mac script backup path");
         Require(macScript.Contains("kill -0 \"$OLD_PID\"", StringComparison.Ordinal), "mac script waits for PID");
         Require(macScript.Contains("mv \"$BACKUP_APP\" \"$TARGET_APP\"", StringComparison.Ordinal), "mac script rollback");
-        Require(macScript.Contains("open -n -a \"$TARGET_APP\"", StringComparison.Ordinal), "mac script relaunch");
+        Require(macScript.Contains("open -n \"$TARGET_APP\"", StringComparison.Ordinal), "mac script relaunch");
 
         // Static validation of single-quote escaping
         var quotedMac = UpdateInstaller.BuildMacSwapScript(

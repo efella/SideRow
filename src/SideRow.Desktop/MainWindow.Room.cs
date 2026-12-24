@@ -114,13 +114,19 @@ public partial class MainWindow
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
         ResetMatch();
         ResetNext(preserveDismissal:true);
-        if(queueId!="") { queue=[]; queueId=""; currentIndex=-1; }
+        if(queueId!="") { queue=[]; queueId=""; currentIndex=-1; customPlaylist=false; }
         ClearTransfers();
         EnableTransport();
         resumeReplacement="";
         pauseAck?.TrySetResult(false);
         epoch = remoteHash = identity = "";
         ClearRoomChat();
+        StopReactions();
+        reactionRateLimiter.Clear();
+        prefetchedNextHash = "";
+        playlistRevision = 0;
+        RefreshPlaylistUi();
+        RefreshReactionStripVisibility();
         ResetReadyCheckState(broadcastCancel: false);
         subtitleTransferActive = false;
         manualOffsetExpanded = false;
@@ -152,6 +158,7 @@ public partial class MainWindow
         holding=holdRequested=false;
         foreach(var g in guests.Values) g.Buffering=false;
         driftMs=null;
+        activeCatchUpRate = 1.0;
         ready = running = correction = SyncButton.IsVisible = false;
         Speed.IsEnabled = false;
         scheduled = null;
@@ -216,6 +223,9 @@ public partial class MainWindow
                 approvalName=value.GetProperty("name").GetString()!;
                 break;
             case "roster": ShowMembers(value);break;
+            case "playlist":
+                if (RoomPlaylistManager.FromJsonElement(value) is { } pl) ApplyRemotePlaylist(pl);
+                break;
             case "kicked": LeaveRoom("The host removed you from the room.");break;
             case "left": Depart(text);break;
             case "quiesced": drained?.TrySetResult(true);break;
@@ -254,6 +264,9 @@ public partial class MainWindow
                 UpdateReadyCheckUi();
                 UpdateShareSubtitleUi();
                 RefreshChatOverlay();
+                RefreshPlaylistUi();
+                RefreshReactionStripVisibility();
+                if (host && HasPlaylist) BroadcastPlaylistIfHost();
                 if(approvalId=="") {RoomPanel.IsVisible=false;RoomHelp.Text="";}
                 if (useHistory) RefreshLibrary();
                 NotifyDiscordPresence();
@@ -493,6 +506,8 @@ public partial class MainWindow
             if(f.Type=="request") { ShowInspector(0); Notice($"{members.FirstOrDefault(x=>x.PeerId==f.FromId)?.Name} requested this file.");return; }
         }
         if(f.Type=="chat") { HandleChatFrame(f); return; }
+        if(f.Type=="reaction") { HandleReactionFrame(f); return; }
+        if(f.Type=="playlist_op") { HandlePlaylistOp(f); return; }
         if(f.Type is "ready_check" or "ready_reply" or "ready_state") { HandleReadyCheckFrame(f); return; }
         if(HandleTools(f)) return;
         if(!ready || !BothReady || f.Hash!=(sender?.Media?.Hash??remoteHash) || host && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;
@@ -581,6 +596,7 @@ public partial class MainWindow
         pausedSeekBias=0;
         baseRate = state.Rate;
         correction = false;
+        activeCatchUpRate = 1.0;
         MarkRate();
         player.SetRate((float)baseRate);
         Hint(state.Position);
@@ -613,9 +629,10 @@ public partial class MainWindow
             SeekLocal(target);
             settle = Now + (running ? 2000 : 750);
             correction = false;
+            activeCatchUpRate = 1.0;
             return;
         }
-        if (!running) { pausedSeekTarget=-1; pausedSeekBias=0; return; }
+        if (!running) { pausedSeekTarget=-1; pausedSeekBias=0; activeCatchUpRate = 1.0; return; }
         var factor = TimelineSync.Correction(error, correction);
         int direction = Math.Sign(factor - 1);
         bool persistent = driftDirection == direction && Now - lastCorrection < 2500;
@@ -628,8 +645,10 @@ public partial class MainWindow
             SeekLocal(mediaPosition + error);
             settle = Now + 2000;
             correction = false;
+            activeCatchUpRate = 1.0;
             return;
         }
         correction = factor != 1;
+        activeCatchUpRate = factor;
     }
 }

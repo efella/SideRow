@@ -238,19 +238,21 @@ public partial class MainWindow
         var connected = epoch != "";
         ReadyCheckButton.IsVisible = host && connected;
         ReadyCheckButton.IsEnabled = host && connected && guests.Count > 0;
-        ReadyCheckButton.Content = readyCheck.Active ? "Cancel ready check" : "Ready check";
+        ReadyCheckButton.Content = readyCheck.Active
+            ? Localization.Loc.Instance["room.cancelReadyCheck"]
+            : Localization.Loc.Instance["room.readyCheck"];
 
         if (host && readyCheck.Active)
         {
             ReadyCheckStatusBox.IsVisible = true;
-            ReadyCheckSummaryText.Text = $"Ready check: {readyCheck.ReadyCount}/{readyCheck.TotalCount} ready";
+            ReadyCheckSummaryText.Text = Localization.Loc.Instance.Format("room.readyCheckStatus", ("ready", readyCheck.ReadyCount), ("total", readyCheck.TotalCount));
             CancelReadyCheckButton.IsVisible = true;
         }
         else if (!host && connected && remoteReadyCheckActive && remoteReadyStates.Count > 0)
         {
             ReadyCheckStatusBox.IsVisible = true;
             var readyCount = remoteReadyStates.Values.Count(s => s == ReadyReplyState.Ready);
-            ReadyCheckSummaryText.Text = $"Ready check: {readyCount}/{remoteReadyStates.Count} ready";
+            ReadyCheckSummaryText.Text = Localization.Loc.Instance.Format("room.readyCheckStatus", ("ready", readyCount), ("total", remoteReadyStates.Count));
             CancelReadyCheckButton.IsVisible = false;
         }
         else

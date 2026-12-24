@@ -239,7 +239,8 @@ public partial class MainWindow
         string ping=connected?$"{clock.Ping} ms":"—";
         UpdateMatchUi(ping,drift);
         UpdateSeriesUi();
-        if(!loaded) {MediaInfo.Text="Open a video to inspect it."; StatsBox.IsVisible=false; SkipIntroButton.IsVisible=false; return;}
+        RefreshReactionStripVisibility();
+        if(!loaded) {MediaInfo.Text="Open a video to inspect it."; StatsBox.IsVisible=false; HideTelemetryHud(); SkipIntroButton.IsVisible=false; return;}
         RememberTick();
         if(introChapter is {} intro && player.Time >= intro.StartMs && player.Time < intro.EndMs - 1000 &&
            !NextCard.IsVisible && !EpisodeDrawer.IsVisible && !miniPlayer && (peer == null || (ready && CanControl)))
@@ -294,8 +295,13 @@ public partial class MainWindow
                 var v=t.Data.Video;
                 videoWidth=(int)v.Width;
                 videoHeight=(int)v.Height;
+                videoCodec=codec;
                 fps=v.FrameRateDen>0?(double)v.FrameRateNum/v.FrameRateDen:0;
                 videoDetails=$"{v.Width}×{v.Height} · {fps:0.###} fps";
+            }
+            else if(t.TrackType==TrackType.Audio && string.IsNullOrEmpty(audioCodec))
+            {
+                audioCodec=codec;
             }
             lines.Add($"{t.TrackType}  {t.Language}  {codec}"+(t.Bitrate>0?$"  {t.Bitrate/1000} kb/s":""));
         }

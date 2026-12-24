@@ -42,10 +42,13 @@ internal sealed record AppPreferences
     public bool PreferredOnly { get; init; }
     public bool Early { get; init; }
     public string DisplayName { get; init; } = string.IsNullOrWhiteSpace(Environment.UserName) ? "Viewer" : Environment.UserName;
+    public string UiLanguage { get; init; } = "system";
     public int Capacity { get; init; } = 8;
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
     public bool ShowRoomChatOverlay { get; init; } = true;
+    public bool ShowFloatingReactions { get; init; } = true;
+    public bool PrefetchNextQueueItem { get; init; }
     public bool AutoAllowRelayTransfers { get; init; }
     public DiscordPresenceMode DiscordPresence { get; init; } = DiscordPresenceMode.ActivityOnly;
     public bool DiscordAllowInvites { get; init; } = true;

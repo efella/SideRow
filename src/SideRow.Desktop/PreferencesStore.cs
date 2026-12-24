@@ -43,6 +43,7 @@ internal static class PreferencesStore
             DownloadRoots = value.DownloadRoots ?? [],
             Relay = value.Relay ?? "",
             DisplayName = string.IsNullOrWhiteSpace(value.DisplayName) ? displayFallback : value.DisplayName.Trim(),
+            UiLanguage = Localization.Loc.NormalizeConfiguredCode(value.UiLanguage),
             DismissedUpdateVersion = value.DismissedUpdateVersion ?? "",
             Capacity = Math.Clamp(value.Capacity, 2, 16),
             UploadStreams = Math.Clamp(value.UploadStreams, 1, 15),

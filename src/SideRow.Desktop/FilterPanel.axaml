@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:primitives="using:Avalonia.Controls.Primitives"
+             xmlns:loc="using:SideRow.Desktop.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SideRow.Desktop.FilterPanel">
     <UserControl.Styles>
@@ -30,20 +31,20 @@
     <Border Background="#1E1E1E" Padding="12">
         <StackPanel Spacing="12">
             <StackPanel Spacing="7">
-                <TextBlock Classes="section" Text="Audio"/>
-                <CheckBox x:Name="NightMode" Content="Night Mode"/>
+                <TextBlock Classes="section" Text="{loc:T player.audioLabel}"/>
+                <CheckBox x:Name="NightMode" Content="{loc:T player.nightMode}"/>
                 <TextBlock Foreground="#AEAEAE" FontSize="11" TextWrapping="Wrap"
-                           Text="Reduces loud peaks and boosts quiet dialogue."/>
-                <TextBlock Classes="section" Text="Equalizer"/>
+                           Text="{loc:T player.nightModeHint}"/>
+                <TextBlock Classes="section" Text="{loc:T player.equalizer}"/>
                 <ComboBox x:Name="EqPreset" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="Equalizer preset"/>
-                <primitives:UniformGrid x:Name="EqBands" Rows="1"/>
+                <primitives:UniformGrid x:Name="EqBands" FlowDirection="LeftToRight" Rows="1"/>
             </StackPanel>
             <Border BorderBrush="#383838" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                 <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="section" Text="Picture" VerticalAlignment="Center"/>
-                        <Button x:Name="ResetPicture" Grid.Column="1" Content="Reset"/>
+                        <TextBlock Classes="section" Text="{loc:T player.picture}" VerticalAlignment="Center"/>
+                        <Button x:Name="ResetPicture" Grid.Column="1" Content="{loc:T app.reset}"/>
                     </Grid>
                     <StackPanel x:Name="PictureRows" Spacing="5"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="6">

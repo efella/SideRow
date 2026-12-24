@@ -15,6 +15,7 @@ public partial class CommandPalette : Window
     public CommandPalette()
     {
         InitializeComponent();
+        FlowDirection = Localization.Loc.Instance.FlowDirection;
         DesktopKeys.ConfigureDialog(this);
         Opened += (_, _) => SearchBox.Focus();
         SearchBox.TextChanged += (_, _) => RefreshCommands();

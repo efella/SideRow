@@ -211,6 +211,7 @@ public partial class MainWindow
         if(e.KeyModifiers==KeyModifiers.Shift)
         {
             if(e.Key is Key.H or Key.J or Key.K) return Handle(()=>Align(e.Key));
+            if(e.Key==Key.I) return Handle(ToggleTelemetryHud);
             if(e.Key==Key.S) return Handle(Snapshot);
             if(e.Key==Key.T) return Handle(ToggleMiniPlayer);
             if(IsSeries && e.Key==Key.E) return Handle(ToggleDrawer);
@@ -323,57 +324,59 @@ public partial class MainWindow
 
     private async Task Palette()
     {
+        var L = Localization.Loc.Instance;
         var commands=new List<(string Name,string Key,Action Run)> {
-            ("Open file","Ctrl+O",()=>_ = Pick(false)),
-            ("Open folder","Ctrl+Shift+O",()=>_ = PickFolder()),
-            ("Preferences","Ctrl+,",()=>_ = Settings()),
-            ("Track & Mux Editor","Ctrl+M",()=>_ = OpenTools(false)),
-            ("Room and transfer","",()=>ShowInspector(0)),
-            ("Sync and filters","",()=>ShowInspector(1)),
-            ("Media info","",()=>ShowInspector(2)),
-            ("Toggle inspector","",ToggleInspector),
-            ("Always on top","T",Pin),
-            ("Night Mode","",ToggleNight),
-            ("Subtitle appearance","",()=>StyleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)))};
-        if(browser.IsVisible) commands.Add(("Search library","Ctrl+F",browser.FocusSearch));
-        else if(!loaded && LibraryView.IsVisible) commands.Add(("Search library","Ctrl+F",FocusLibrarySearch));
+            (L["commands.openFile"],"Ctrl+O",()=>_ = Pick(false)),
+            (L["commands.openFolder"],"Ctrl+Shift+O",()=>_ = PickFolder()),
+            (L["commands.preferences"],"Ctrl+,",()=>_ = Settings()),
+            (L["commands.trackMuxEditor"],"Ctrl+M",()=>_ = OpenTools(false)),
+            (L["commands.roomAndTransfer"],"",()=>ShowInspector(0)),
+            (L["commands.syncAndFilters"],"",()=>ShowInspector(1)),
+            (L["commands.mediaInfo"],"",()=>ShowInspector(2)),
+            (L["commands.toggleInspector"],"",ToggleInspector),
+            (L["commands.alwaysOnTop"],"T",Pin),
+            (L["commands.nightMode"],"",ToggleNight),
+            (L["commands.subtitleAppearance"],"",()=>StyleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)))};
+        if(browser.IsVisible) commands.Add((L["commands.searchLibrary"],"Ctrl+F",browser.FocusSearch));
+        else if(!loaded && LibraryView.IsVisible) commands.Add((L["commands.searchLibrary"],"Ctrl+F",FocusLibrarySearch));
         if(loaded) commands.AddRange([
-            ("Play / pause","Space",Toggle),
-            ("Toggle fullscreen","F",Fullscreen),
-            ("Minimal interface","Ctrl+H",Minimal),
-            ("Toggle mini-player","Shift+T",ToggleMiniPlayer),
-            ("Undo last seek","Ctrl+Z",UndoSeek),
-            ("Previous chapter","[",()=>JumpChapter(-1)),
-            ("Next chapter","]",()=>JumpChapter(1)),
-            ("Frame step","E",Step),
-            ("A–B loop","L",Loop),
-            ("Save PNG snapshot","Shift+S",Snapshot),
-            ("Stats for nerds","I / Tab",ToggleStats),
-            ("Cycle aspect ratio","A",()=>CycleAspect(false)),
-            ("Cycle crop","C",()=>CycleAspect(true)),
-            ("Auto-crop black bars","",()=>_ = RunAutoCropAsync(manual:true)),
-            ("Add subtitle file","Ctrl+L",()=>_ = Pick(true)),
-            ("Mark sound","Shift+H",()=>Align(Key.H)),
-            ("Mark subtitle","Shift+J",()=>Align(Key.J)),
-            ("Align subtitle","Shift+K",()=>Align(Key.K)),
-            ("Reset subtitle timing","",()=>Delay(true,0)),
-            ("Reset audio timing","",()=>Delay(false,0)),
-            ("Mute / unmute","M",ToggleMute),
-            ("Reset speed","",()=>SelectRate(1))]);
+            (L["commands.playPause"],"Space",Toggle),
+            (L["commands.toggleFullscreen"],"F",Fullscreen),
+            (L["commands.minimalInterface"],"Ctrl+H",Minimal),
+            (L["commands.toggleMiniPlayer"],"Shift+T",ToggleMiniPlayer),
+            (L["commands.undoLastSeek"],"Ctrl+Z",UndoSeek),
+            (L["commands.prevChapter"],"[",()=>JumpChapter(-1)),
+            (L["commands.nextChapter"],"]",()=>JumpChapter(1)),
+            (L["commands.frameStep"],"E",Step),
+            (L["commands.abLoop"],"L",Loop),
+            (L["commands.saveSnapshot"],"Shift+S",Snapshot),
+            (L["commands.statsForNerds"],"I / Tab",ToggleStats),
+            (L["commands.toggleTelemetry"],"Shift+I",ToggleTelemetryHud),
+            (L["commands.cycleAspect"],"A",()=>CycleAspect(false)),
+            (L["commands.cycleCrop"],"C",()=>CycleAspect(true)),
+            (L["commands.autoCrop"],"",()=>_ = RunAutoCropAsync(manual:true)),
+            (L["commands.addSubtitle"],"Ctrl+L",()=>_ = Pick(true)),
+            (L["commands.markSound"],"Shift+H",()=>Align(Key.H)),
+            (L["commands.markSubtitle"],"Shift+J",()=>Align(Key.J)),
+            (L["commands.alignSubtitle"],"Shift+K",()=>Align(Key.K)),
+            (L["commands.resetSubTiming"],"",()=>Delay(true,0)),
+            (L["commands.resetAudioTiming"],"",()=>Delay(false,0)),
+            (L["commands.muteUnmute"],"M",ToggleMute),
+            (L["commands.resetSpeed"],"",()=>SelectRate(1))]);
         if(IsSeries) commands.AddRange([
-            ("Next episode","Shift+N",()=>NavigateEpisode(1)),
-            ("Previous episode","Shift+P",()=>NavigateEpisode(-1)),
-            ("Episode drawer","Shift+E",ToggleDrawer)]);
-        if(loaded && peer == null) commands.Add(("Return to library","",ReturnToLibrary));
-        commands.Add(("Toggle room chat overlay","",ToggleRoomChatOverlay));
+            (L["commands.nextEpisode"],"Shift+N",()=>NavigateEpisode(1)),
+            (L["commands.prevEpisode"],"Shift+P",()=>NavigateEpisode(-1)),
+            (L["commands.episodeDrawer"],"Shift+E",ToggleDrawer)]);
+        if(loaded && peer == null) commands.Add((L["commands.returnToLibrary"],"",ReturnToLibrary));
+        commands.Add((L["commands.toggleChatOverlay"],"",ToggleRoomChatOverlay));
         if(host && epoch != "" && guests.Count > 0)
-            commands.Add((readyCheck.Active ? "Cancel ready check" : "Ready check","",()=> { if(readyCheck.Active) CancelReadyCheck(true); else StartReadyCheck(); }));
+            commands.Add((readyCheck.Active ? L["commands.cancelReadyCheck"] : L["commands.readyCheck"],"",()=> { if(readyCheck.Active) CancelReadyCheck(true); else StartReadyCheck(); }));
         if(CanShareSubtitle)
         {
-            commands.Add(("Share subtitle to room","",()=>_ = ShareSubtitleAsync(pickFile: false)));
-            commands.Add(("Share subtitle file…","",()=>_ = ShareSubtitleAsync(pickFile: true)));
+            commands.Add((L["commands.shareSubtitle"],"",()=>_ = ShareSubtitleAsync(pickFile: false)));
+            commands.Add((L["commands.shareSubtitleFile"],"",()=>_ = ShareSubtitleAsync(pickFile: true)));
         }
-        if(ready) commands.Add(("Sync now","",()=>Intent("sync")));
+        if(ready) commands.Add((L["commands.syncNow"],"",()=>Intent("sync")));
         var choice=await new CommandPalette(commands.Select(c=>(c.Name,c.Key)).ToArray()).ShowDialog<string?>(this);
         if(!closed && choice!=null) commands.First(c=>c.Name==choice).Run();
     }

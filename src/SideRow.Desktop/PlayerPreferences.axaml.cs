@@ -48,6 +48,7 @@ public partial class PlayerPreferences : Window
     private readonly Func<string> _summary;
     private readonly Func<Window, bool, Task<string>> _cleanup;
     private int _percent = 100;
+    private bool _saved;
 
     public PlayerPreferences() : this(new(), () => "", (_, _) => Task.FromResult(""), false)
     {
@@ -59,11 +60,35 @@ public partial class PlayerPreferences : Window
         Action<UpdateRelease>? onInstallUpdate = null)
     {
         InitializeComponent();
+        FlowDirection = Localization.Loc.Instance.FlowDirection;
         DesktopKeys.ConfigureDialog(this);
-        if (OperatingSystem.IsMacOS() && CleanupChoice.Items[1] is ComboBoxItem trash) trash.Content = "Move to Trash";
+        if (OperatingSystem.IsMacOS() && CleanupChoice.Items[1] is ComboBoxItem trash) trash.Content = Localization.Loc.Instance["prefs.cleanupTrash"];
         _current = current;
         _summary = summary;
         _cleanup = cleanup;
+        Closed += (_, _) =>
+        {
+            if (!_saved)
+                Localization.Loc.Instance.SetLanguage(_current.UiLanguage);
+        };
+
+        var languageItems = new List<Choice<string>> { new(Localization.Loc.Instance["app.systemDefault"], Localization.Loc.SystemCode) };
+        foreach (var locale in Localization.Loc.Instance.AvailableLocales)
+            languageItems.Add(new(locale.DisplayLabel, locale.Code));
+        UiLanguageChoice.ItemsSource = languageItems;
+        var currentLang = Localization.Loc.NormalizeConfiguredCode(current.UiLanguage);
+        UiLanguageChoice.SelectedItem = languageItems.FirstOrDefault(c => c.Value == currentLang) ?? languageItems[0];
+        UiLanguageChoice.SelectionChanged += (_, _) =>
+        {
+            if (UiLanguageChoice.SelectedItem is Choice<string> picked)
+            {
+                Localization.Loc.Instance.SetLanguage(picked.Value);
+                FlowDirection = Localization.Loc.Instance.FlowDirection;
+                UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
+                if (StorePackage.IsPackaged)
+                    UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
+            }
+        };
 
         var fonts = FontManager.Current.SystemFonts.Select(font => font.Name);
         if (!string.IsNullOrEmpty(current.Style.Font))
@@ -102,13 +127,13 @@ public partial class PlayerPreferences : Window
         NightChoice.IsChecked = current.Night;
         AutoCropChoice.IsChecked = current.AutoCropBlackBars;
         RememberChoice.IsChecked = current.Remember;
-        UpdateVersion.Text = $"Updates · v{UpdateChecker.CurrentVersion}";
+        UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
         if (StorePackage.IsPackaged)
         {
             CheckUpdates.IsVisible = false;
             AutomaticUpdates.IsVisible = false;
             GetUpdate.IsVisible = false;
-            UpdateStatus.Text = "Updates are managed by Microsoft Store.";
+            UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
         }
         else
         {
@@ -170,6 +195,8 @@ public partial class PlayerPreferences : Window
         StreamsChoice.Value=Math.Clamp(current.UploadStreams,1,15);
         ControlChoice.IsChecked=current.HostOnly;
         RoomChatOverlayChoice.IsChecked = current.ShowRoomChatOverlay;
+        FloatingReactionsChoice.IsChecked = current.ShowFloatingReactions;
+        PrefetchNextChoice.IsChecked = current.PrefetchNextQueueItem;
         DiscordPresenceChoice.ItemsSource = DiscordModes;
         var initialDiscordMode = Enum.IsDefined(current.DiscordPresence) ? current.DiscordPresence : DiscordPresenceMode.ActivityOnly;
         DiscordPresenceChoice.SelectedItem = DiscordModes.First(c => c.Value == initialDiscordMode);
@@ -360,6 +387,7 @@ public partial class PlayerPreferences : Window
             try { updatedDownloadRoots = DownloadOrganizer.MergeRoot(updatedDownloadRoots, DownloadOrganizer.ResolveManagedRoot(folder)); }
             catch (Exception) { }
         }
+        _saved = true;
         Close(_current with
         {
             Style = new()
@@ -393,9 +421,12 @@ public partial class PlayerPreferences : Window
             Folder = folder,
             ToolFolder = ToolOptions.Folder,
             DisplayName=string.IsNullOrWhiteSpace(NameChoice.Text)?new AppPreferences().DisplayName:NameChoice.Text.Trim(),
+            UiLanguage = (UiLanguageChoice.SelectedItem as Choice<string>)?.Value ?? Localization.Loc.SystemCode,
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,
             ShowRoomChatOverlay = RoomChatOverlayChoice.IsChecked == true,
+            ShowFloatingReactions = FloatingReactionsChoice.IsChecked == true,
+            PrefetchNextQueueItem = PrefetchNextChoice.IsChecked == true,
             DiscordPresence = (DiscordPresenceChoice.SelectedItem as Choice<DiscordPresenceMode>)?.Value ?? DiscordPresenceMode.ActivityOnly,
             DiscordAllowInvites = DiscordInvitesChoice.IsChecked == true,
             Relay = relay,

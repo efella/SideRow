@@ -65,7 +65,8 @@ internal static class PlatformFiles
             else if (OperatingSystem.IsMacOS())
             {
                 var info = new ProcessStartInfo("open") { UseShellExecute = false };
-                if (isFile) info.ArgumentList.Add("-R");
+                var isBundle = path.TrimEnd('/').EndsWith(".app", StringComparison.OrdinalIgnoreCase);
+                if (isFile || isBundle) info.ArgumentList.Add("-R");
                 info.ArgumentList.Add(path);
                 Process.Start(info);
             }

@@ -47,6 +47,7 @@ public partial class MainWindow
         RenderMembers();
         UpdateReadyCheckUi();
         UpdateShareSubtitleUi();
+        RefreshPlaylistUi();
     }
     void RenderMembers()
     {
@@ -109,6 +110,7 @@ public partial class MainWindow
     {
         Ack(id);
         chatRateLimiter.Remove(id);
+        reactionRateLimiter.Remove(id);
         bool primary=guests.Keys.FirstOrDefault()==id;
         if(!guests.Remove(id,out var g)) return;
         OnGuestDepartedReadyCheck(id);

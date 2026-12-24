@@ -9,9 +9,13 @@ public partial class MainWindow
     private sealed record Selection(string[] Paths,int Start,bool Preferred);
     private sealed class QueueItem(string name,string hash,string[]? files)
     {
+        public string Id { get; set; } = RoomPlaylistManager.NewItemId();
         public string Name { get; set; }=name;
         public string Hash { get; set; }=hash;
         public string[]? Files { get; set; }=files;
+        public long DurationMs { get; set; }
+        public long Size { get; set; }
+        public bool IsMixedMedia { get; set; }
         public PreviewInfo? Early;
         public string AdditionId = "", AdditionManifest = "";
         public bool Checking;
@@ -106,10 +110,12 @@ public partial class MainWindow
         queueId="";
         queue=[];
         currentIndex=-1;
+        customPlaylist=false;
+        prefetchedNextHash="";
         pendingSeason=null;
         PendingSeasonButton.IsVisible=false;
         var info=Episode.Parse(selected);
-        if(info.Number==null) {UpdateSeriesUi(); return;}
+        if(info.Number==null) {UpdateSeriesUi(); RefreshPlaylistUi(); return;}
         static string Group(string file) => Path.GetDirectoryName(file)!;
         if(paths.Length==0) paths=Directory.EnumerateFiles(Path.GetDirectoryName(selected)!,"*",new EnumerationOptions
             {AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=true}).Where(IsMovie).ToArray();
@@ -204,8 +210,15 @@ public partial class MainWindow
             startAfter="";
             Intent("play");
         }
-        if(WaitingCard.IsVisible || !IsSeries || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
+        if(WaitingCard.IsVisible || !HasPlaylist || !prefs.UpNext || cancelledNext || Following is not {} next) { NextCard.IsVisible=false; countdown=0; return; }
         if(peer!=null && queueId=="" && next is {Hash:"",Checking:false,Files:not null}) _=CheckNext(next);
+        if(prefs.PrefetchNextQueueItem && peer!=null && host && epoch!="" && ready && BothReady && running && !holding && scheduled==null && player.IsPlaying && player.Time>=5000 &&
+           next.Files is {Length:>0} && next.Hash.Length==64 && !PartnerHas(currentIndex+1) &&
+           prefetchedNextHash!=next.Hash && transfer.State is "idle" or "sent" or "received" && CanSendFollowing(next))
+        {
+            prefetchedNextHash=next.Hash;
+            _ = SendFollowing();
+        }
         if(player.State==VLCState.Ended && !atEnd) { atEnd=true; SavePlayback(); }
         if(player.IsPlaying && Duration-player.Time>1500) atEnd=false;
         var remainingMs=Duration-player.Time;
@@ -219,7 +232,8 @@ public partial class MainWindow
         if(!show || !auto) countdown=0;
         if(!show) return;
         var info=Episode.Parse(next.Name);
-        NextTitle.Text="Up next · "+info.Token+(info.Series==""?"":" — "+info.Series);
+        var nextLabel = info.Token!="" ? info.Token+(info.Series==""?"":" — "+info.Series) : Display(next.Name);
+        NextTitle.Text="Up next · "+nextLabel;
         NextNow.IsEnabled=CanControl && EpisodeFlow.MayAdvance(next.Available,host,CanAdvance); NextCancel.IsEnabled=CanControl;
         var status=EpisodeStatus(currentIndex+1);
         SendNext.IsVisible = CanSendFollowing(next);
@@ -242,7 +256,7 @@ public partial class MainWindow
 
     private void RequestAdvance()
     {
-        if (!CanControl || !IsSeries || operations.Busy || Following is not { Available: true }) return;
+        if (!CanControl || !HasPlaylist || operations.Busy || Following is not { Available: true }) return;
         if (!CanAdvance)
         {
             if (peer == null) Advance();
@@ -260,7 +274,9 @@ public partial class MainWindow
         var item=Following!;
         currentIndex++;
         ResetNext();
+        BroadcastPlaylistIfHost();
         OpenQueued(item,true);
+        RefreshPlaylistUi();
     }
 
     private void OpenQueued(QueueItem item,bool play)

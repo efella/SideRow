@@ -16,6 +16,7 @@ internal enum UpdateInstallKind
     WindowsPortable,
     WindowsPortableReadOnly,
     MacAppBundle,
+    MacAppBundleReadOnly,
     MacUnsupportedLocation
 }
 
@@ -45,12 +46,13 @@ internal static class UpdateInstaller
     private const long MaxChecksumsBytes = 1024L * 1024L;
     private const long MaxPackageBytes = 1024L * 1024L * 1024L;
     private const int MaxRedirects = 5;
-    private const string ChecksumFailureMessage = "Checksum verification failed — update aborted.";
-    private const string MacWritableSubtext = "Downloads, verifies, and restarts automatically. macOS may ask to re-confirm folder access after updating.";
-    private const string MacUnsupportedSubtext = "Cannot auto-update from this location. Move SideRow to Applications, or download manually.";
-    private const string MicrosoftStoreSubtext = "Updates are managed by Microsoft Store.";
-    private const string WinPortableWritableSubtext = "Downloads, verifies, and replaces this portable folder on restart.";
-    private const string WinPortableReadOnlySubtext = "Portable folder is read-only. Download and extract the update manually.";
+    private static string ChecksumFailureMessage => Localization.Loc.Instance["updater.checksumFailed"];
+    private static string MacWritableSubtext => Localization.Loc.Instance["updater.macWritableSubtext"];
+    private static string MacReadOnlySubtext => Localization.Loc.Instance["updater.macReadOnlySubtext"];
+    private static string MacUnsupportedSubtext => Localization.Loc.Instance["updater.macUnsupportedSubtext"];
+    private static string MicrosoftStoreSubtext => Localization.Loc.Instance["updater.storeManaged"];
+    private static string WinPortableWritableSubtext => Localization.Loc.Instance["updater.winPortableWritableSubtext"];
+    private static string WinPortableReadOnlySubtext => Localization.Loc.Instance["updater.winPortableReadOnlySubtext"];
 
     private static readonly Regex Sha256LineRegex = new(@"^([0-9a-fA-F]{64}) ([ *])(.+)$", RegexOptions.Compiled);
     private static readonly Regex SafeVersionRegex = new(@"^[0-9A-Za-z._-]+\z", RegexOptions.Compiled);
@@ -212,17 +214,30 @@ internal static class UpdateInstaller
             if (architecture != Architecture.Arm64)
                 return new(UpdateInstallKind.Unsupported, false, null, checksums, null, null);
 
+            var macZip = SelectMacPackageAsset(release.Assets, release.Version);
             var mac = EvaluateMacBundleLocation(baseDir, writable);
             if (!mac.Eligible)
+            {
+                if (mac.Reason == "read-only" && macZip != null && checksums != null)
+                    return new(UpdateInstallKind.MacAppBundleReadOnly, true, macZip, checksums, mac.BundlePath, MacReadOnlySubtext);
                 return new(UpdateInstallKind.MacUnsupportedLocation, false, null, checksums, mac.BundlePath, MacUnsupportedSubtext);
+            }
 
-            var macZipName = $"SideRow-{release.Version}-macos-arm64.zip";
-            var macZip = FindTrustedAsset(release.Assets, macZipName);
             var canMac = macZip != null && checksums != null;
             return new(UpdateInstallKind.MacAppBundle, canMac, macZip, checksums, mac.BundlePath, canMac ? MacWritableSubtext : null);
         }
 
         return new(UpdateInstallKind.Unsupported, false, null, checksums, null, null);
+    }
+
+    internal static UpdateAsset? SelectMacPackageAsset(IReadOnlyList<UpdateAsset> assets, string version)
+    {
+        var zipName = $"SideRow-{version}-macos-arm64.zip";
+        var exactZip = FindTrustedAsset(assets, zipName);
+        if (exactZip != null) return exactZip;
+        return assets.FirstOrDefault(a =>
+            a.Name.EndsWith("-macos-arm64.zip", StringComparison.OrdinalIgnoreCase) &&
+            UpdateChecker.IsTrustedDownloadUrl(a.DownloadUrl));
     }
 
     private static UpdateAsset? FindTrustedAsset(IReadOnlyList<UpdateAsset> assets, string exactName) =>
@@ -558,7 +573,7 @@ internal static class UpdateInstaller
         sb.Append("rm -rf \"$BACKUP_APP\" \"$STAGING_DIR\" \"$ZIP_STAGING\" 2>/dev/null || true\n");
         if (relaunch)
         {
-            sb.Append("open -n -a \"$TARGET_APP\" || open \"$TARGET_APP\" || true\n");
+            sb.Append("open -n \"$TARGET_APP\" || open -n -a \"$TARGET_APP\" || true\n");
         }
         return sb.ToString();
     }
@@ -636,6 +651,37 @@ internal static class UpdateInstaller
         return sb.ToString();
     }
 
+    internal static bool TryExtractMacBundleExecutable(string plistXml, out string? executable)
+    {
+        executable = null;
+        try
+        {
+            var doc = XDocument.Parse(plistXml);
+            var dict = doc.Root?.Element("dict");
+            if (dict == null) return false;
+
+            var elements = dict.Elements().ToList();
+            for (var i = 0; i < elements.Count - 1; i++)
+            {
+                if (elements[i].Name == "key" &&
+                    string.Equals(elements[i].Value.Trim(), "CFBundleExecutable", StringComparison.Ordinal))
+                {
+                    if (elements[i + 1].Name == "string" && !string.IsNullOrWhiteSpace(elements[i + 1].Value))
+                    {
+                        executable = elements[i + 1].Value.Trim();
+                        return true;
+                    }
+                    return false;
+                }
+            }
+            return false;
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     internal static async Task<PreparedUpdate> PrepareAsync(
         UpdateInstallPlan plan,
         string version,
@@ -669,7 +715,7 @@ internal static class UpdateInstaller
             return new(plan.Kind, version, stagingDir, packagePath, payloadRoot, plan.TargetPath, scriptPath);
         }
 
-        if (plan.Kind == UpdateInstallKind.MacAppBundle)
+        if (plan.Kind is UpdateInstallKind.MacAppBundle or UpdateInstallKind.MacAppBundleReadOnly)
         {
             var macStaging = $"/tmp/sr-update-{Environment.ProcessId}";
             if (Directory.Exists(macStaging))
@@ -687,7 +733,17 @@ internal static class UpdateInstaller
             if (!VerifyMacInfoPlistVersion(plistXml, version))
                 throw new InvalidDataException("Extracted app bundle version does not match release.");
 
+            if (TryExtractMacBundleExecutable(plistXml, out var bundleExe) && !string.IsNullOrEmpty(bundleExe))
+            {
+                var exePath = Path.Combine(stagedApp, "Contents", "MacOS", bundleExe);
+                if (!File.Exists(exePath))
+                    throw new InvalidDataException("Extracted macOS app bundle executable is missing.");
+            }
+
             await RunProcessCheckedAsync("/usr/bin/codesign", ["--verify", "--deep", "--strict", stagedApp], "App bundle signature verification failed.", token).ConfigureAwait(false);
+
+            if (plan.Kind == UpdateInstallKind.MacAppBundleReadOnly)
+                return new(plan.Kind, version, stagingDir, packagePath, stagedApp, plan.TargetPath, null);
 
             var scriptPath = $"/tmp/sr-apply-update-{Environment.ProcessId}.sh";
             var script = BuildMacSwapScript(Environment.ProcessId, plan.TargetPath!, stagedApp, macStaging, stagingDir, scriptPath, relaunch: true);

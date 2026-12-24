@@ -15,6 +15,7 @@ public partial class DownloadDestinationDialog : Window
     internal DownloadDestinationDialog(string title, string sizeText, bool isSeason, string initialFolder, bool defaultChecked)
     {
         InitializeComponent();
+        FlowDirection = Localization.Loc.Instance.FlowDirection;
         DesktopKeys.ConfigureDialog(this);
         _fileName = title;
         _isSeason = isSeason;

@@ -189,6 +189,7 @@ public partial class MainWindow
     partial void ConfigureSmoke()
     {
         useHistory=false;
+        Localization.Loc.Instance.SetLanguage("en");
         Opened += async (_, _) =>
         {
             var log = Path.GetFullPath("artifacts/smoke.log");

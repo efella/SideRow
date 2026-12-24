@@ -25,10 +25,11 @@ public partial class MainWindow
             prefs=result.Preferences;
             unsupportedVersion=result.UnsupportedFutureVersion;
             if(result.RecoveredFromCorruption)
-                Notice("Preferences file was corrupted. Restored defaults.");
+                Notice(Localization.Loc.Instance["errors.prefsCorrupted"]);
             else if(result.Migrated || (!File.Exists(SettingsFile) && !unsupportedVersion))
                 SaveSettings(prefs);
         }
+        Localization.Loc.Instance.SetLanguage(prefs.UiLanguage);
         style=prefs.Style;
         nightMode=prefs.Night;
         muted=prefs.Muted;
@@ -149,6 +150,7 @@ public partial class MainWindow
                 WindowY = prefs.WindowY,
                 WindowMaximized = prefs.WindowMaximized,
             });
+            Localization.Loc.Instance.SetLanguage(updated.UiLanguage);
             RefreshUpdateBanner();
             ApplyDiscordPreferences();
             RefreshChatOverlay();
@@ -177,7 +179,7 @@ public partial class MainWindow
                     RefreshFraming();
                 }
             }
-            Notice(unsupportedVersion?"Session only · Unsupported preferences file":"Preferences saved");
+            Notice(unsupportedVersion ? Localization.Loc.Instance["prefs.sessionOnly"] : Localization.Loc.Instance["prefs.saved"]);
         }
         finally {settingsOpen=false;}
     }

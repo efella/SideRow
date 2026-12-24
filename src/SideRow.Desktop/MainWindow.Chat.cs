@@ -82,9 +82,10 @@ public partial class MainWindow
     private void PopulateQuickPings(StackPanel hostPanel, bool closeOverlay)
     {
         hostPanel.Children.Clear();
-        foreach (var ping in RoomChat.QuickPings)
+        string[] pingKeys = ["chat.pingWait", "chat.pingReady", "chat.pingHaha", "chat.pingNice"];
+        foreach (var pingKey in pingKeys)
         {
-            var label = ping;
+            var label = Localization.Loc.Instance[pingKey];
             var btn = new Button
             {
                 Content = label,

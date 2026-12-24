@@ -141,7 +141,8 @@ public partial class MainWindow
         }
         if(EpisodeDrawer.IsVisible) RefreshDrawer();
         RefreshTransferContext();
-        if(!series) NextCard.IsVisible=PendingSeasonButton.IsVisible=false;
+        if(!HasPlaylist) NextCard.IsVisible=false;
+        if(!IsSeries) PendingSeasonButton.IsVisible=false;
         ScopePanel.IsVisible=idle && series && queue.Length>1;
         if(scopes!=queue || scopeIndex!=currentIndex)
         {
@@ -264,7 +265,7 @@ public partial class MainWindow
 
     private async void SelectEpisode(int i)
     {
-        if(!CanControl || operations.Busy || !IsSeries || (uint)i>=queue.Length) return;
+        if(!CanControl || operations.Busy || !HasPlaylist || (uint)i>=queue.Length) return;
         if(i==currentIndex)
         {
             HideDrawer();
@@ -298,7 +299,7 @@ public partial class MainWindow
 
     private void HandleSwitch(Frame f)
     {
-        if(f.NextKey is not {Length:64} || !IsSeries) return;
+        if(f.NextKey is not {Length:64} || !HasPlaylist) return;
         var i=f.Current;
         if((uint)i>=queue.Length || queue[i].Hash!=f.NextKey) i=Array.FindIndex(queue,x=>x.Hash==f.NextKey);
         if(i<0 || i==currentIndex || !queue[i].Available) return;
@@ -311,6 +312,8 @@ public partial class MainWindow
         HideDrawer();
         currentIndex=i;
         ResetNext();
+        BroadcastPlaylistIfHost();
         OpenQueued(queue[i],play);
+        RefreshPlaylistUi();
     }
 }

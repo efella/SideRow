@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         SetupOverlay();
         ConfigureSmoke();
         SetupPreferences();
+        SetupLocalization();
         SetupUpdates();
         SetupDiscordPresence();
         SetupTools();
@@ -44,6 +45,9 @@ public partial class MainWindow : Window
         CreateEngine();
         SetupFilters();
         SetupStudio();
+        SetupTelemetry();
+        SetupReactions();
+        SetupPlaylist();
         SetupMiniPlayer();
         SetupRooms();
         SetupLanguages();
@@ -143,6 +147,7 @@ public partial class MainWindow : Window
             indexCancel.Cancel();
             if(settingsEnabled) MediaIdentity.Save(IndexPath);
             await DisposeDiscordPresenceAsync();
+            SubbsClient.TerminateAllActive();
             peer?.Dispose();
             timer.Stop();
             // VLC may synchronously message its parent HWND during video teardown.

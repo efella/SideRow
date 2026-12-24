@@ -43,10 +43,45 @@ function cleanupMapping() {
 process.on('exit',cleanupMapping);
 process.on('SIGINT',()=>{cleanupMapping();process.exit(0);});
 process.on('SIGTERM',()=>{cleanupMapping();process.exit(0);});
-let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch;
-const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map();
-const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext']);
+let appEpoch='', capacity, ownName, hostOnly=false, scheduler, batch, roomPlaylist=null;
+const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map(),reactionTimes=new Map();
+const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext','playlist','playlist_op']);
+const ALLOWED_REACTIONS=new Set(['😂','🔥','😱','❤️','👏','💀']);
+const PLAYLIST_MAX_ITEMS=128;
+const PLAYLIST_MAX_BYTES=20480;
+const REACTION_MAX=3;
+const REACTION_WINDOW_MS=2000;
 const cleanName=s=>typeof s==='string'?Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,32).join(''):'';
+const cleanTitle=s=>typeof s==='string'?Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()).slice(0,160).join(''):'';
+function checkReactionLimit(peerId, nowMs=Date.now()) {
+  let list=reactionTimes.get(peerId);
+  if(!list) { list=[]; reactionTimes.set(peerId,list); }
+  while(list.length && nowMs-list[0]>=REACTION_WINDOW_MS) list.shift();
+  if(list.length>=REACTION_MAX) return false;
+  list.push(nowMs);
+  return true;
+}
+function sanitizePlaylist(raw) {
+  if(!raw || typeof raw!=='object' || !Array.isArray(raw.items)) return null;
+  if(raw.items.length>PLAYLIST_MAX_ITEMS) return null;
+  const revision=Number.isSafeInteger(raw.revision) && raw.revision>=0 ? raw.revision : 0;
+  const items=[];
+  for(const item of raw.items) {
+    if(!item || typeof item!=='object') return null;
+    const id=typeof item.id==='string' ? item.id.trim().slice(0,32) : '';
+    const title=cleanTitle(item.title);
+    if(!id || !title) return null;
+    const durationMs=Number.isSafeInteger(item.durationMs) && item.durationMs>=0 ? item.durationMs : 0;
+    const size=Number.isSafeInteger(item.size) && item.size>=0 ? item.size : 0;
+    const fileHash=typeof item.fileHash==='string' && /^[0-9a-fA-F]{64}$/.test(item.fileHash) ? item.fileHash.toUpperCase() : '';
+    items.push({id,title,durationMs,fileHash,size});
+  }
+  let activeIndex=Number.isInteger(raw.activeIndex) ? raw.activeIndex : -1;
+  if(activeIndex< -1 || activeIndex>=items.length) activeIndex=-1;
+  const clean={revision,activeIndex,items};
+  if(Buffer.byteLength(JSON.stringify(clean),'utf8')>PLAYLIST_MAX_BYTES) return null;
+  return clean;
+}
 let stats={};
 function roster() {
   if(!host || !endpoint) return;
@@ -286,6 +321,7 @@ async function serve(conn) {
     const link=getLink(remote);
     link.bulk.connected();
     roster();
+    if(host && roomPlaylist) queue(session,{epoch,playlist:roomPlaylist});
     emit('joined',{peerId:remote,name:session.name,epoch});
     let count = 0, reset = Date.now();
     while (true) {
@@ -294,6 +330,7 @@ async function serve(conn) {
       check(++count <= 80 && msg.epoch === epoch);
       check(sessions.get(remote)===session && !blocked.has(remote));
       if(msg.roster) {if(!host) emit('roster',msg.roster);continue;}
+      if(msg.playlist) {if(!host) { const pl=sanitizePlaylist(msg.playlist); if(pl) emit('playlist',pl); } continue;}
       if(msg.kicked && !host) {pinned=null;expires=0;emit('kicked');break;}
       if(msg.bulk) {
         if(host && msg.bulk.kind==='offer' && ((sessions.size>1 && !msg.bulk.subOnly) || batch)) {
@@ -305,6 +342,10 @@ async function serve(conn) {
       // Reject alternate spellings before adding the authenticated sender.
       if(host && Object.keys(msg).some(key=>/^(fromid|actor|origin|type|epoch)$/i.test(key) &&
           !['fromId','actor','origin','type','epoch'].includes(key))) continue;
+      if(msg.type==='reaction') {
+        if(typeof msg.emoji!=='string' || !ALLOWED_REACTIONS.has(msg.emoji)) continue;
+        if(!checkReactionLimit(remote)) continue;
+      }
       if(host && hostOnly && controls.has(msg.type)) continue;
       msg.epoch=appEpoch;
       if(msg.type) {
@@ -323,6 +364,7 @@ async function serve(conn) {
       link?.bulk.disconnected();
       if(!link?.bulk.busy) links.delete(id);
       delete stats[id];
+      reactionTimes.delete(id);
       emit('left',id);
       roster();
       if(!sessions.size) {appEpoch='';emit('lost');}
@@ -460,8 +502,15 @@ if (require.main === module) {
       queue(s,{epoch:s.epoch,kicked:true});
       setTimeout(()=>close(s.conn),80);
     } else if(host && cmd.op==='permissions') {hostOnly=!!cmd.hostOnly;roster();}
+    else if(host && cmd.op==='playlist') {
+      const pl=sanitizePlaylist(cmd.value);
+      if(pl) {
+        roomPlaylist=pl;
+        for(const s of sessions.values()) queue(s,{epoch:s.epoch,playlist:roomPlaylist});
+      }
+    }
     else if(host && cmd.op==='renewInvite') {emitHostInvite();}
     else if(host && cmd.op==='stats') {stats=cmd.stats;roster();}
   });
 }
-module.exports = { parseInviteCode, redactInvites };
+module.exports = { parseInviteCode, redactInvites, sanitizePlaylist, ALLOWED_REACTIONS, checkReactionLimit };

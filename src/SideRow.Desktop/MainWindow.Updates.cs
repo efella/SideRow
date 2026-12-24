@@ -13,6 +13,7 @@ public partial class MainWindow
         Downloading,
         Verifying,
         Applying,
+        RevealedInFinder,
         Error
     }
 
@@ -230,6 +231,16 @@ public partial class MainWindow
             }
 
             pendingPreparedUpdate = prepared;
+            if (prepared.Kind == UpdateInstallKind.MacAppBundleReadOnly)
+            {
+                var revealTarget = prepared.ExtractedDirectory ?? prepared.PackagePath;
+                PlatformFiles.RevealInFileManager(revealTarget);
+                updateState = UpdateBannerState.RevealedInFinder;
+                updateStatusMessage = $"Update v{release.Version} verified and revealed in Finder. Replace SideRow.app manually.";
+                pendingPreparedUpdate = null;
+                RefreshUpdateBanner();
+                return;
+            }
             if (peer != null && !confirmedRoomDisconnect)
             {
                 updateState = UpdateBannerState.ConfirmRoomBeforeRestart;
@@ -299,6 +310,7 @@ public partial class MainWindow
                 browser.Cancel();
                 if (settingsEnabled) MediaIdentity.Save(IndexPath);
                 await DisposeDiscordPresenceAsync();
+                SubbsClient.TerminateAllActive();
                 peer?.Dispose();
                 peer = null;
                 await Task.Yield();
@@ -342,14 +354,14 @@ public partial class MainWindow
         switch (updateState)
         {
             case UpdateBannerState.Available:
-                UpdateMessage.Text = $"SideRow v{version} is available";
+                UpdateMessage.Text = Localization.Loc.Instance.Format("updater.available", ("version", version));
                 UpdateSubtext.Text = updatePlan?.Subtext ?? "";
                 UpdateSubtext.IsVisible = !string.IsNullOrEmpty(UpdateSubtext.Text);
                 UpdateProgress.IsVisible = false;
-                UpdatePrimaryButton.Content = canAuto ? "Update now" : "Open release";
+                UpdatePrimaryButton.Content = canAuto ? Localization.Loc.Instance["updater.updateNow"] : Localization.Loc.Instance["updater.openRelease"];
                 UpdatePrimaryButton.IsVisible = true;
                 UpdatePrimaryButton.IsEnabled = true;
-                UpdateNotesButton.Content = "Release notes";
+                UpdateNotesButton.Content = Localization.Loc.Instance["updater.releaseNotes"];
                 UpdateNotesButton.IsVisible = true;
                 UpdateNotesButton.IsEnabled = true;
                 UpdateCancelButton.IsVisible = false;
@@ -358,30 +370,30 @@ public partial class MainWindow
                 break;
 
             case UpdateBannerState.ConfirmRoom:
-                UpdateMessage.Text = $"Disconnect from room and update to v{version}?";
-                UpdateSubtext.Text = "Applying this update will disconnect your active SideRow room and restart the app.";
+                UpdateMessage.Text = Localization.Loc.Instance.Format("updater.confirmRoom", ("version", version));
+                UpdateSubtext.Text = Localization.Loc.Instance["updater.confirmRoomSubtext"];
                 UpdateSubtext.IsVisible = true;
                 UpdateProgress.IsVisible = false;
-                UpdatePrimaryButton.Content = "Disconnect & update";
+                UpdatePrimaryButton.Content = Localization.Loc.Instance["updater.disconnectUpdate"];
                 UpdatePrimaryButton.IsVisible = true;
                 UpdatePrimaryButton.IsEnabled = true;
                 UpdateNotesButton.IsVisible = false;
-                UpdateCancelButton.Content = "Cancel";
+                UpdateCancelButton.Content = Localization.Loc.Instance["app.cancel"];
                 UpdateCancelButton.IsVisible = true;
                 UpdateCancelButton.IsEnabled = true;
                 DismissUpdate.IsVisible = false;
                 break;
 
             case UpdateBannerState.ConfirmRoomBeforeRestart:
-                UpdateMessage.Text = $"Update v{version} is ready — disconnect and restart?";
-                UpdateSubtext.Text = "Applying this update will disconnect your active SideRow room and restart the app.";
+                UpdateMessage.Text = Localization.Loc.Instance.Format("updater.confirmRoomBeforeRestart", ("version", version));
+                UpdateSubtext.Text = Localization.Loc.Instance["updater.confirmRoomSubtext"];
                 UpdateSubtext.IsVisible = true;
                 UpdateProgress.IsVisible = false;
-                UpdatePrimaryButton.Content = "Disconnect & restart";
+                UpdatePrimaryButton.Content = Localization.Loc.Instance["updater.disconnectRestart"];
                 UpdatePrimaryButton.IsVisible = true;
                 UpdatePrimaryButton.IsEnabled = true;
                 UpdateNotesButton.IsVisible = false;
-                UpdateCancelButton.Content = "Cancel";
+                UpdateCancelButton.Content = Localization.Loc.Instance["app.cancel"];
                 UpdateCancelButton.IsVisible = true;
                 UpdateCancelButton.IsEnabled = true;
                 DismissUpdate.IsVisible = false;
@@ -395,14 +407,14 @@ public partial class MainWindow
                 UpdateProgress.Value = updatePercent;
                 UpdatePrimaryButton.IsVisible = false;
                 UpdateNotesButton.IsVisible = false;
-                UpdateCancelButton.Content = "Cancel";
+                UpdateCancelButton.Content = Localization.Loc.Instance["app.cancel"];
                 UpdateCancelButton.IsVisible = true;
                 UpdateCancelButton.IsEnabled = true;
                 DismissUpdate.IsVisible = false;
                 break;
 
             case UpdateBannerState.Verifying:
-                UpdateMessage.Text = "Verifying SHA-256 checksum…";
+                UpdateMessage.Text = Localization.Loc.Instance["updater.verifying"];
                 UpdateSubtext.IsVisible = false;
                 UpdateProgress.IsVisible = true;
                 UpdateProgress.IsIndeterminate = true;
@@ -413,7 +425,7 @@ public partial class MainWindow
                 break;
 
             case UpdateBannerState.Applying:
-                UpdateMessage.Text = "Installing update and restarting…";
+                UpdateMessage.Text = Localization.Loc.Instance["updater.applying"];
                 UpdateSubtext.IsVisible = false;
                 UpdateProgress.IsVisible = true;
                 UpdateProgress.IsIndeterminate = true;
@@ -423,16 +435,31 @@ public partial class MainWindow
                 DismissUpdate.IsVisible = false;
                 break;
 
-            case UpdateBannerState.Error:
+            case UpdateBannerState.RevealedInFinder:
                 UpdateMessage.Text = string.IsNullOrWhiteSpace(updateStatusMessage)
-                    ? "Update could not be applied automatically."
+                    ? Localization.Loc.Instance.Format("updater.macRevealedInFinder", ("version", version))
                     : updateStatusMessage;
                 UpdateSubtext.IsVisible = false;
                 UpdateProgress.IsVisible = false;
-                UpdatePrimaryButton.Content = "Retry";
+                UpdatePrimaryButton.IsVisible = false;
+                UpdateNotesButton.Content = Localization.Loc.Instance["updater.releaseNotes"];
+                UpdateNotesButton.IsVisible = true;
+                UpdateNotesButton.IsEnabled = true;
+                UpdateCancelButton.IsVisible = false;
+                DismissUpdate.IsVisible = true;
+                DismissUpdate.IsEnabled = true;
+                break;
+
+            case UpdateBannerState.Error:
+                UpdateMessage.Text = string.IsNullOrWhiteSpace(updateStatusMessage)
+                    ? Localization.Loc.Instance["updater.failedAuto"]
+                    : updateStatusMessage;
+                UpdateSubtext.IsVisible = false;
+                UpdateProgress.IsVisible = false;
+                UpdatePrimaryButton.Content = Localization.Loc.Instance["app.retry"];
                 UpdatePrimaryButton.IsVisible = canAuto;
                 UpdatePrimaryButton.IsEnabled = canAuto;
-                UpdateNotesButton.Content = "Open release";
+                UpdateNotesButton.Content = Localization.Loc.Instance["updater.openRelease"];
                 UpdateNotesButton.IsVisible = true;
                 UpdateNotesButton.IsEnabled = true;
                 UpdateCancelButton.IsVisible = false;
