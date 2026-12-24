@@ -16,7 +16,7 @@ $build = if ($Embed) { 'EmbedTest' } elseif ($Season) { 'SeasonTest' } elseif ($
 $extension = if ($IsMacOS) { '' } else { '.exe' }
 $launch = @{ PassThru = $true; WorkingDirectory = $PWD.Path }
 if (!$IsMacOS) { $launch.WindowStyle = 'Hidden' }
-$app = (Resolve-Path "artifacts/$build/WatchTogether.Desktop$extension").Path
+$app = (Resolve-Path "artifacts/$build/SideRow.Desktop$extension").Path
 $a = Start-Process $app -ArgumentList '--owner' @launch
 $b = Start-Process $app -ArgumentList '--guest' @launch
 foreach ($p in @($a,$b)) {

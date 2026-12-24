@@ -21,5 +21,5 @@ with DSStore.open(str(Path(__file__).with_name("FinderLayout.dsstore")), "w+") a
         scrollPositionY=0.0, showIconPreview=True, showItemInfo=False,
         labelOnBottom=True,
     )
-    layout["Watch Together.app"]["Iloc"] = (145, 120)
+    layout["SideRow.app"]["Iloc"] = (145, 120)
     layout["Applications"]["Iloc"] = (415, 120)

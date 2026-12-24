@@ -45,7 +45,7 @@ try {
 }
 
 if (!$Headless) {
-    $player = Start-PackagedProcess 'WatchTogether.Desktop.exe' ''
+    $player = Start-PackagedProcess 'SideRow.Desktop.exe' ''
     try {
         for ($i=0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500

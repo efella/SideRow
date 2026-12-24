@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9][0-9A-Za-z.-]*[0-9A-Za-z]$|^[0-9]$')]
-    [string]$Version = '5.3.1',
+    [string]$Version = '1.0.0',
     [switch]$RequireInstaller,
     [switch]$SkipRestore,
     [switch]$SkipSubbsBuild
@@ -53,7 +53,7 @@ if (-not $iscc) {
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $repoRoot 'artifacts'
-$bundleName = "WatchTogether-$Version-win-x64"
+$bundleName = "SideRow-$Version-win-x64"
 $zipName = "$bundleName.zip"
 $setupName = "$bundleName-Setup.exe"
 $outputs = @($zipName)
@@ -84,7 +84,7 @@ New-Item -ItemType Directory -Path $publishDirectory | Out-Null
 Push-Location -LiteralPath $repoRoot
 try {
     if (-not $SkipRestore) {
-        Invoke-BuildStep $dotnet @('restore', 'WatchTogether.slnx', '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode')
+        Invoke-BuildStep $dotnet @('restore', 'SideRow.slnx', '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode')
         $npm = (Get-Command npm.cmd -CommandType Application | Select-Object -First 1).Source
         Invoke-BuildStep $npm @('ci', '--prefix', 'native/peer', '--ignore-scripts')
     }
@@ -93,7 +93,7 @@ try {
     if (-not (Test-Path -LiteralPath 'bin/subbs-core.exe' -PathType Leaf)) {
         throw 'Run packaging/Build-SubbsCore.ps1 once before using -SkipSubbsBuild.'
     }
-    Invoke-BuildStep $dotnet @('publish', 'src/WatchTogether.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
+    Invoke-BuildStep $dotnet @('publish', 'src/SideRow.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', "-p:Version=$Version", '--no-restore', '-o', $publishDirectory)
     Invoke-BuildStep $node @('packaging/stage-peer.cjs', $publishDirectory)
     foreach ($folder in 'bin','peer/node_modules/@number0/iroh-win32-x64-msvc') {
         Copy-Item -LiteralPath $crt.FullName -Destination (Join-Path $publishDirectory "$folder/vcruntime140.dll")
@@ -111,7 +111,7 @@ try {
             $entries[$entry.FullName.Replace('\', '/')] = $entry.Length
         }
         $requiredFiles = @(
-            'WatchTogether.Desktop.exe'
+            'SideRow.Desktop.exe'
             'bin/subbs-core.exe'
             'bin/vcruntime140.dll'
             'peer/node_modules/@number0/iroh-win32-x64-msvc/vcruntime140.dll'
@@ -148,7 +148,7 @@ try {
     }
 
     if ($iscc) {
-        Invoke-BuildStep $iscc @('/Qp', "/DAppVersion=$Version", "/DPublishDir=$publishDirectory", "/O$workDirectory", (Join-Path $PSScriptRoot 'WatchTogether.iss'))
+        Invoke-BuildStep $iscc @('/Qp', "/DAppVersion=$Version", "/DPublishDir=$publishDirectory", "/O$workDirectory", (Join-Path $PSScriptRoot 'SideRow.iss'))
     }
     foreach ($name in $outputs) {
         $pending = Join-Path $workDirectory $name

@@ -1,12 +1,12 @@
 using System.Text;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {
     private static void CheckSubtitleCache()
     {
-        var fixtureDirectory = Directory.CreateTempSubdirectory("WatchTogether-subtitle-checks-").FullName;
+        var fixtureDirectory = Directory.CreateTempSubdirectory("SideRow-subtitle-checks-").FullName;
         try
         {
             const string turkish = "1\r\n00:00:00,000 --> 00:00:02,000\r\nÇığ, İŞ, ölü\r\n";

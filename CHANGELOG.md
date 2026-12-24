@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to SideRow are documented in this file.
+
+## [1.0.0]
+
+Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`) and Apple Silicon macOS (`SideRow.app`, `com.efella.siderow`).
+
+### Playback and library
+
+- Local video playback powered by LibVLC with chapter navigation, Skip intro button, undo seek (`Ctrl+Z` / `⌘Z`), always-on-top mini-player (`Shift+T`), subtitle appearance styling, legacy encoding overrides, Dialogue Boost, custom 10-band EQ, Night Mode, and optional FFmpeg black-bar auto-crop.
+- Media library for movies and TV series with thumbnails, watched badges, progress bars, Continue Watching, automatic next-episode playback, managed download discovery (`SideRow/` and `.siderow-library.json`), and per-series track and crop memory (`series-tracks.json`).
+- Snapshots saved to `Pictures/SideRow`.
+
+### Rooms and sync (`siderow/1`)
+
+- Peer-to-peer playback sync over Iroh for up to 8 people by default (configurable up to 16), with individual host approval, optional host-only control, and session kick blocking.
+- Soft `±3%` drift catch-up before falling back to a seek, manual per-user offset in 0.1 s steps, and 160 px JPEG frame comparison.
+- Room chat with quick pings (`Wait`, `Ready`, `Haha`, `Nice`), host-initiated ready checks (35 s timeout), and direct subtitle sharing (`.srt`, `.ass`, `.ssa`, `.vtt` up to 25 MiB).
+- `SR1-` invite codes: full JSON up to 2048 chars and compact binary up to 128 chars for Discord `secrets.join`.
+- Optional Discord Rich Presence over local IPC (title hidden by default) with auto-renewing host invites.
+
+### Transfers and Early Start (`siderow/files/1`)
+
+- Direct encrypted QUIC file and subtitle transfers on a separate endpoint from room control, with 4 MiB SHA-256 chunk verification, pause/resume, crash-safe chunk maps, upload rate limits, and optional mutual-consent relay fallback.
+- Single-movie, episode-range, and full-season offers with `Send to missing` support and local file reuse detection.
+- Opt-in Early Start playback through a token-protected `127.0.0.1` loopback HTTP preview server while downloads continue in the background (default 25% contiguous verified threshold).
+
+### Tools and distribution
+
+- Bundled `subbs-core` Track & Mux Editor for inspecting streams, adding audio or subtitle tracks, editing chapters and delays, batch-embedding season subtitles, and replacing originals with backup recovery.
+- Optional in-app FFmpeg/ffprobe download in **Preferences → Tools** (nothing downloaded at startup).
+- Distributed via GitHub Releases (`SideRow-1.0.0-win-x64-Setup.exe`, `SideRow-1.0.0-win-x64.zip`, `SideRow-1.0.0-macos-arm64.dmg`, `SideRow-1.0.0-macos-arm64.zip`, with `SHA256SUMS`) and the Microsoft Store (MSIX package; Store builds skip GitHub update checks and show that updates are managed by Microsoft Store).

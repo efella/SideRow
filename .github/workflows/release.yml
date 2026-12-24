@@ -19,7 +19,7 @@ jobs:
       - name: Check release version
         shell: bash
         run: |
-          version=$(dotnet msbuild src/WatchTogether.Desktop/WatchTogether.Desktop.csproj -getProperty:Version | tr -d '\r')
+          version=$(dotnet msbuild src/SideRow.Desktop/SideRow.Desktop.csproj -getProperty:Version | tr -d '\r')
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Expected release tag v$version"
             exit 1
@@ -54,16 +54,35 @@ jobs:
       - name: Windows x64 installer and portable ZIP
         shell: pwsh
         run: |
-          dotnet restore WatchTogether.slnx -r win-x64 -p:SelfContained=true --locked-mode
+          dotnet restore SideRow.slnx -r win-x64 -p:SelfContained=true --locked-mode
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./packaging/Build-Windows.ps1 -Version $env:RELEASE_VERSION -SkipRestore -SkipSubbsBuild -RequireInstaller
+      - name: Windows x64 MSIX package (when Store identity is configured)
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME || secrets.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || secrets.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME || secrets.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          if ($env:MSIX_IDENTITY_NAME -and $env:MSIX_PUBLISHER) {
+            ./packaging/Build-Msix.ps1 -Version $env:RELEASE_VERSION -PublishDir "artifacts/SideRow-$env:RELEASE_VERSION-win-x64"
+          } else {
+            Write-Host 'Skipping MSIX packaging: MSIX_IDENTITY_NAME and MSIX_PUBLISHER are not configured.'
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: store-Windows-msix
+          path: |
+            artifacts/SideRow-*.msix
+            artifacts/SideRow-*.msix.sha256
+          if-no-files-found: ignore
       - name: Check per-user installation, in-place reinstall and removal
         shell: pwsh
         timeout-minutes: 10
         run: |
-          $setup = "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64-Setup.exe"
-          $install = Join-Path $env:RUNNER_TEMP 'Watch Together'
-          $data = Join-Path $env:LOCALAPPDATA 'WatchTogether'
+          $setup = "artifacts/SideRow-$env:RELEASE_VERSION-win-x64-Setup.exe"
+          $install = Join-Path $env:RUNNER_TEMP 'SideRow'
+          $data = Join-Path $env:LOCALAPPDATA 'SideRow'
           $marker = Join-Path $data 'installer-test.txt'
           New-Item -ItemType Directory -Path $data -Force | Out-Null
           Set-Content $marker 'preserve'
@@ -72,22 +91,22 @@ jobs:
             $arguments = if ($pass -eq 1) { "$silent /DIR=`"$install`"" } else { $silent }
             $process = Start-Process $setup -ArgumentList $arguments -Wait -PassThru
             if ($process.ExitCode) { exit $process.ExitCode }
-            foreach ($asset in 'WatchTogether.Desktop.exe','bin/subbs-core.exe','peer/node.exe','peer/peer.cjs','libvlc/win-x64/libvlc.dll','unins000.exe','LICENSE','THIRD_PARTY_LICENSES.md') {
+            foreach ($asset in 'SideRow.Desktop.exe','bin/subbs-core.exe','peer/node.exe','peer/peer.cjs','libvlc/win-x64/libvlc.dll','unins000.exe','LICENSE','THIRD_PARTY_LICENSES.md') {
               if ((Get-Item (Join-Path $install $asset)).Length -le 0) { throw "Missing or empty $asset" }
             }
             if ((Get-Content $marker) -ne 'preserve') { throw 'User data changed during setup' }
           }
           $process = Start-Process (Join-Path $install 'unins000.exe') -ArgumentList $silent -Wait -PassThru
           if ($process.ExitCode) { exit $process.ExitCode }
-          if (Test-Path (Join-Path $install 'WatchTogether.Desktop.exe')) { throw 'Uninstall left the executable behind' }
+          if (Test-Path (Join-Path $install 'SideRow.Desktop.exe')) { throw 'Uninstall left the executable behind' }
           if ((Get-Content $marker) -ne 'preserve') { throw 'Uninstall changed user data' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-Windows
           path: |
-            artifacts/WatchTogether-*-Setup.exe
-            artifacts/WatchTogether-*.zip
-            artifacts/WatchTogether-*.sha256
+            artifacts/SideRow-*-Setup.exe
+            artifacts/SideRow-*.zip
+            artifacts/SideRow-*.sha256
           if-no-files-found: error
       - name: Install FFmpeg for playback fixtures
         shell: bash
@@ -98,26 +117,26 @@ jobs:
         run: |
           ./tests/New-PlaybackFixtures.ps1
           ./tests/Make-FormatFixtures.ps1
-          $bundle = "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64/WatchTogether.Desktop.exe"
+          $bundle = "artifacts/SideRow-$env:RELEASE_VERSION-win-x64/SideRow.Desktop.exe"
           foreach ($test in 'SmokeTest','MuxUiTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true "-p:$test=true" -p:HostedMacTest=false --no-restore -o "artifacts/$test"
+            dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true "-p:$test=true" -p:HostedMacTest=false --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-          $dumpKey = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\WatchTogether.Desktop.exe'
+          $dumpKey = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\SideRow.Desktop.exe'
           New-Item $dumpKey -Force | Out-Null
           New-ItemProperty $dumpKey -Name DumpFolder -Value $env:RUNNER_TEMP -PropertyType ExpandString | Out-Null
-          $player = Start-Process ./artifacts/SmokeTest/WatchTogether.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
+          $player = Start-Process ./artifacts/SmokeTest/SideRow.Desktop.exe -WorkingDirectory $PWD.Path -Wait -PassThru
           if (Test-Path artifacts/smoke.log) { Get-Content artifacts/smoke.log }
           if ($player.ExitCode) {
             if (Test-Path artifacts/probe.log) { Get-Content artifacts/probe.log -Tail 12 }
             Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime','Application Error';StartTime=$player.StartTime} -ErrorAction SilentlyContinue |
-              Where-Object Message -Match 'WatchTogether.Desktop' | Select-Object -ExpandProperty Message
-            $dump = Get-ChildItem "$env:RUNNER_TEMP/WatchTogether.Desktop*.dmp" | Select-Object -First 1
+              Where-Object Message -Match 'SideRow.Desktop' | Select-Object -ExpandProperty Message
+            $dump = Get-ChildItem "$env:RUNNER_TEMP/SideRow.Desktop*.dmp" | Select-Object -First 1
             if ($dump) { python tests/crash-stack.py $dump.FullName }
             throw "Windows playback exited with $($player.ExitCode)"
           }
           Write-Host 'Checking Windows editor and icons'
-          ./artifacts/MuxUiTest/WatchTogether.Desktop.exe tests/fixtures/sample.mkv $bundle
+          ./artifacts/MuxUiTest/SideRow.Desktop.exe tests/fixtures/sample.mkv $bundle
           if ($LASTEXITCODE) { throw "Editor and icon checks exited with $LASTEXITCODE" }
           $log = Get-Content artifacts/smoke.log
           $log
@@ -127,9 +146,9 @@ jobs:
         timeout-minutes: 30
         run: |
           ./tests/New-EarlyFixtures.ps1
-          $bundle = "artifacts/WatchTogether-$env:RELEASE_VERSION-win-x64"
+          $bundle = "artifacts/SideRow-$env:RELEASE_VERSION-win-x64"
           foreach ($test in 'RoomTest','GroupTest','SeasonTest','EarlyTest','EmbedTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true "-p:$test=true" -p:HostedMacTest=false --no-restore -o "artifacts/$test"
+            dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true "-p:$test=true" -p:HostedMacTest=false --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             Copy-Item "$bundle/peer" "artifacts/$test/peer" -Recurse
           }
@@ -155,7 +174,7 @@ jobs:
       - name: Check release version
         shell: bash
         run: |
-          version=$(dotnet msbuild src/WatchTogether.Desktop/WatchTogether.Desktop.csproj -getProperty:Version | tr -d '\r')
+          version=$(dotnet msbuild src/SideRow.Desktop/SideRow.Desktop.csproj -getProperty:Version | tr -d '\r')
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Expected release tag v$version"
             exit 1
@@ -189,9 +208,9 @@ jobs:
         with:
           name: release-macOS
           path: |
-            artifacts/WatchTogether-*.zip
-            artifacts/WatchTogether-*.dmg
-            artifacts/WatchTogether-*.sha256
+            artifacts/SideRow-*.zip
+            artifacts/SideRow-*.dmg
+            artifacts/SideRow-*.sha256
           if-no-files-found: error
       - name: Install FFmpeg for playback fixtures
         shell: bash
@@ -204,16 +223,16 @@ jobs:
         run: |
           ./tests/New-PlaybackFixtures.ps1
           ./tests/Make-FormatFixtures.ps1
-          $bundle = 'artifacts/Watch Together.app'
+          $bundle = 'artifacts/SideRow.app'
           foreach ($test in 'SmokeTest','MuxUiTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r osx-arm64 --self-contained true "-p:$test=true" -p:HostedMacTest=true --no-restore -o "artifacts/$test"
+            dotnet publish src/SideRow.Desktop -c Release -r osx-arm64 --self-contained true "-p:$test=true" -p:HostedMacTest=true --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           ditto "$bundle/Contents/MacOS/vlc" artifacts/SmokeTest/vlc
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./artifacts/SmokeTest/WatchTogether.Desktop
+          ./artifacts/SmokeTest/SideRow.Desktop
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./artifacts/MuxUiTest/WatchTogether.Desktop tests/fixtures/sample.mkv $bundle
+          ./artifacts/MuxUiTest/SideRow.Desktop tests/fixtures/sample.mkv $bundle
           if ($LASTEXITCODE) { throw "Editor and icon checks exited with $LASTEXITCODE" }
           $log = Get-Content artifacts/smoke.log
           $log
@@ -223,9 +242,9 @@ jobs:
         timeout-minutes: 30
         run: |
           ./tests/New-EarlyFixtures.ps1
-          $bundle = 'artifacts/Watch Together.app/Contents/MacOS'
+          $bundle = 'artifacts/SideRow.app/Contents/MacOS'
           foreach ($test in 'RoomTest','GroupTest','SeasonTest','EarlyTest','EmbedTest') {
-            dotnet publish src/WatchTogether.Desktop -c Release -r osx-arm64 --self-contained true "-p:$test=true" -p:HostedMacTest=true --no-restore -o "artifacts/$test"
+            dotnet publish src/SideRow.Desktop -c Release -r osx-arm64 --self-contained true "-p:$test=true" -p:HostedMacTest=true --no-restore -o "artifacts/$test"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             foreach ($asset in 'peer','vlc') {
               New-Item -ItemType SymbolicLink -Path "artifacts/$test/$asset" -Target (Resolve-Path "$bundle/$asset").Path | Out-Null
@@ -277,7 +296,7 @@ jobs:
       - name: Verify installed and portable Windows runtimes
         shell: pwsh
         run: |
-          $version = (Get-ChildItem artifacts/WatchTogether-*-win-x64.zip).BaseName -replace '^WatchTogether-|-win-x64$', ''
+          $version = (Get-ChildItem artifacts/SideRow-*-win-x64.zip).BaseName -replace '^SideRow-|-win-x64$', ''
           ./tests/Test-WindowsPackages.ps1 -Version $version
 
   release:
@@ -304,8 +323,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          setup=(WatchTogether-*-win-x64-Setup.exe)
-          version=${setup[0]#WatchTogether-}
+          setup=(SideRow-*-win-x64-Setup.exe)
+          version=${setup[0]#SideRow-}
           version=${version%-win-x64-Setup.exe}
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag=v$version
@@ -316,36 +335,38 @@ jobs:
           fi
           files=()
           for suffix in win-x64-Setup.exe win-x64.zip macos-arm64.dmg macos-arm64.zip; do
-            file="WatchTogether-$version-$suffix"
+            file="SideRow-$version-$suffix"
             test -s "$file"
             sha256sum "$file" >> SHA256SUMS
             diff -u <(tail -1 SHA256SUMS) <(tr -d '\r' < "$file.sha256")
             files+=("$file")
           done
           cat > notes.md <<'EOF'
-          ## WatchTogether 5.3.1
+          ## SideRow 1.0.0
 
-          - Fixed `Invalid transfer metadata` errors when sending episodes or seasons from folders with more than 32 sidecar subtitle or audio files. Companion files are now deduplicated, validated, prioritized by preferred language, and capped safely per episode (32) and per season (1024 total files).
-          - Omitted `subOnly` on regular video and season transfer offers so `v5.3.1` rooms remain wire-compatible with `v5.2.0` peers.
-          - Kept the Room inspector scroll position stable when starting or cancelling transfers.
-          - Improved Windows in-app updates so background processes close cleanly, the installer runs with a compact silent progress bar (no setup wizard prompts), and WatchTogether relaunches automatically when finished.
+          Initial release of SideRow, a desktop video player for Windows and Apple Silicon macOS with direct peer-to-peer room sync, file transfer, and subtitle editing.
+
+          - Direct peer-to-peer rooms using `SR1-` invites (compact and full formats) over `siderow/1`, with host approval, room rosters, playback sync, and optional custom HTTPS relay support.
+          - Verified file and season transfers over `siderow/files/1` with resumable 4 MiB chunks, optional upload caps, standalone subtitle sharing, and organized `SideRow/Movies` and `SideRow/Series` download folders.
+          - Early playback during transfers and built-in subtitle/audio muxing via the bundled `subbs-core` helper (using optional user-installed FFmpeg and ffprobe).
+          - Windows per-user installer with automatic silent relaunch on updates, portable ZIP, and optional MSIX packaging when Store identity settings are configured.
 
           ---
 
-          Both Windows packages now include the Microsoft Visual C++ runtime required by Iroh networking and the subtitle helper. FFmpeg and ffprobe remain optional downloads for editing and embedding subtitles.
+          Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. FFmpeg and ffprobe are optional downloads for editing and embedding subtitles.
 
           Run the per-user Windows installer or extract the portable ZIP. On Apple Silicon, open the DMG or extract the ZIP.
 
-          Check your download against the matching filename in SHA256SUMS.
+          Verify downloads against the matching entry in `SHA256SUMS`.
 
           > [!NOTE]
           > **First-launch security warnings:** Releases are currently unsigned, so your OS will show a one-time warning.
-          > - **macOS:** Drag **WatchTogether** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/Watch Together.app"`).
+          > - **macOS:** Drag **SideRow** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/SideRow.app"`).
           > - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}" SHA256SUMS
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft=false --prerelease=false --title "WatchTogether $version" --notes-file notes.md
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft=false --prerelease=false --title "SideRow $version" --notes-file notes.md
           else
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" --title "WatchTogether $version" --notes-file notes.md "${files[@]}" SHA256SUMS
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --target "$GITHUB_SHA" --title "SideRow $version" --notes-file notes.md "${files[@]}" SHA256SUMS
           fi

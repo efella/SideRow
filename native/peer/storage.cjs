@@ -8,8 +8,8 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const digest = s => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
 const sizeOf = (file,i) => Math.min(CHUNK,file.size-i*CHUNK);
 function requireOk(ok, reason='Invalid transfer metadata') { if (!ok) throw Error(reason); }
-const MARKER_FILE='.watchtogether-library.json';
-const MARKER_CONTENT=JSON.stringify({app:'WatchTogether',version:1})+'\n';
+const MARKER_FILE='.siderow-library.json';
+const MARKER_CONTENT=JSON.stringify({app:'SideRow',version:1})+'\n';
 const videoTypes=new Map([
   ['.mp4','video/mp4'],['.mkv','video/x-matroska'],['.mov','video/quicktime'],
   ['.m4v','video/mp4'],['.webm','video/webm'],['.avi','video/x-msvideo'],['.ts','video/mp2t']
@@ -267,7 +267,7 @@ async function isValidMarker(dir) {
     const stat=await metadata(markerPath);
     if(!stat || !stat.isFile() || stat.size>4096) return false;
     const raw=JSON.parse(await fs.readFile(markerPath,'utf8'));
-    return raw?.app==='WatchTogether';
+    return raw?.app==='SideRow';
   } catch { return false; }
 }
 async function writeMarker(dir) {
@@ -292,8 +292,8 @@ async function ensureSafeDir(base,segments) {
 async function resolveManagedRoot(chosenDir,{create=false}={}) {
   const base=await fs.realpath(chosenDir);
   if(await isValidMarker(base)) return base;
-  const candidates=['WatchTogether','WatchTogether-Downloads'];
-  for(let n=2;n<=99;n++) candidates.push(`WatchTogether-${n}`);
+  const candidates=['SideRow','SideRow-Downloads'];
+  for(let n=2;n<=99;n++) candidates.push(`SideRow-${n}`);
   for(const name of candidates) {
     const candidate=path.join(base,name);
     const stat=await metadata(candidate);
@@ -315,7 +315,7 @@ async function resolveManagedRoot(chosenDir,{create=false}={}) {
       return candidate;
     }
   }
-  throw Error('Could not create a non-colliding WatchTogether download folder');
+  throw Error('Could not create a non-colliding SideRow download folder');
 }
 async function fileMatchesHash(filePath,expectedSize,expectedHash) {
   const stat=await metadata(filePath);

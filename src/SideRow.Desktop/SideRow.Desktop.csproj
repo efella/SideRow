@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <DefineConstants Condition="'$(HostedMacTest)' == 'true'">$(DefineConstants);HOSTED_MAC_TEST</DefineConstants>
+    <ApplicationIcon>Assets\SideRow.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(RuntimeIdentifiers)' != '' And !$([System.String]::Copy('$(RuntimeIdentifiers)').Contains(';'))">$(RuntimeIdentifiers)</RuntimeIdentifier>
+    <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MuxUiTest)' == 'true'">
+    <StartupObject>SideRow.Desktop.MuxUiChecks</StartupObject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\SideRow.ico" />
+    <Compile Include="../../tests/WindowsIconCheck.cs;../../tests/MacIconCheck.cs" Condition="'$(SmokeTest)' == 'true' Or '$(MuxUiTest)' == 'true'" />
+    <Compile Include="../../tests/mux/MuxUiChecks.cs" Condition="'$(MuxUiTest)' == 'true'" />
+    <None Include="../../bin/subbs-core" Condition="$([MSBuild]::IsOSPlatform('OSX')) And Exists('../../bin/subbs-core')" Link="bin/subbs-core" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../bin/subbs-core.exe" Condition="Exists('../../bin/subbs-core.exe')" Link="bin/subbs-core.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Compile Include="../../tests/HostedMacVideo.cs" Condition="'$(HostedMacTest)' == 'true'" />
+    <Compile Include="../../tests/PlaybackSmoke.cs;../../tests/PolishChecks.cs;../../tests/UpdateChecks.cs" Condition="'$(SmokeTest)' == 'true'" />
+    <Compile Include="../../tests/EpisodeChecks.cs;../../tests/Pass2Checks.cs;../../tests/AssChecks.cs;../../tests/FingerprintChecks.cs;../../tests/FormatChecks.cs;../../tests/SubtitleCacheChecks.cs;../../tests/DiscordChecks.cs;../../tests/Phase1Checks.cs;../../tests/Phase2Checks.cs" Condition="'$(SmokeTest)' == 'true'" />
+    <Compile Include="../../tests/mux/EmbedTransferSmoke.cs" Condition="'$(EmbedTest)' == 'true'" />
+    <Compile Include="../../tests/GroupSmoke.cs" Condition="'$(GroupTest)' == 'true'" />
+    <Compile Include="../../tests/RoomSmoke.cs" Condition="'$(RoomTest)' == 'true'" />
+    <Compile Include="../../tests/SeasonSmoke.cs" Condition="'$(SeasonTest)' == 'true'" />
+    <Compile Include="../../tests/EarlySmoke.cs" Condition="'$(EarlyTest)' == 'true'" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.13" />
+    <PackageReference Include="LibVLCSharp.Avalonia" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win', System.StringComparison.OrdinalIgnoreCase)) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))" />
+  </ItemGroup>
+</Project>

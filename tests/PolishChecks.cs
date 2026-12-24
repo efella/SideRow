@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class PolishChecks
 {
@@ -8,8 +8,8 @@ internal static class PolishChecks
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Require(request.RequestUri?.AbsoluteUri == "https://api.github.com/repos/efella/WatchTogether/releases/latest", "latest release endpoint");
-            Require(request.Headers.UserAgent.ToString() == "WatchTogether/" + UpdateChecker.CurrentVersion &&
+            Require(request.RequestUri?.AbsoluteUri == "https://api.github.com/repos/efella/SideRow/releases/latest", "latest release endpoint");
+            Require(request.Headers.UserAgent.ToString() == "SideRow/" + UpdateChecker.CurrentVersion &&
                 request.Headers.Accept.ToString() == "application/vnd.github+json", "release headers");
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
         }
@@ -27,7 +27,7 @@ internal static class PolishChecks
         foreach (var version in new[] { "v5.0.0-beta.1", "v5.1.0-rc.1", "v5.0.0", "4.9.9", "v5.0", "invalid" })
             Require(!UpdateChecker.IsNewer("5.0.0", version), version);
 
-        const string root = "https://github.com/efella/WatchTogether/releases/";
+        const string root = "https://github.com/efella/SideRow/releases/";
         foreach (var url in new[] { null, "https://example.org/", root + "../issues", root.TrimEnd('/') + "-fake/tag", "file:///local" })
             Require(UpdateChecker.ReleaseUrl(url).AbsoluteUri == root + "latest", "untrusted release link");
         Require(UpdateChecker.ReleaseUrl(root + "tag/v5.0.1").AbsoluteUri == root + "tag/v5.0.1", "valid release link");

@@ -6,7 +6,7 @@ const {randomBytes}=require('node:crypto');
 const {createPreview}=require('./preview.cjs');
 const {advance,prepareSeason,receiveSeason,LIMIT}=require('./season.cjs');
 const {CHUNK,MAX_SUBTITLE_SHARE_SIZE,validate,prepare,openStore,openSubtitleStore,order,sha,readAt,sizeOf,requireOk:check,safeName,safeSubtitleName}=require('./storage.cjs');
-const protocol=[...Buffer.from('watch-together/files/1')];
+const protocol=[...Buffer.from('siderow/files/1')];
 const slice=65536;
 const hex=s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s);
 const total=m=>m.files.reduce((n,f)=>n+f.size,0);
@@ -142,9 +142,7 @@ function createBulk(emit,control,settings) {
   }
   function announce(j) {
     if(!j.manifest || !online || j!==job) return;
-    const offerMsg={transient:!!(j.shared?.group||j.shared?.temporary||j.subOnly),name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start};
-    if(j.subOnly) offerMsg.subOnly=true;
-    signal(j,'offer',offerMsg);
+    signal(j,'offer',{transient:!!(j.shared?.group||j.shared?.temporary||j.subOnly),subOnly:!!j.subOnly,name:j.name,total:j.size??total(j.manifest),subs:j.subs,paused:!!j.paused,count:j.count,start:j.start});
     report(j,'offered',j.subOnly?'Sharing subtitle…':'Waiting for your partner to choose a folder.');
   }
   async function offer(cmd) {

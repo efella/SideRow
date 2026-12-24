@@ -1,4 +1,4 @@
-using WatchTogether.Desktop;
+using SideRow.Desktop;
 using static DependencyChecks;
 
 internal static class ReplacementChecks

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class MuxUiChecks
 {

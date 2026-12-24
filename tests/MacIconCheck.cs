@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Xml.Linq;
 using SkiaSharp;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class MacIconCheck
 {
@@ -14,16 +14,17 @@ internal static class MacIconCheck
             .ElementsAfterSelf().First().Value;
         var version = typeof(App).Assembly.GetName().Version!.ToString(3);
         if (Value("CFBundleShortVersionString") != version ||
-            Value("CFBundleExecutable") != "WatchTogether.Desktop" ||
+            Value("CFBundleIdentifier") != "com.efella.siderow" ||
+            Value("CFBundleExecutable") != "SideRow.Desktop" ||
             !File.Exists(Path.Combine(contents, "MacOS", Value("CFBundleExecutable"))) ||
-            Value("CFBundleIconFile") != "WatchTogether.icns")
-            throw new Exception($"Incorrect bundle metadata for WatchTogether {version}");
+            Value("CFBundleIconFile") != "SideRow.icns")
+            throw new Exception($"Incorrect bundle metadata for SideRow {version}");
 
         var icon = Path.Combine(contents, "Resources", Value("CFBundleIconFile"));
         var temp = Directory.CreateTempSubdirectory();
         try
         {
-            var set = Path.Combine(temp.FullName, "WatchTogether.iconset");
+            var set = Path.Combine(temp.FullName, "SideRow.iconset");
             using var process = Process.Start(new ProcessStartInfo("/usr/bin/iconutil")
                 { ArgumentList = { "-c", "iconset", icon, "-o", set } })!;
             process.WaitForExit();
@@ -39,7 +40,7 @@ internal static class MacIconCheck
                     image.GetPixel(pixels / 2, pixels / 8).Red > 70)
                     throw new Exception("Invalid app mark in " + file);
             }
-            Console.WriteLine($"Verified WatchTogether {version} bundle and all ten icon representations");
+            Console.WriteLine($"Verified SideRow {version} bundle and all ten icon representations");
         }
         finally { temp.Delete(true); }
     }

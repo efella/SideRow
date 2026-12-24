@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class DiscordChecks
 {
@@ -73,7 +73,7 @@ internal static class DiscordChecks
         }
     }
 
-    private static string EncodeWt1(string roomHex, string keyHex, long expiresMs, string? relay = null, string[]? addrs = null)
+    private static string EncodeFullInvite(string roomHex, string keyHex, long expiresMs, string? relay = null, string[]? addrs = null)
     {
         var obj = new JsonObject
         {
@@ -87,7 +87,7 @@ internal static class DiscordChecks
             obj["relay"] = relay;
         var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(obj.ToJsonString()))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        return "WT1-" + b64;
+        return "SR1-" + b64;
     }
 
     internal static async Task Run()
@@ -234,9 +234,9 @@ internal static class DiscordChecks
         await DiscordIpcFrame.WriteAsync(
             s2c,
             DiscordIpcOpcode.Frame,
-            Encoding.UTF8.GetBytes("""{"cmd":"DISPATCH","evt":"ACTIVITY_JOIN","data":{"secret":"WT2-testsecret"}}"""),
+            Encoding.UTF8.GetBytes("""{"cmd":"DISPATCH","evt":"ACTIVITY_JOIN","data":{"secret":"SR1-testsecret"}}"""),
             CancellationToken.None);
-        Require(await joinedSecret.Task.WaitAsync(TimeSpan.FromSeconds(3)) == "WT2-testsecret", "ACTIVITY_JOIN event");
+        Require(await joinedSecret.Task.WaitAsync(TimeSpan.FromSeconds(3)) == "SR1-testsecret", "ACTIVITY_JOIN event");
 
         await DiscordIpcFrame.WriteAsync(
             s2c,
@@ -323,9 +323,9 @@ internal static class DiscordChecks
         var keyHex = new string('b', 64);
         var nowMs = 1_750_000_000_000L;
         var expiresMs = nowMs + 600_000L;
-        var wt1 = EncodeWt1(roomHex, keyHex, expiresMs);
-        var compact = DiscordInviteCodec.TryCompactFromWt1(wt1, local: false);
-        Require(compact.Wt2Code is { Length: 96 }, "compact wt2 ready for payload tests");
+        var fullInvite = EncodeFullInvite(roomHex, keyHex, expiresMs);
+        var compact = DiscordInviteCodec.TryCompact(fullInvite, local: false);
+        Require(compact.CompactCode is { Length: 96 }, "compact SR1 invite ready for payload tests");
 
         // Off clears activity
         var off = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
@@ -355,7 +355,7 @@ internal static class DiscordChecks
             Require(!json.Contains("VerySecret", StringComparison.OrdinalIgnoreCase) &&
                     !json.Contains("TopSecret", StringComparison.OrdinalIgnoreCase),
                 "ActivityOnly zero title leak");
-            Require(act.LargeImage == "app_logo" && act.LargeText == "WatchTogether", "ActivityOnly large asset");
+            Require(act.LargeImage == "app_logo" && act.LargeText == "SideRow", "ActivityOnly large asset");
         }
 
         // ActivityOnly series count variations
@@ -405,9 +405,9 @@ internal static class DiscordChecks
         // Full playing series with host invite -> type 0, instance: true, party, secrets.join, zero nulls
         var series = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.Full, true, "[Group] My.Show.S01E02.Pilot.WEB-DL-NTb.mkv", true, false, false, false,
-            10_000, 120_000, 1.5, true, true, roomHex, 2, 8, true, compact.Wt2Code, expiresMs, nowMs))!;
+            10_000, 120_000, 1.5, true, true, roomHex, 2, 8, true, compact.CompactCode, expiresMs, nowMs))!;
         Require(series.Type == 0 && series.Instance, "type 0 and instance=true when secrets.join attached");
-        Require(series.JoinSecret == compact.Wt2Code, "secrets.join attached");
+        Require(series.JoinSecret == compact.CompactCode, "secrets.join attached");
         Require(series.Details == "My Show" && series.State == "S01E02 · Pilot", "series playing labels");
         Require(series.SmallImage == "play" && series.SmallText == "1.5×", "series rate small_text");
         Require(series.PartyId is { Length: 32 } && !series.PartyId.Contains(keyHex, StringComparison.OrdinalIgnoreCase) &&
@@ -416,13 +416,13 @@ internal static class DiscordChecks
         var hostJson = series.ToJsonObject();
         RequireNoNullProperties(hostJson, "hostInvite");
         Require(hostJson["instance"]!.GetValue<bool>() && hostJson["type"]!.GetValue<int>() == 0 &&
-                hostJson["party"] is JsonObject && hostJson["secrets"]!["join"]!.GetValue<string>() == compact.Wt2Code,
+                hostJson["party"] is JsonObject && hostJson["secrets"]!["join"]!.GetValue<string>() == compact.CompactCode,
             "host SET_ACTIVITY JSON contains instance, type 0, party, secrets.join");
 
         // Full series with season & episode counts
         var fullMulti = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.Full, true, "[Group] My.Show.S01E02.Pilot.WEB-DL-NTb.mkv", true, false, false, false,
-            10_000, 120_000, 1.0, true, false, roomHex, 2, 8, true, compact.Wt2Code, expiresMs, nowMs,
+            10_000, 120_000, 1.0, true, false, roomHex, 2, 8, true, compact.CompactCode, expiresMs, nowMs,
             EpisodeIndex: 2, EpisodeCount: 12, SeasonNumber: 1, SeasonCount: 3))!;
         Require(fullMulti.Type == 3 && !fullMulti.Instance && fullMulti.JoinSecret == null, "guest never publishes join secret");
         Require(fullMulti.State == "S1/3 · E2/12 · Pilot", $"fullMulti got '{fullMulti.State}'");
@@ -437,7 +437,7 @@ internal static class DiscordChecks
         // Full paused -> omit timestamps, pause small icon
         var pausedSeries = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.Full, true, "[Group] My.Show.S01E02.Pilot.WEB-DL-NTb.mkv", false, true, false, false,
-            10_000, 120_000, 1.0, true, true, roomHex, 2, 8, false, compact.Wt2Code, expiresMs, nowMs))!;
+            10_000, 120_000, 1.0, true, true, roomHex, 2, 8, false, compact.CompactCode, expiresMs, nowMs))!;
         Require(pausedSeries.Type == 3 && !pausedSeries.Instance && pausedSeries.JoinSecret == null, "no secret when allowInvites=false");
         Require(pausedSeries.StartUnix == null && pausedSeries.EndUnix == null, "omit timestamps on pause");
         Require(pausedSeries.State == "Paused · S01E02 · Pilot" && pausedSeries.SmallImage == "pause",
@@ -446,7 +446,7 @@ internal static class DiscordChecks
         // Full buffering & room full -> omit timestamps, secrets, instance, type 3
         var holding = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.Full, true, "Dune.2021.mkv", true, false, true, false,
-            10_000, 120_000, 1.0, true, true, roomHex, 8, 8, true, compact.Wt2Code, expiresMs, nowMs))!;
+            10_000, 120_000, 1.0, true, true, roomHex, 8, 8, true, compact.CompactCode, expiresMs, nowMs))!;
         Require(holding.StartUnix == null && holding.EndUnix == null && holding.State == "Buffering", "buffering omits timestamps");
         Require(holding.Type == 3 && !holding.Instance && holding.JoinSecret == null, "no join secret when room full");
         RequireNoNullProperties(holding.ToJsonObject(), "fullRoom");
@@ -454,7 +454,7 @@ internal static class DiscordChecks
         // Expired invite drops secret and reverts to type 3
         var expiredSecret = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.Full, true, "Dune.2021.mkv", true, false, false, false,
-            10_000, 120_000, 1.0, true, true, roomHex, 2, 8, true, compact.Wt2Code, nowMs - 1000, nowMs))!;
+            10_000, 120_000, 1.0, true, true, roomHex, 2, 8, true, compact.CompactCode, nowMs - 1000, nowMs))!;
         Require(expiredSecret.Type == 3 && !expiredSecret.Instance && expiredSecret.JoinSecret == null, "expired invite drops secret");
 
         // Lobby and idle
@@ -477,65 +477,75 @@ internal static class DiscordChecks
         var expiresMs = nowMs + 600_000L;
 
         // Default relay -> exact 69 bytes -> exact 96 chars
-        var wt1Default = EncodeWt1(roomHex, keyHex, expiresMs);
-        var defaultRes = DiscordInviteCodec.TryCompactFromWt1(wt1Default, local: false);
-        Require(defaultRes.Reason == DiscordInviteUnavailableReason.None && defaultRes.Wt2Code is { Length: 96 },
-            $"default WT2 length expected 96, got {defaultRes.Wt2Code?.Length}");
-        Require(DiscordInviteCodec.TryValidate(defaultRes.Wt2Code, nowMs, out var validDefault) &&
+        var fullDefault = EncodeFullInvite(roomHex, keyHex, expiresMs);
+        var defaultRes = DiscordInviteCodec.TryCompact(fullDefault, local: false);
+        Require(defaultRes.Reason == DiscordInviteUnavailableReason.None && defaultRes.CompactCode is { Length: 96 },
+            $"default compact SR1 length expected 96, got {defaultRes.CompactCode?.Length}");
+        Require(DiscordInviteCodec.TryValidate(defaultRes.CompactCode, nowMs, out var validDefault) &&
                 validDefault!.RoomId == roomHex && validDefault.Relay == "" && validDefault.IsCompact,
-            "validate default WT2");
-        Require(!DiscordInviteCodec.TryValidate(defaultRes.Wt2Code, expiresMs + 1000), "reject expired WT2");
+            "validate default compact SR1");
+        Require(DiscordInviteCodec.TryValidate(fullDefault, nowMs, out var validFull) &&
+                validFull!.RoomId == roomHex && validFull.Relay == "" && !validFull.IsCompact,
+            "validate default full SR1");
+        Require(!DiscordInviteCodec.TryValidate(defaultRes.CompactCode, expiresMs + 1000), "reject expired compact SR1");
 
         // Short custom HTTPS relay (<= 23 bytes)
-        var wt1Https = EncodeWt1(roomHex, keyHex, expiresMs, "https://r.example.com/");
-        var httpsRes = DiscordInviteCodec.TryCompactFromWt1(wt1Https, local: false);
+        var fullHttps = EncodeFullInvite(roomHex, keyHex, expiresMs, "https://r.example.com/");
+        var httpsRes = DiscordInviteCodec.TryCompact(fullHttps, local: false);
         Require(httpsRes.Reason == DiscordInviteUnavailableReason.None &&
-                httpsRes.Wt2Code is { Length: > 96 and <= 128 },
-            "short HTTPS custom relay WT2");
-        Require(DiscordInviteCodec.TryValidate(httpsRes.Wt2Code, nowMs, out var validHttps) &&
+                httpsRes.CompactCode is { Length: > 96 and <= 128 },
+            "short HTTPS custom relay compact SR1");
+        Require(DiscordInviteCodec.TryValidate(httpsRes.CompactCode, nowMs, out var validHttps) &&
                 validHttps!.Relay == "https://r.example.com/",
             "round-trip HTTPS custom relay");
 
         // Short custom HTTP loopback relay
-        var wt1Loop = EncodeWt1(roomHex, keyHex, expiresMs, "http://127.0.0.1:3340/");
-        var loopRes = DiscordInviteCodec.TryCompactFromWt1(wt1Loop, local: false);
+        var fullLoop = EncodeFullInvite(roomHex, keyHex, expiresMs, "http://127.0.0.1:3340/");
+        var loopRes = DiscordInviteCodec.TryCompact(fullLoop, local: false);
         Require(loopRes.Reason == DiscordInviteUnavailableReason.None &&
-                loopRes.Wt2Code is { Length: > 96 and <= 128 },
-            "short HTTP loopback relay WT2");
-        Require(DiscordInviteCodec.TryValidate(loopRes.Wt2Code, nowMs, out var validLoop) &&
+                loopRes.CompactCode is { Length: > 96 and <= 128 },
+            "short HTTP loopback relay compact SR1");
+        Require(DiscordInviteCodec.TryValidate(loopRes.CompactCode, nowMs, out var validLoop) &&
                 validLoop!.Relay == "http://127.0.0.1:3340/",
             "round-trip HTTP loopback relay");
 
         // Custom relay > 23 UTF-8 bytes -> null / CustomRelayTooLong
-        var wt1TooLong = EncodeWt1(roomHex, keyHex, expiresMs, "https://very-long-relay-host.example.com/");
-        var tooLongRes = DiscordInviteCodec.TryCompactFromWt1(wt1TooLong, local: false);
-        Require(tooLongRes.Wt2Code is null && tooLongRes.Reason == DiscordInviteUnavailableReason.CustomRelayTooLong,
+        var fullTooLong = EncodeFullInvite(roomHex, keyHex, expiresMs, "https://very-long-relay-host.example.com/");
+        var tooLongRes = DiscordInviteCodec.TryCompact(fullTooLong, local: false);
+        Require(tooLongRes.CompactCode is null && tooLongRes.Reason == DiscordInviteUnavailableReason.CustomRelayTooLong,
             "reject >23-byte custom relay");
 
         // Local-only -> null / LocalOnly
-        var localRes = DiscordInviteCodec.TryCompactFromWt1(wt1Default, local: true);
-        Require(localRes.Wt2Code is null && localRes.Reason == DiscordInviteUnavailableReason.LocalOnly,
+        var localRes = DiscordInviteCodec.TryCompact(fullDefault, local: true);
+        Require(localRes.CompactCode is null && localRes.Reason == DiscordInviteUnavailableReason.LocalOnly,
             "local-only returns null");
 
-        // Corrupt WT2 rejected
-        Require(!DiscordInviteCodec.TryValidate("WT2-invalid!!!", nowMs), "reject corrupt chars");
-        Require(!DiscordInviteCodec.TryValidate(defaultRes.Wt2Code![..^4], nowMs), "reject truncated WT2");
-        Require(!DiscordInviteCodec.TryValidate("WT2-" + new string('A', 125), nowMs), "reject oversized WT2");
+        // Legacy pre-rebrand invite prefixes rejected
+        var legacyBody = fullDefault[4..];
+        var legacyCompactBody = defaultRes.CompactCode![4..];
+        Require(!DiscordInviteCodec.TryValidate("WT" + "1-" + legacyBody, nowMs), "reject legacy prefix 1");
+        Require(!DiscordInviteCodec.TryValidate("WT" + "2-" + legacyCompactBody, nowMs), "reject legacy prefix 2");
+        Require(DiscordInviteCodec.TryCompact("WT" + "1-" + legacyBody, local: false).Reason == DiscordInviteUnavailableReason.InvalidInvite,
+            "TryCompact rejects legacy prefix 1");
 
-        // Redaction hides WT1- and WT2-
-        var redacted = DiscordInviteCodec.Redact($"err {wt1Default} and {defaultRes.Wt2Code}");
-        Require(!redacted.Contains(wt1Default[4..], StringComparison.Ordinal) &&
-                !redacted.Contains(defaultRes.Wt2Code![4..], StringComparison.Ordinal) &&
-                redacted.Contains("WT1-[redacted]", StringComparison.Ordinal) &&
-                redacted.Contains("WT2-[redacted]", StringComparison.Ordinal),
-            "redact WT1 and WT2");
+        // Corrupt SR1 rejected
+        Require(!DiscordInviteCodec.TryValidate("SR1-invalid!!!", nowMs), "reject corrupt chars");
+        Require(!DiscordInviteCodec.TryValidate(defaultRes.CompactCode![..^4], nowMs), "reject truncated SR1");
+        Require(!DiscordInviteCodec.TryValidate("SR1-" + new string('A', 125), nowMs), "reject oversized compact SR1");
+
+        // Redaction hides SR1- full and compact
+        var redacted = DiscordInviteCodec.Redact($"err {fullDefault} and {defaultRes.CompactCode}");
+        Require(!redacted.Contains(fullDefault[4..], StringComparison.Ordinal) &&
+                !redacted.Contains(defaultRes.CompactCode![4..], StringComparison.Ordinal) &&
+                redacted.Contains("SR1-[redacted]", StringComparison.Ordinal),
+            "redact SR1");
     }
 
     private static void CheckRateLimiter()
     {
         var limiter = new DiscordPresenceRateLimiter();
         var baseActivity = new DiscordActivityPayload(
-            3, "Dune (2021)", "Watching solo", 1000, 2000, "app_logo", "WatchTogether",
+            3, "Dune (2021)", "Watching solo", 1000, 2000, "app_logo", "SideRow",
             "play", "Playing", null, null, null, null);
 
         Require(limiter.Submit(baseActivity, 0, immediate: true) == 0, "immediate first send");

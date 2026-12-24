@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {

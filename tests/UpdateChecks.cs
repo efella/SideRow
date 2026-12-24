@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class UpdateChecks
 {
@@ -56,29 +56,30 @@ internal static class UpdateChecks
         await CheckLoopbackDownloadAndVerification();
         await CheckSwapScriptsAndDryRuns();
         await CheckWindowsInstallerArgumentsAndHandoff();
+        CheckStorePackageMode();
     }
 
     private static async Task CheckSha256SumsParsingAndVerification()
     {
-        var tempDir = Directory.CreateTempSubdirectory("wt-sha-test-");
+        var tempDir = Directory.CreateTempSubdirectory("sr-sha-test-");
         try
         {
-            var data = Encoding.UTF8.GetBytes("Watch Together update payload check");
+            var data = Encoding.UTF8.GetBytes("SideRow update payload check");
             var hexLower = Convert.ToHexStringLower(SHA256.HashData(data));
             var hexUpper = hexLower.ToUpperInvariant();
             var expectedBytes = SHA256.HashData(data);
 
-            var payloadPath = Path.Combine(tempDir.FullName, "WatchTogether-6.0.0-win-x64.zip");
+            var payloadPath = Path.Combine(tempDir.FullName, "SideRow-6.0.0-win-x64.zip");
             await File.WriteAllBytesAsync(payloadPath, data);
 
             // Valid LF double-space
-            var lf = $"\n{hexLower}  WatchTogether-6.0.0-win-x64.zip\n{hexLower}  other.zip\n";
-            Require(UpdateInstaller.TryParseSha256Sums(lf, "WatchTogether-6.0.0-win-x64.zip", out var parsed, out _) &&
+            var lf = $"\n{hexLower}  SideRow-6.0.0-win-x64.zip\n{hexLower}  other.zip\n";
+            Require(UpdateInstaller.TryParseSha256Sums(lf, "SideRow-6.0.0-win-x64.zip", out var parsed, out _) &&
                 parsed.AsSpan().SequenceEqual(expectedBytes), "SHA256SUMS LF double-space");
 
             // Valid CRLF binary marker (*) + ./ prefix + uppercase hex
-            var crlf = $"  \r\n{hexUpper} *./WatchTogether-6.0.0-win-x64.zip\r\n";
-            Require(UpdateInstaller.TryParseSha256Sums(crlf, "WatchTogether-6.0.0-win-x64.zip", out parsed, out _) &&
+            var crlf = $"  \r\n{hexUpper} *./SideRow-6.0.0-win-x64.zip\r\n";
+            Require(UpdateInstaller.TryParseSha256Sums(crlf, "SideRow-6.0.0-win-x64.zip", out parsed, out _) &&
                 parsed.AsSpan().SequenceEqual(expectedBytes), "SHA256SUMS CRLF star ./");
 
             // File hash match & mismatch
@@ -88,19 +89,19 @@ internal static class UpdateChecks
             Require(!await UpdateInstaller.VerifyFileSha256Async(payloadPath, wrong, CancellationToken.None), "hash verify mismatch");
 
             // Missing asset
-            Require(!UpdateInstaller.TryParseSha256Sums($"{hexLower}  other.zip\n", "WatchTogether-6.0.0-win-x64.zip", out _, out _), "missing entry");
+            Require(!UpdateInstaller.TryParseSha256Sums($"{hexLower}  other.zip\n", "SideRow-6.0.0-win-x64.zip", out _, out _), "missing entry");
 
             // Duplicate asset
-            var dup = $"{hexLower}  WatchTogether-6.0.0-win-x64.zip\n{hexUpper} *WatchTogether-6.0.0-win-x64.zip\n";
-            Require(!UpdateInstaller.TryParseSha256Sums(dup, "WatchTogether-6.0.0-win-x64.zip", out _, out _), "duplicate entry");
+            var dup = $"{hexLower}  SideRow-6.0.0-win-x64.zip\n{hexUpper} *SideRow-6.0.0-win-x64.zip\n";
+            Require(!UpdateInstaller.TryParseSha256Sums(dup, "SideRow-6.0.0-win-x64.zip", out _, out _), "duplicate entry");
 
             // Traversal and invalid filenames rejected
-            var traversal = $"{hexLower}  ../WatchTogether-6.0.0-win-x64.zip\n" +
-                            $"{hexLower}  sub/WatchTogether-6.0.0-win-x64.zip\n" +
-                            $"{hexLower}  sub\\WatchTogether-6.0.0-win-x64.zip\n";
-            Require(!UpdateInstaller.TryParseSha256Sums(traversal, "WatchTogether-6.0.0-win-x64.zip", out _, out _), "traversal entries ignored");
-            Require(!UpdateInstaller.TryParseSha256Sums(lf, "../WatchTogether-6.0.0-win-x64.zip", out _, out _), "traversal expected filename");
-            Require(!UpdateInstaller.TryParseSha256Sums("abc123  WatchTogether-6.0.0-win-x64.zip\n", "WatchTogether-6.0.0-win-x64.zip", out _, out _), "bad hex length");
+            var traversal = $"{hexLower}  ../SideRow-6.0.0-win-x64.zip\n" +
+                            $"{hexLower}  sub/SideRow-6.0.0-win-x64.zip\n" +
+                            $"{hexLower}  sub\\SideRow-6.0.0-win-x64.zip\n";
+            Require(!UpdateInstaller.TryParseSha256Sums(traversal, "SideRow-6.0.0-win-x64.zip", out _, out _), "traversal entries ignored");
+            Require(!UpdateInstaller.TryParseSha256Sums(lf, "../SideRow-6.0.0-win-x64.zip", out _, out _), "traversal expected filename");
+            Require(!UpdateInstaller.TryParseSha256Sums("abc123  SideRow-6.0.0-win-x64.zip\n", "SideRow-6.0.0-win-x64.zip", out _, out _), "bad hex length");
         }
         finally
         {
@@ -115,17 +116,17 @@ internal static class UpdateChecks
           "draft": false,
           "prerelease": false,
           "tag_name": "v6.0.0",
-          "html_url": "https://github.com/efella/WatchTogether/releases/tag/v6.0.0",
+          "html_url": "https://github.com/efella/SideRow/releases/tag/v6.0.0",
           "assets": [
-            { "name": "SHA256SUMS", "browser_download_url": "https://github.com/efella/WatchTogether/releases/download/v6.0.0/SHA256SUMS", "size": 512 },
-            { "name": "WatchTogether-6.0.0-win-x64-Setup.exe", "browser_download_url": "https://github.com/efella/WatchTogether/releases/download/v6.0.0/WatchTogether-6.0.0-win-x64-Setup.exe", "size": 1000000 },
-            { "name": "WatchTogether-6.0.0-win-x64.zip", "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/WatchTogether-6.0.0-win-x64.zip", "size": 2000000 },
-            { "name": "WatchTogether-6.0.0-macos-arm64.zip", "browser_download_url": "https://github.com/efella/WatchTogether/releases/download/v6.0.0/WatchTogether-6.0.0-macos-arm64.zip", "size": 3000000 },
-            { "name": "http.zip", "browser_download_url": "http://github.com/efella/WatchTogether/releases/download/v6.0.0/http.zip", "size": 100 },
+            { "name": "SHA256SUMS", "browser_download_url": "https://github.com/efella/SideRow/releases/download/v6.0.0/SHA256SUMS", "size": 512 },
+            { "name": "SideRow-6.0.0-win-x64-Setup.exe", "browser_download_url": "https://github.com/efella/SideRow/releases/download/v6.0.0/SideRow-6.0.0-win-x64-Setup.exe", "size": 1000000 },
+            { "name": "SideRow-6.0.0-win-x64.zip", "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset/SideRow-6.0.0-win-x64.zip", "size": 2000000 },
+            { "name": "SideRow-6.0.0-macos-arm64.zip", "browser_download_url": "https://github.com/efella/SideRow/releases/download/v6.0.0/SideRow-6.0.0-macos-arm64.zip", "size": 3000000 },
+            { "name": "http.zip", "browser_download_url": "http://github.com/efella/SideRow/releases/download/v6.0.0/http.zip", "size": 100 },
             { "name": "evil.zip", "browser_download_url": "https://evil.example.com/evil.zip", "size": 100 },
             { "name": "fakehost.zip", "browser_download_url": "https://notgithubusercontent.com/fakehost.zip", "size": 100 },
             { "name": "userinfo.zip", "browser_download_url": "https://user:pass@github.com/userinfo.zip", "size": 100 },
-            { "name": "../escape.zip", "browser_download_url": "https://github.com/efella/WatchTogether/releases/download/v6.0.0/escape.zip", "size": 100 }
+            { "name": "../escape.zip", "browser_download_url": "https://github.com/efella/SideRow/releases/download/v6.0.0/escape.zip", "size": 100 }
           ]
         }
         """;
@@ -148,11 +149,12 @@ internal static class UpdateChecks
             release,
             OSPlatform.Windows,
             Architecture.X64,
-            @"C:\Program Files\Watch Together",
+            @"C:\Program Files\SideRow",
             fileExists: p => p.EndsWith("unins000.exe", StringComparison.OrdinalIgnoreCase),
-            isDirectoryWritable: _ => false);
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false);
         Require(winInstall.Kind == UpdateInstallKind.WindowsInstaller && winInstall.CanAutoUpdate &&
-            winInstall.PackageAsset?.Name == "WatchTogether-6.0.0-win-x64-Setup.exe" &&
+            winInstall.PackageAsset?.Name == "SideRow-6.0.0-win-x64-Setup.exe" &&
             winInstall.ChecksumsAsset?.Name == "SHA256SUMS", "windows installer plan");
 
         // Windows portable writable
@@ -160,11 +162,12 @@ internal static class UpdateChecks
             release,
             OSPlatform.Windows,
             Architecture.X64,
-            @"D:\Apps\WatchTogether",
-            fileExists: p => p.EndsWith("WatchTogether.Desktop.exe", StringComparison.OrdinalIgnoreCase),
-            isDirectoryWritable: _ => true);
+            @"D:\Apps\SideRow",
+            fileExists: p => p.EndsWith("SideRow.Desktop.exe", StringComparison.OrdinalIgnoreCase),
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
         Require(winPortable.Kind == UpdateInstallKind.WindowsPortable && winPortable.CanAutoUpdate &&
-            winPortable.PackageAsset?.Name == "WatchTogether-6.0.0-win-x64.zip" &&
+            winPortable.PackageAsset?.Name == "SideRow-6.0.0-win-x64.zip" &&
             !string.IsNullOrEmpty(winPortable.Subtext), "windows portable writable plan");
 
         // Windows portable read-only
@@ -172,9 +175,10 @@ internal static class UpdateChecks
             release,
             OSPlatform.Windows,
             Architecture.X64,
-            @"C:\Locked\WatchTogether",
-            fileExists: p => p.EndsWith("WatchTogether.Desktop.exe", StringComparison.OrdinalIgnoreCase),
-            isDirectoryWritable: _ => false);
+            @"C:\Locked\SideRow",
+            fileExists: p => p.EndsWith("SideRow.Desktop.exe", StringComparison.OrdinalIgnoreCase),
+            isDirectoryWritable: _ => false,
+            isStorePackaged: false);
         Require(winReadOnly.Kind == UpdateInstallKind.WindowsPortableReadOnly && !winReadOnly.CanAutoUpdate &&
             winReadOnly.Subtext?.Contains("read-only", StringComparison.OrdinalIgnoreCase) == true, "windows portable read-only plan");
 
@@ -183,12 +187,13 @@ internal static class UpdateChecks
             release,
             OSPlatform.OSX,
             Architecture.Arm64,
-            "/Applications/Watch Together.app/Contents/MacOS/",
+            "/Applications/SideRow.app/Contents/MacOS/",
             fileExists: _ => true,
-            isDirectoryWritable: _ => true);
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
         Require(macPlan.Kind == UpdateInstallKind.MacAppBundle && macPlan.CanAutoUpdate &&
-            macPlan.PackageAsset?.Name == "WatchTogether-6.0.0-macos-arm64.zip" &&
-            macPlan.TargetPath == "/Applications/Watch Together.app" &&
+            macPlan.PackageAsset?.Name == "SideRow-6.0.0-macos-arm64.zip" &&
+            macPlan.TargetPath == "/Applications/SideRow.app" &&
             macPlan.Subtext?.Contains("macOS", StringComparison.Ordinal) == true, "macOS arm64 plan");
 
         // macOS x64 unsupported
@@ -196,9 +201,10 @@ internal static class UpdateChecks
             release,
             OSPlatform.OSX,
             Architecture.X64,
-            "/Applications/Watch Together.app/Contents/MacOS/",
+            "/Applications/SideRow.app/Contents/MacOS/",
             fileExists: _ => true,
-            isDirectoryWritable: _ => true);
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
         Require(macX64.Kind == UpdateInstallKind.Unsupported && !macX64.CanAutoUpdate, "macOS x64 unsupported");
 
         // Missing SHA256SUMS falls back
@@ -207,9 +213,10 @@ internal static class UpdateChecks
             noSums,
             OSPlatform.Windows,
             Architecture.X64,
-            @"C:\Program Files\Watch Together",
+            @"C:\Program Files\SideRow",
             fileExists: p => p.EndsWith("unins000.exe", StringComparison.OrdinalIgnoreCase),
-            isDirectoryWritable: _ => true);
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
         Require(!noSumsPlan.CanAutoUpdate, "missing SHA256SUMS disables auto-update");
 
         // Missing platform asset falls back
@@ -218,43 +225,44 @@ internal static class UpdateChecks
             onlySums,
             OSPlatform.OSX,
             Architecture.Arm64,
-            "/Applications/Watch Together.app/Contents/MacOS/",
+            "/Applications/SideRow.app/Contents/MacOS/",
             fileExists: _ => true,
-            isDirectoryWritable: _ => true);
+            isDirectoryWritable: _ => true,
+            isStorePackaged: false);
         Require(!noAssetPlan.CanAutoUpdate, "missing macOS asset disables auto-update");
     }
 
     private static void CheckMacEligibilityAndPlist()
     {
-        var ok = UpdateInstaller.EvaluateMacBundleLocation("/Applications/Watch Together.app/Contents/MacOS/", _ => true);
-        Require(ok.Eligible && ok.BundlePath == "/Applications/Watch Together.app" && ok.ParentDirectory == "/Applications", "mac eligible /Applications");
+        var ok = UpdateInstaller.EvaluateMacBundleLocation("/Applications/SideRow.app/Contents/MacOS/", _ => true);
+        Require(ok.Eligible && ok.BundlePath == "/Applications/SideRow.app" && ok.ParentDirectory == "/Applications", "mac eligible /Applications");
 
-        var dmg = UpdateInstaller.EvaluateMacBundleLocation("/Volumes/Watch Together/Watch Together.app/Contents/MacOS/", _ => true);
+        var dmg = UpdateInstaller.EvaluateMacBundleLocation("/Volumes/SideRow/SideRow.app/Contents/MacOS/", _ => true);
         Require(!dmg.Eligible && dmg.Reason == "mounted-volume", "mac reject /Volumes/");
 
         var transloc = UpdateInstaller.EvaluateMacBundleLocation(
-            "/private/var/folders/ab/cd/T/AppTranslocation/12345678-ABCD/d/Watch Together.app/Contents/MacOS/",
+            "/private/var/folders/ab/cd/T/AppTranslocation/12345678-ABCD/d/SideRow.app/Contents/MacOS/",
             _ => true);
         Require(!transloc.Eligible && transloc.Reason == "translocation", "mac reject AppTranslocation");
 
-        var dev = UpdateInstaller.EvaluateMacBundleLocation("/Users/dev/WatchTogether/bin/Release/net10.0/osx-arm64/", _ => true);
+        var dev = UpdateInstaller.EvaluateMacBundleLocation("/Users/dev/SideRow/bin/Release/net10.0/osx-arm64/", _ => true);
         Require(!dev.Eligible && dev.Reason == "not-bundle", "mac reject dev path");
 
         var roParent = UpdateInstaller.EvaluateMacBundleLocation(
-            "/Applications/Watch Together.app/Contents/MacOS/",
+            "/Applications/SideRow.app/Contents/MacOS/",
             dir => dir != "/Applications");
         Require(!roParent.Eligible && roParent.Reason == "read-only", "mac reject read-only parent");
 
         var roBundle = UpdateInstaller.EvaluateMacBundleLocation(
-            "/Applications/Watch Together.app/Contents/MacOS/",
-            dir => dir != "/Applications/Watch Together.app");
+            "/Applications/SideRow.app/Contents/MacOS/",
+            dir => dir != "/Applications/SideRow.app");
         Require(!roBundle.Eligible && roBundle.Reason == "read-only", "mac reject read-only bundle");
 
         const string plist = """
             <?xml version="1.0" encoding="UTF-8"?>
             <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
             <plist version="1.0"><dict>
-            <key>CFBundleExecutable</key><string>WatchTogether.Desktop</string>
+            <key>CFBundleExecutable</key><string>SideRow.Desktop</string>
             <key>CFBundleShortVersionString</key><string>6.0.0</string>
             </dict></plist>
             """;
@@ -319,13 +327,13 @@ internal static class UpdateChecks
                             {
                                 case "/sums-valid":
                                     {
-                                        var body = Encoding.UTF8.GetBytes($"{validHash}  WatchTogether-6.0.0-win-x64.zip\n");
+                                        var body = Encoding.UTF8.GetBytes($"{validHash}  SideRow-6.0.0-win-x64.zip\n");
                                         await WriteBytesAsync($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n", body);
                                         break;
                                     }
                                 case "/sums-wrong":
                                     {
-                                        var body = Encoding.UTF8.GetBytes($"{wrongHash}  WatchTogether-6.0.0-win-x64.zip\n");
+                                        var body = Encoding.UTF8.GetBytes($"{wrongHash}  SideRow-6.0.0-win-x64.zip\n");
                                         await WriteBytesAsync($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n", body);
                                         break;
                                     }
@@ -363,11 +371,11 @@ internal static class UpdateChecks
             UpdateInstallPlan MakePlan(string sumsPath, string pkgPath, long pkgSize = 0)
             {
                 var sumsAsset = new UpdateAsset("SHA256SUMS", new Uri("https://github.com" + sumsPath), 0);
-                var pkgAsset = new UpdateAsset("WatchTogether-6.0.0-win-x64.zip", new Uri("https://github.com" + pkgPath), pkgSize);
+                var pkgAsset = new UpdateAsset("SideRow-6.0.0-win-x64.zip", new Uri("https://github.com" + pkgPath), pkgSize);
                 return new UpdateInstallPlan(UpdateInstallKind.WindowsPortable, true, pkgAsset, sumsAsset, @"C:\Temp\App", null);
             }
 
-            var release = new UpdateRelease("6.0.0", new Uri("https://github.com/efella/WatchTogether/releases/tag/v6.0.0"));
+            var release = new UpdateRelease("6.0.0", new Uri("https://github.com/efella/SideRow/releases/tag/v6.0.0"));
 
             // (a) Known Content-Length + progress + verifying callback + pass
             var reports = new List<UpdateDownloadProgress>();
@@ -452,28 +460,28 @@ internal static class UpdateChecks
         // Static validation of macOS swap script
         var macScript = UpdateInstaller.BuildMacSwapScript(
             12345,
-            "/Applications/Watch Together.app",
-            "/tmp/wt-update-12345/Watch Together.app",
-            "/tmp/wt-update-12345",
-            "/tmp/WatchTogether-Update/6.0.0",
-            "/tmp/wt-apply-update-12345.sh",
+            "/Applications/SideRow.app",
+            "/tmp/sr-update-12345/SideRow.app",
+            "/tmp/sr-update-12345",
+            "/tmp/SideRow-Update/6.0.0",
+            "/tmp/sr-apply-update-12345.sh",
             relaunch: true);
         Require(!macScript.Contains('\r'), "mac script LF-only");
-        Require(macScript.Contains("'/Applications/Watch Together.app'", StringComparison.Ordinal), "mac script quotes spaces");
-        Require(macScript.Contains("'/Applications/Watch Together.app.update-backup'", StringComparison.Ordinal), "mac script backup path");
+        Require(macScript.Contains("'/Applications/SideRow.app'", StringComparison.Ordinal), "mac script quotes spaces");
+        Require(macScript.Contains("'/Applications/SideRow.app.update-backup'", StringComparison.Ordinal), "mac script backup path");
         Require(macScript.Contains("kill -0 \"$OLD_PID\"", StringComparison.Ordinal), "mac script waits for PID");
         Require(macScript.Contains("mv \"$BACKUP_APP\" \"$TARGET_APP\"", StringComparison.Ordinal), "mac script rollback");
         Require(macScript.Contains("open -n -a \"$TARGET_APP\"", StringComparison.Ordinal), "mac script relaunch");
 
         // Static validation of single-quote escaping
         var quotedMac = UpdateInstaller.BuildMacSwapScript(
-            123, "/Applications/O'Brien's Watch Together.app", "/tmp/s/App.app", "/tmp/s", "/tmp/z", "/tmp/run.sh", relaunch: false);
-        Require(quotedMac.Contains("'/Applications/O'\"'\"'Brien'\"'\"'s Watch Together.app'", StringComparison.Ordinal), "mac script single-quote escape");
+            123, "/Applications/O'Brien's SideRow.app", "/tmp/s/App.app", "/tmp/s", "/tmp/z", "/tmp/run.sh", relaunch: false);
+        Require(quotedMac.Contains("'/Applications/O'\"'\"'Brien'\"'\"'s SideRow.app'", StringComparison.Ordinal), "mac script single-quote escape");
 
         var quotedWin = UpdateInstaller.BuildWindowsPortableSwapScript(
-            123, @"C:\O'Brien\Watch Together Portable", @"C:\Temp\Staged", @"C:\Temp\Cleanup", @"C:\Temp\run.ps1", relaunch: false);
-        Require(quotedWin.Contains(@"'C:\O''Brien\Watch Together Portable'", StringComparison.Ordinal), "win script single-quote escape");
-        Require(quotedWin.Contains(".wt-update-backup-123", StringComparison.Ordinal), "win script backup dir");
+            123, @"C:\O'Brien\SideRow Portable", @"C:\Temp\Staged", @"C:\Temp\Cleanup", @"C:\Temp\run.ps1", relaunch: false);
+        Require(quotedWin.Contains(@"'C:\O''Brien\SideRow Portable'", StringComparison.Ordinal), "win script single-quote escape");
+        Require(quotedWin.Contains(".sr-update-backup-123", StringComparison.Ordinal), "win script backup dir");
 
         if (OperatingSystem.IsWindows())
         {
@@ -512,20 +520,20 @@ internal static class UpdateChecks
 
     private static async Task DryRunWindowsPortableSwapAsync()
     {
-        var root = Directory.CreateTempSubdirectory("wt-swap-win-");
+        var root = Directory.CreateTempSubdirectory("sr-swap-win-");
         try
         {
             var deadPid = GetExitedPid();
 
             // Happy path
-            var appDir = Directory.CreateDirectory(Path.Combine(root.FullName, "Watch Together Portable")).FullName;
+            var appDir = Directory.CreateDirectory(Path.Combine(root.FullName, "SideRow Portable")).FullName;
             var stagedDir = Directory.CreateDirectory(Path.Combine(root.FullName, "staged ok")).FullName;
             var cleanupDir = Directory.CreateDirectory(Path.Combine(root.FullName, "cleanup ok")).FullName;
             var scriptPath = Path.Combine(root.FullName, "apply ok.ps1");
 
-            await File.WriteAllTextAsync(Path.Combine(appDir, "WatchTogether.Desktop.exe"), "old-exe");
+            await File.WriteAllTextAsync(Path.Combine(appDir, "SideRow.Desktop.exe"), "old-exe");
             await File.WriteAllTextAsync(Path.Combine(appDir, "old.txt"), "remove-me");
-            await File.WriteAllTextAsync(Path.Combine(stagedDir, "WatchTogether.Desktop.exe"), "new-exe");
+            await File.WriteAllTextAsync(Path.Combine(stagedDir, "SideRow.Desktop.exe"), "new-exe");
             await File.WriteAllTextAsync(Path.Combine(stagedDir, "new.txt"), "fresh");
             await File.WriteAllTextAsync(Path.Combine(cleanupDir, "temp.zip"), "zip");
 
@@ -534,20 +542,20 @@ internal static class UpdateChecks
             var okExit = await RunPowerShellScriptAsync(scriptPath);
 
             Require(okExit == 0, $"win swap happy exit {okExit}");
-            Require(await File.ReadAllTextAsync(Path.Combine(appDir, "WatchTogether.Desktop.exe")) == "new-exe", "win swap replaced exe");
+            Require(await File.ReadAllTextAsync(Path.Combine(appDir, "SideRow.Desktop.exe")) == "new-exe", "win swap replaced exe");
             Require(await File.ReadAllTextAsync(Path.Combine(appDir, "new.txt")) == "fresh", "win swap copied new file");
             Require(!File.Exists(Path.Combine(appDir, "old.txt")), "win swap removed stale file");
-            Require(!Directory.Exists(Path.Combine(appDir, $".wt-update-backup-{deadPid}")), "win swap removed backup");
+            Require(!Directory.Exists(Path.Combine(appDir, $".sr-update-backup-{deadPid}")), "win swap removed backup");
             Require(!Directory.Exists(cleanupDir), "win swap removed cleanup dir");
             Require(!File.Exists(scriptPath), "win swap self-deleted script");
 
-            // Failure / rollback path (staged payload missing WatchTogether.Desktop.exe)
-            var badAppDir = Directory.CreateDirectory(Path.Combine(root.FullName, "Watch Together Rollback")).FullName;
+            // Failure / rollback path (staged payload missing SideRow.Desktop.exe)
+            var badAppDir = Directory.CreateDirectory(Path.Combine(root.FullName, "SideRow Rollback")).FullName;
             var badStagedDir = Directory.CreateDirectory(Path.Combine(root.FullName, "staged bad")).FullName;
             var badCleanupDir = Directory.CreateDirectory(Path.Combine(root.FullName, "cleanup bad")).FullName;
             var badScriptPath = Path.Combine(root.FullName, "apply bad.ps1");
 
-            await File.WriteAllTextAsync(Path.Combine(badAppDir, "WatchTogether.Desktop.exe"), "keep-old-exe");
+            await File.WriteAllTextAsync(Path.Combine(badAppDir, "SideRow.Desktop.exe"), "keep-old-exe");
             await File.WriteAllTextAsync(Path.Combine(badAppDir, "keep.txt"), "keep-me");
             await File.WriteAllTextAsync(Path.Combine(badStagedDir, "partial.txt"), "should-rollback");
 
@@ -556,10 +564,10 @@ internal static class UpdateChecks
             var badExit = await RunPowerShellScriptAsync(badScriptPath);
 
             Require(badExit != 0, "win swap rollback returned non-zero");
-            Require(await File.ReadAllTextAsync(Path.Combine(badAppDir, "WatchTogether.Desktop.exe")) == "keep-old-exe", "win rollback restored exe");
+            Require(await File.ReadAllTextAsync(Path.Combine(badAppDir, "SideRow.Desktop.exe")) == "keep-old-exe", "win rollback restored exe");
             Require(await File.ReadAllTextAsync(Path.Combine(badAppDir, "keep.txt")) == "keep-me", "win rollback restored file");
             Require(!File.Exists(Path.Combine(badAppDir, "partial.txt")), "win rollback removed partial file");
-            Require(!Directory.Exists(Path.Combine(badAppDir, $".wt-update-backup-{deadPid}")), "win rollback cleaned backup");
+            Require(!Directory.Exists(Path.Combine(badAppDir, $".sr-update-backup-{deadPid}")), "win rollback cleaned backup");
             Require(!File.Exists(badScriptPath), "win rollback self-deleted script");
         }
         finally
@@ -571,15 +579,15 @@ internal static class UpdateChecks
     private static async Task DryRunMacSwapAsync()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        var root = Directory.CreateTempSubdirectory("wt-swap-mac-");
+        var root = Directory.CreateTempSubdirectory("sr-swap-mac-");
         try
         {
             var deadPid = 999999;
 
             // Happy path
-            var targetApp = Path.Combine(root.FullName, "Watch Together.app");
+            var targetApp = Path.Combine(root.FullName, "SideRow.app");
             var stagingDir = Path.Combine(root.FullName, "staging ok");
-            var stagedApp = Path.Combine(stagingDir, "Watch Together.app");
+            var stagedApp = Path.Combine(stagingDir, "SideRow.app");
             var zipStaging = Path.Combine(root.FullName, "zip ok");
             var scriptPath = Path.Combine(root.FullName, "apply-ok.sh");
             Directory.CreateDirectory(targetApp);
@@ -610,7 +618,7 @@ internal static class UpdateChecks
             Require(!File.Exists(scriptPath), "mac swap self-deleted script");
 
             // Rollback path (missing stagedApp)
-            var badTarget = Path.Combine(root.FullName, "Watch Together Rollback.app");
+            var badTarget = Path.Combine(root.FullName, "SideRow Rollback.app");
             var badScriptPath = Path.Combine(root.FullName, "apply-bad.sh");
             Directory.CreateDirectory(badTarget);
             await File.WriteAllTextAsync(Path.Combine(badTarget, "marker"), "keep");
@@ -646,7 +654,7 @@ internal static class UpdateChecks
             $"unexpected non-autolaunch args '{externalArgs}'");
         Require(!externalArgs.Contains("AUTOLAUNCH", StringComparison.OrdinalIgnoreCase), "external args omit AUTOLAUNCH");
 
-        const string setupPath = @"C:\Temp\WatchTogether-5.3.1-win-x64-Setup.exe";
+        const string setupPath = @"C:\Temp\SideRow-1.0.0-win-x64-Setup.exe";
         var psi = UpdateInstaller.BuildWindowsInstallerStartInfo(setupPath);
         Require(psi.FileName == setupPath && psi.Arguments == expectedSilentArgs && psi.UseShellExecute,
             "BuildWindowsInstallerStartInfo fields");
@@ -678,5 +686,77 @@ internal static class UpdateChecks
             onLaunchFailed: () => failOrder.Add("failed"));
         Require(!failOk && failOrder.SequenceEqual(["shutdown", "launch", "failed"]),
             $"handoff fail order was [{string.Join(", ", failOrder)}]");
+    }
+
+    private static void CheckStorePackageMode()
+    {
+        Require(StorePackage.IsPackagedResult(0), "ERROR_SUCCESS means packaged");
+        Require(StorePackage.IsPackagedResult(122), "ERROR_INSUFFICIENT_BUFFER means packaged");
+        Require(!StorePackage.IsPackagedResult(15700), "APPMODEL_ERROR_NO_PACKAGE means unpackaged");
+        Require(!StorePackage.IsPackagedResult(5), "unexpected error means unpackaged");
+        Require(!StorePackage.DetectPackaged(), "test process runs unpackaged");
+
+        var now = DateTimeOffset.UtcNow;
+        var duePrefs = new AppPreferences { CheckForUpdatesOnStartup = true, LastUpdateCheckUtc = now.AddDays(-2) };
+        var release = new UpdateRelease(
+            "2.0.0",
+            new Uri("https://github.com/efella/SideRow/releases/tag/v2.0.0"),
+            [
+                new UpdateAsset("SHA256SUMS", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SHA256SUMS"), 100),
+                new UpdateAsset("SideRow-2.0.0-win-x64-Setup.exe", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SideRow-2.0.0-win-x64-Setup.exe"), 1000),
+                new UpdateAsset("SideRow-2.0.0-win-x64.zip", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SideRow-2.0.0-win-x64.zip"), 1000),
+                new UpdateAsset("SideRow-2.0.0-macos-arm64.zip", new Uri("https://github.com/efella/SideRow/releases/download/v2.0.0/SideRow-2.0.0-macos-arm64.zip"), 1000)
+            ]);
+
+        try
+        {
+            StorePackage.OverrideDetector = () => true;
+            Require(StorePackage.IsPackaged, "OverrideDetector true");
+            Require(!UpdateChecker.Due(duePrefs, now), "Due returns false when packaged via override");
+            Require(!UpdateChecker.Due(duePrefs, now, isStorePackaged: true), "Due returns false when explicit packaged");
+
+            var fileExistsCalled = false;
+            var writableCalled = false;
+            var storePlan = UpdateInstaller.ResolvePlan(
+                release,
+                OSPlatform.Windows,
+                Architecture.X64,
+                @"C:\Program Files\WindowsApps\SideRow",
+                fileExists: _ => { fileExistsCalled = true; return true; },
+                isDirectoryWritable: _ => { writableCalled = true; return true; });
+            Require(storePlan.Kind == UpdateInstallKind.MicrosoftStore &&
+                !storePlan.CanAutoUpdate &&
+                storePlan.PackageAsset == null &&
+                storePlan.ChecksumsAsset == null &&
+                storePlan.Subtext == "Updates are managed by Microsoft Store.",
+                "Microsoft Store plan returned");
+            Require(!fileExistsCalled && !writableCalled, "Store plan must not probe baseDir");
+
+            StorePackage.OverrideDetector = () => false;
+            Require(!StorePackage.IsPackaged, "OverrideDetector false");
+            Require(UpdateChecker.Due(duePrefs, now), "Due returns true when unpackaged");
+
+            var winPlan = UpdateInstaller.ResolvePlan(
+                release,
+                OSPlatform.Windows,
+                Architecture.X64,
+                @"D:\Apps\SideRow",
+                fileExists: p => p.EndsWith("SideRow.Desktop.exe", StringComparison.OrdinalIgnoreCase),
+                isDirectoryWritable: _ => true);
+            Require(winPlan.Kind == UpdateInstallKind.WindowsPortable && winPlan.CanAutoUpdate, "unpackaged Windows plan");
+
+            var macPlan = UpdateInstaller.ResolvePlan(
+                release,
+                OSPlatform.OSX,
+                Architecture.Arm64,
+                "/Applications/SideRow.app/Contents/MacOS/",
+                fileExists: _ => true,
+                isDirectoryWritable: _ => true);
+            Require(macPlan.Kind == UpdateInstallKind.MacAppBundle && macPlan.CanAutoUpdate, "unpackaged macOS plan");
+        }
+        finally
+        {
+            StorePackage.OverrideDetector = null;
+        }
     }
 }

@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability privately
-    url: https://github.com/efella/WatchTogether/security/advisories/new
+    url: https://github.com/efella/SideRow/security/advisories/new
     about: Send the maintainer a private report through GitHub Security Advisories.

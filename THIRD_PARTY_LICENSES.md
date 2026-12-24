@@ -1,18 +1,18 @@
-# WatchTogether 5.3.0 third-party licenses
+# SideRow 1.0.0 third-party licenses
 
-The [MIT license](LICENSE) covers WatchTogether's own code. The components below retain their respective licenses. Additional notices are in `packaging/licenses/` in the repository and `licenses/` beside this file in distributions. Only the native assets matching the target platform ship in each package.
+The [MIT license](LICENSE) covers SideRow's own code. The components below retain their respective licenses. Additional notices are in `packaging/licenses/` in the repository and `licenses/` beside this file in distributions. Only the native assets matching the target platform ship in each package.
 
 ## Playback
 
 **LibVLC, LibVLCcore and VideoLAN.LibVLC.Windows 3.0.24**, **LibVLCSharp and LibVLCSharp.Avalonia 3.10.2** — copyright VideoLAN and contributors. These libraries are distributed under the GNU Lesser General Public License version 2.1 or later. See `licenses/LGPL-2.1.txt`.
 
-WatchTogether dynamically loads the native libraries through separate .NET assemblies. You may modify the application for your own use and reverse engineer it to debug those modifications. Close the app before replacing the libraries and matching plugins with ABI-compatible builds in `libvlc/win-x64` on Windows or `Contents/MacOS/vlc` on macOS. Modified Mac bundles may need to be signed again.
+SideRow dynamically loads the native libraries through separate .NET assemblies. You may modify the application for your own use and reverse engineer it to debug those modifications. Close the app before replacing the libraries and matching plugins with ABI-compatible builds in `libvlc/win-x64` on Windows or `SideRow.app/Contents/MacOS/vlc` on macOS. Modified Mac bundles may need to be signed again.
 
 The VLC distribution also includes plugins and codecs with their own terms, including GPL-covered components. See `licenses/GPL-2.0.txt`, the [VideoLAN source archive and builds](https://download.videolan.org/pub/videolan/vlc/3.0.24/), the [VLC source tree](https://code.videolan.org/videolan/vlc/-/tree/3.0.24) and [LibVLCSharp source](https://github.com/videolan/libvlcsharp). Redistributors should check the corresponding source and notice requirements for the specific binaries and plugins they ship.
 
 ## Desktop and runtime
 
-The desktop project records dependencies in `src/WatchTogether.Desktop/packages.lock.json`. The MIT terms below apply to the MIT packages.
+The desktop project records dependencies in `src/SideRow.Desktop/packages.lock.json`. The MIT terms below apply to the MIT packages.
 
 | Component | License and attribution |
 | --- | --- |
@@ -27,7 +27,7 @@ The desktop project records dependencies in `src/WatchTogether.Desktop/packages.
 ## Networking
 
 - [Node.js 24](https://github.com/nodejs/node/tree/v24.x) — MIT, copyright Node.js contributors. See `licenses/Node-LICENSE.txt` for the runtime and its bundled components.
-- [Iroh FFI](https://github.com/n0-computer/iroh-ffi) — `@number0/iroh` 1.2.0 offers MIT or Apache-2.0. WatchTogether uses the MIT option. The matching `@number0/iroh-darwin-arm64` or `@number0/iroh-win32-x64-msvc` package is MIT. Copyright 2025 N0, INC. See `licenses/Iroh-MIT.txt` and the package versions in `native/peer/package-lock.json`.
+- [Iroh FFI](https://github.com/n0-computer/iroh-ffi) — `@number0/iroh` 1.2.0 offers MIT or Apache-2.0. SideRow uses the MIT option. The matching `@number0/iroh-darwin-arm64` or `@number0/iroh-win32-x64-msvc` package is MIT. Copyright 2025 N0, INC. See `licenses/Iroh-MIT.txt` and the package versions in `native/peer/package-lock.json`.
 
 ## Track & Mux Editor
 

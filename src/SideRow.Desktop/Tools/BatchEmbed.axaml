@@ -1,0 +1,51 @@
+<Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="SideRow.Desktop.BatchEmbed" Title="Batch Embed Season Subtitles" Width="960" Height="680" MinWidth="800" MinHeight="480"
+    RequestedThemeVariant="Dark" Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13" WindowStartupLocation="CenterOwner">
+    <Window.Resources><Color x:Key="SystemAccentColor">#E59A38</Color></Window.Resources>
+    <Window.Styles>
+        <StyleInclude Source="avares://SideRow.Desktop/Tools/ToolStyles.axaml"/>
+    </Window.Styles>
+    <Grid Background="#1E1E1E">
+        <Grid Margin="20,17" RowDefinitions="*,Auto" RowSpacing="10">
+            <Grid x:Name="Workspace">
+                <Grid x:Name="Edit" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock Classes="name" x:Name="FolderName" Text="Season subtitles"/>
+                        <Button Grid.Column="1" x:Name="Browse" Classes="add" Content="Open season folder…"/>
+                    </Grid>
+                    <TabControl Grid.Row="1" x:Name="Tabs">
+                        <TabItem x:Name="Matched" Header="Matched">
+                            <Border Classes="surface" Margin="0,10,0,0">
+                                <Grid>
+                                    <TextBlock Classes="hint" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Open a season folder to match subtitles by episode."/>
+                                    <ScrollViewer><StackPanel x:Name="Matches"/></ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </TabItem>
+                        <TabItem x:Name="Missing" Header="Unmatched">
+                            <Border Classes="surface" Margin="0,10,0,0">
+                                <Grid>
+                                    <TextBlock Classes="hint" x:Name="NoMissing" VerticalAlignment="Center" HorizontalAlignment="Center" Text="No unmatched episodes."/>
+                                    <ScrollViewer><StackPanel x:Name="Skipped"/></ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </TabItem>
+                    </TabControl>
+                    <Grid Grid.Row="2" x:Name="Actions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+                        <TextBlock Classes="hint" VerticalAlignment="Center" Text="MKV copies  ·  Stream copy  ·  Soft subtitles"/>
+                        <TextBlock Grid.Column="1" x:Name="Count" VerticalAlignment="Center"/>
+                        <Button Grid.Column="2" x:Name="SaveCopies" Classes="primary" Content="Save As to folder…" IsEnabled="False"
+                            ToolTip.Tip="Saves new copies. Cancelling keeps completed episodes."/>
+                    </Grid>
+                </Grid>
+            </Grid>
+            <StackPanel Grid.Row="1" Spacing="6">
+                <SelectableTextBlock x:Name="Status" IsVisible="False" FontSize="12" TextWrapping="Wrap" Foreground="#CACACA" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                <Grid x:Name="Activity" ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="False">
+                    <ProgressBar x:Name="Bar" Height="5" VerticalAlignment="Center" Foreground="#E59A38"/>
+                    <Button Grid.Column="1" x:Name="StopJob" Content="Cancel"/>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

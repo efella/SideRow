@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class Phase2Checks
 {

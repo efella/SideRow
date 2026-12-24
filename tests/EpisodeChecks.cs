@@ -1,4 +1,4 @@
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {
@@ -70,7 +70,7 @@ public partial class MainWindow
             && Sidecar.LanguageCode("English") == "en" && Sidecar.LanguageCode("off") == "off"
             && Sidecar.LanguageCode("English commentary") == "und", "Language settings should use exact names and codes.");
 
-        var root = Path.Combine(Path.GetTempPath(), "WatchTogether-Episodes-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "SideRow-Episodes-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {

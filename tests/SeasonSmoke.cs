@@ -1,7 +1,7 @@
 using LibVLCSharp.Shared;
 using System.Diagnostics;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {

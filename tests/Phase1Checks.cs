@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 internal static class Phase1Checks
 {

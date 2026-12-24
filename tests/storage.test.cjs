@@ -53,7 +53,7 @@ test('storage validates manifest names, hashes, and chunk counts', async (t) => 
 test('managed root marker creation, reuse, collision avoidance, and no double-nesting', async (t) => {
   const { directory } = await fixture(t);
   const managed = await resolveManagedRoot(directory, { create: true });
-  assert.equal(path.basename(managed), 'WatchTogether');
+  assert.equal(path.basename(managed), 'SideRow');
   assert.equal(await isValidMarker(managed), true);
 
   // Reuses existing managed folder cleanly.
@@ -61,20 +61,20 @@ test('managed root marker creation, reuse, collision avoidance, and no double-ne
   // Does not double-nest when user picks the managed folder itself.
   assert.equal(await resolveManagedRoot(managed, { create: true }), managed);
 
-  // Collision safety when an unrelated folder named WatchTogether already exists.
+  // Collision safety when an unrelated folder named SideRow already exists.
   const other = path.join(path.dirname(directory), 'other-base');
-  await fs.mkdir(path.join(other, 'WatchTogether'), { recursive: true });
+  await fs.mkdir(path.join(other, 'SideRow'), { recursive: true });
   const fallback1 = await resolveManagedRoot(other, { create: true });
-  assert.equal(path.basename(fallback1), 'WatchTogether-Downloads');
+  assert.equal(path.basename(fallback1), 'SideRow-Downloads');
   assert.equal(await isValidMarker(fallback1), true);
-  assert.equal(await isValidMarker(path.join(other, 'WatchTogether')), false);
+  assert.equal(await isValidMarker(path.join(other, 'SideRow')), false);
 
-  // Second unrelated collision picks WatchTogether-2.
+  // Second unrelated collision picks SideRow-2.
   const third = path.join(path.dirname(directory), 'third-base');
-  await fs.mkdir(path.join(third, 'WatchTogether'), { recursive: true });
-  await fs.mkdir(path.join(third, 'WatchTogether-Downloads'), { recursive: true });
+  await fs.mkdir(path.join(third, 'SideRow'), { recursive: true });
+  await fs.mkdir(path.join(third, 'SideRow-Downloads'), { recursive: true });
   const fallback2 = await resolveManagedRoot(third, { create: true });
-  assert.equal(path.basename(fallback2), 'WatchTogether-2');
+  assert.equal(path.basename(fallback2), 'SideRow-2');
   assert.ok(MARKER_FILE.endsWith('.json'));
 });
 
@@ -138,10 +138,10 @@ test('damaged checkpoints are excluded and unsafe links are refused', async (t) 
   const target = path.join(directory, 'unrelated');
   await fs.mkdir(target);
   const link = path.join(directory, 'other');
-  await fs.mkdir(path.join(link, 'WatchTogether'), { recursive: true });
-  await fs.writeFile(path.join(link, 'WatchTogether', MARKER_FILE), JSON.stringify({ app: 'WatchTogether', version: 1 }));
-  await fs.mkdir(path.join(link, 'WatchTogether', 'Movies'), { recursive: true });
-  await fs.symlink(target, path.join(link, 'WatchTogether', 'Movies', 'sample'), process.platform === 'win32' ? 'junction' : 'dir');
+  await fs.mkdir(path.join(link, 'SideRow'), { recursive: true });
+  await fs.writeFile(path.join(link, 'SideRow', MARKER_FILE), JSON.stringify({ app: 'SideRow', version: 1 }));
+  await fs.mkdir(path.join(link, 'SideRow', 'Movies'), { recursive: true });
+  await fs.symlink(target, path.join(link, 'SideRow', 'Movies', 'sample'), process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(openStore(link, manifest), /Unsafe/);
   assert.deepEqual(await fs.readdir(target), []);
 });
@@ -181,7 +181,7 @@ test('storage resumes out-of-order verified chunks and rejects corrupt data', as
     }
     const completed = await resumed.finish();
     assert.equal(completed.length, 2);
-    assert.ok(completed[0].includes(path.join('WatchTogether', 'Movies', 'sample', 'sample.mp4')));
+    assert.ok(completed[0].includes(path.join('SideRow', 'Movies', 'sample', 'sample.mp4')));
     assert.deepEqual(await fs.readFile(completed[0]), movie);
     assert.deepEqual(await fs.readFile(completed[1]), subtitle);
   } finally {

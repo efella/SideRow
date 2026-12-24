@@ -1,23 +1,22 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="WatchTogether logo" width="96" />
+<img src="docs/images/logo.png" alt="SideRow logo" width="96" />
 
-# WatchTogether
+# SideRow
 
 **Watch local video files in sync with friends on Windows and Apple Silicon macOS.**
 
-Playback sync and file transfers run directly between peers over Iroh. Your videos stay on your computer, and you do not need an account or a central server.
+Playback sync and file transfers run directly between peers over Iroh. Video files stay on your computer, with no account and no central media server.
 
-[![Latest Release](https://img.shields.io/github/v/release/efella/WatchTogether?color=E59A38&label=Release)](https://github.com/efella/WatchTogether/releases/latest)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-2D2D32)](https://github.com/efella/WatchTogether/releases/latest)
-[![Total Downloads](https://img.shields.io/github/downloads/efella/WatchTogether/total?color=3FB950&label=Downloads)](https://github.com/efella/WatchTogether/releases)
+[![Latest Release](https://img.shields.io/github/v/release/efella/SideRow?color=E59A38&label=Release)](https://github.com/efella/SideRow/releases/latest)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-2D2D32)](https://github.com/efella/SideRow/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [User guide](GUIDE.md)
 
 <br />
 
-<img src="docs/images/hero-player.png" alt="WatchTogether video player with playback HUD and subtitles" width="100%" />
+<img src="docs/images/hero-player.png" alt="SideRow video player with playback controls and subtitles" width="100%" />
 
 </div>
 
@@ -25,15 +24,15 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 
 ## Features
 
-- Sync playback for up to 8 people by default (configurable up to 16) over peer-to-peer Iroh connections. Play, pause, seek, and playback speed stay shared across the room while volume, audio tracks, and subtitles stay local.
-- Chat in-room with an overlay feed and quick pings (`Wait`, `Ready`, `Haha`, `Nice`), run a host ready check before pressing play, share external subtitle files directly to the room, and adjust per-guest sync offset when needed.
-- Browse movie and TV series folders in the built-in library with thumbnails, progress bars, watched badges, unified download discovery, and automatic next-episode playback.
-- Keep local playback tailored with per-series track and crop memory, optional FFmpeg black-bar auto-crop, Dialogue Boost and persistent custom EQ presets, a Skip intro button, chapter navigation, undo seek, and a floating always-on-top mini-player.
-- Show playback status on Discord via Rich Presence (title hidden by default) with optional auto-renewing compact `WT2-` room invites for hosts.
-- Send a movie, selected episodes, or a whole season directly to anyone in the room who needs the files. Interrupted transfers resume from verified chunks, and receivers can start watching before the full download finishes.
-- Edit tracks with the built-in **Track & Mux Editor** to add audio or subtitles, edit chapters, adjust delays, or batch-embed subtitles across a season. The editor uses lossless stream copy by default and keeps a backup in case a file swap fails.
-- Check GitHub Releases for updates at most once every 12 hours (can be turned off in **Preferences → Playback & Subtitles**). Downloads are checked against `SHA256SUMS` before the app launches the update.
-- Invites expire after 10 minutes (auto-renewed while hosting with Discord invites enabled), the host approves each guest individually, and relay fallback for file transfers is off by default unless both peers agree to use it.
+- **Local LibVLC playback.** Open movies or TV series folders with chapter navigation, undo seek, per-series track and crop memory, Dialogue Boost, custom 10-band EQ, FFmpeg auto-crop, Skip intro, subtitle appearance settings, and an always-on-top mini-player.
+- **Peer-to-peer sync over Iroh (`siderow/1`).** Sync up to 8 people by default (configurable up to 16). Play, pause, seek, and speed stay shared while volume, audio tracks, and subtitles stay local. Soft `±3%` drift catch-up nudges playback rate before falling back to a seek.
+- **File matching, offset, and frame comparison.** Exact and compatible file checks catch mismatched cuts. Guests can compare a 160 px frame JPEG with the host and adjust per-user sync offset in 0.1 s steps.
+- **Direct file and subtitle transfer (`siderow/files/1`).** Send a movie, selected episodes, or a whole season directly to room peers over an encrypted QUIC connection with optional relay fallback (off by default unless both sides allow it). Interrupted transfers resume from verified 4 MiB chunks.
+- **Early Start playback.** Receivers can start watching before a download finishes once contiguous verified bytes from the start pass the chosen threshold (default 25%).
+- **Room controls and chat.** Individual host approval, optional host-only playback lock, kick blocking for the session, ready checks, room chat with quick pings (`Wait`, `Ready`, `Haha`, `Nice`), and direct subtitle sharing (`.srt`, `.ass`, `.ssa`, `.vtt` up to 25 MiB).
+- **Bundled `subbs-core` Track & Mux Editor.** Add audio or subtitle tracks, edit chapters and metadata, adjust delays, or batch-embed subtitles across a season using stream copy by default and verified backups when replacing files.
+- **Discord Rich Presence and `SR1-` invites.** Optional local Discord IPC integration hides titles by default. Hosts can publish compact binary `SR1-` invites (up to 128 chars) that auto-renew before the 10-minute expiry. Full JSON `SR1-` invites run up to 2048 chars.
+- **Updates.** GitHub Releases builds check for updates at most once every 12 hours (toggleable in **Preferences → Playback & Subtitles**) and verify downloads against `SHA256SUMS`. Microsoft Store builds skip GitHub update checks and show that updates are managed by Microsoft Store.
 
 ---
 
@@ -42,19 +41,19 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/library.png" alt="Series view with thumbnails, watched badges, and progress bar" width="100%" />
+      <img src="docs/images/library.png" alt="SideRow series view with thumbnails, watched badges, and progress bar" width="100%" />
       <br />
       <sub>Media library and series view with thumbnails, watched badges, progress bars, and season tabs.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/room-sync.png" alt="WatchTogether room panel showing synced participants and transfer controls" width="100%" />
+      <img src="docs/images/room-sync.png" alt="SideRow room panel showing synced participants and transfer controls" width="100%" />
       <br />
       <sub>Room and transfer panel showing file match checks, participant controls, and episode sending.</sub>
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="docs/images/tools.png" alt="Track and Mux Editor with external subtitle track inspector" width="72%" />
+      <img src="docs/images/tools.png" alt="SideRow Track and Mux Editor with external subtitle track inspector" width="72%" />
       <br />
       <sub>Track &amp; Mux Editor for lossless subtitle and audio editing, language tags, delay offsets, and batch season embedding.</sub>
     </td>
@@ -65,22 +64,25 @@ Playback sync and file transfers run directly between peers over Iroh. Your vide
 
 ## Download
 
-Get the latest build (`v5.3.0`) from [GitHub Releases](https://github.com/efella/WatchTogether/releases/latest). Everyone in the room should run the same version.
+Get SideRow `v1.0.0` from [GitHub Releases](https://github.com/efella/SideRow/releases/latest) or the Microsoft Store (MSIX package). Everyone in a room should run the same version.
 
-| Platform | Recommended | Alternative |
+| Platform | Channel | File |
 | --- | --- | --- |
-| Windows (x64) | [WatchTogether-5.3.0-win-x64-Setup.exe](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-win-x64-Setup.exe) (installer) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-win-x64.zip) |
-| macOS (Apple Silicon) | [WatchTogether-5.3.0-macos-arm64.dmg](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-macos-arm64.dmg) (DMG) | [Portable ZIP](https://github.com/efella/WatchTogether/releases/download/v5.3.0/WatchTogether-5.3.0-macos-arm64.zip) |
+| Windows (x64) | GitHub Releases (installer) | [SideRow-1.0.0-win-x64-Setup.exe](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-win-x64-Setup.exe) |
+| Windows (x64) | GitHub Releases (portable ZIP) | [SideRow-1.0.0-win-x64.zip](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-win-x64.zip) |
+| Windows (x64) | Microsoft Store | MSIX package (updates managed by Microsoft Store) |
+| macOS (Apple Silicon) | GitHub Releases (DMG) | [SideRow-1.0.0-macos-arm64.dmg](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.dmg) |
+| macOS (Apple Silicon) | GitHub Releases (ZIP) | [SideRow-1.0.0-macos-arm64.zip](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.zip) |
 
-Both Windows downloads include the Microsoft Visual C++ runtime needed by Iroh and `subbs-core`. If you use the Windows portable ZIP, extract the full archive before running `WatchTogether.Desktop.exe`.
+Both Windows GitHub downloads include the Microsoft Visual C++ runtime required by Iroh and `subbs-core`. For the Windows portable ZIP, extract the full archive before running `SideRow.Desktop.exe`.
 
 ### Quick start
 
-1. Drop a movie file or series folder onto the window, or click **+ Add folder** to add it to your library.
-2. Click **WatchTogether → Create room**, send the invite code to your friends privately, and approve each guest after comparing the joining IDs.
-3. Press `Space` once everyone has the video open. If someone does not have a copy yet, send it from the **Transfer** panel.
+1. Drop a video file or series folder onto the window, or click **+ Add folder** to add it to your library.
+2. Click **SideRow → Create room**, share the `SR1-` invite code privately, and approve each guest after comparing joining IDs.
+3. Press `Space` once everyone has the video open. If someone lacks a copy, send it from the **Transfer** panel.
 
-For transfer recovery, frame comparison, subtitle timing, and the full shortcut list, see the [user guide](GUIDE.md).
+See [GUIDE.md](GUIDE.md) for transfer recovery, Early Start, frame comparison, subtitle timing, and series queues.
 
 ### Keyboard shortcuts
 
@@ -106,71 +108,83 @@ For transfer recovery, frame comparison, subtitle timing, and the full shortcut 
 
 <br />
 
-Releases are currently unsigned. Before opening an installer or archive, compare its SHA-256 digest with the matching entry in [`SHA256SUMS`](https://github.com/efella/WatchTogether/releases/download/v5.3.0/SHA256SUMS) on the [v5.3.0 release page](https://github.com/efella/WatchTogether/releases/tag/v5.3.0).
+GitHub Release artifacts are currently unsigned. Compare the downloaded file's SHA-256 digest against [`SHA256SUMS`](https://github.com/efella/SideRow/releases/download/v1.0.0/SHA256SUMS) on the [v1.0.0 release page](https://github.com/efella/SideRow/releases/tag/v1.0.0) before running it.
 
 ```powershell
 # Windows PowerShell
-Get-FileHash -Algorithm SHA256 .\WatchTogether-5.3.0-win-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\SideRow-1.0.0-win-x64-Setup.exe
 ```
 
 ```sh
 # macOS Terminal
-shasum -a 256 WatchTogether-5.3.0-macos-arm64.dmg
+shasum -a 256 SideRow-1.0.0-macos-arm64.dmg
 ```
 
-See [SECURITY.md](SECURITY.md) for vulnerability reporting and invite privacy guidance.
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and invite handling.
 
 </details>
 
 <details>
-<summary><strong>macOS and Windows first-launch notes</strong></summary>
+<summary><strong>First-launch notes (Windows and macOS)</strong></summary>
 
 <br />
 
-On macOS, drag **WatchTogether** to **Applications**. When Gatekeeper warns that the app is unsigned, click **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security → Open Anyway**. You can also clear the quarantine flag from Terminal:
+On macOS, drag **SideRow.app** (`com.efella.siderow`) to **Applications**. If Gatekeeper flags the unsigned app, click **Done** (not *Move to Trash*), then go to **System Settings → Privacy & Security → Open Anyway**, or clear quarantine from Terminal:
 
 ```sh
-xattr -cr "/Applications/Watch Together.app"
+xattr -cr "/Applications/SideRow.app"
 ```
 
-The first time you open videos from **Movies**, **Downloads**, or an external drive on macOS, the system may ask for folder access so WatchTogether can read subtitles and scan your library.
+macOS may ask for folder access the first time SideRow reads **Movies**, **Downloads**, or an external drive.
 
-On Windows, click **More info → Run anyway** on the one-time SmartScreen prompt.
+On Windows GitHub builds, click **More info → Run anyway** on the SmartScreen prompt.
 
-If you use a VPN with split tunneling on Windows, exclude both `WatchTogether.Desktop.exe` and `peer\node.exe` so direct peer connections can bypass the VPN. If you prefer to keep traffic inside the VPN, forward a UDP port in your VPN client and enter that port under **Preferences → Network → Host UDP port**.
+If you use a VPN with split tunneling on Windows, exclude both `SideRow.Desktop.exe` and `peer\node.exe` so direct peer connections bypass the VPN. To keep traffic inside the VPN instead, forward a UDP port and set it under **Preferences → Network → Host UDP port**.
 
 </details>
 
 <a id="building-from-source"></a>
 <details>
-<summary><strong>Optional FFmpeg / ffprobe setup and building from source</strong></summary>
+<summary><strong>Optional FFmpeg setup and building from source</strong></summary>
 
 <br />
 
-WatchTogether only needs FFmpeg and ffprobe for library thumbnails, auto-crop black bars, the **Track & Mux Editor**, and subtitle embedding. Nothing is downloaded at startup. If you want those tools, open **Preferences → Tools** to download a verified build or point the app to an existing FFmpeg folder.
+FFmpeg and ffprobe are only needed for library thumbnails, black-bar auto-crop, the **Track & Mux Editor**, and subtitle embedding. Nothing downloads at startup. Open **Preferences → Tools** to download a verified build or point SideRow to an existing FFmpeg folder.
 
-Building from source requires the .NET 10 SDK, Node.js 24, and stable Rust. Run the build script from the repository root; packages and checksums are written to `artifacts/`.
+Building from source requires the .NET 10 SDK, Node.js 24, and stable Rust.
 
 ```powershell
-# Windows x64 (requires MSVC x64 CRT redistributables + Inno Setup 6)
-./packaging/Build-Windows.ps1 -Version 5.3.0 -RequireInstaller
+# Windows x64 restore, build, and tests
+npm ci --prefix native/peer --ignore-scripts
+dotnet restore SideRow.slnx -r win-x64 -p:SelfContained=true --locked-mode
+dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --no-restore
+cargo test --locked --manifest-path subbs-core/Cargo.toml
+node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:SmokeTest=true -o "$env:TEMP\siderow-smoke"
+```
+
+```powershell
+# Windows x64 package (requires MSVC x64 CRT redistributables + Inno Setup 6)
+./packaging/Build-Windows.ps1 -Version 1.0.0 -RequireInstaller
 ```
 
 ```sh
-# macOS Apple Silicon (requires Xcode Command Line Tools + arm64 .NET & Node.js 24)
+# macOS Apple Silicon package (requires Xcode Command Line Tools + arm64 .NET & Node.js 24)
 rustup target add aarch64-apple-darwin
-./packaging/Build-Mac.sh --version 5.3.0
+./packaging/Build-Mac.sh --version 1.0.0
 ```
+
+Packages and checksums are written to `artifacts/`.
 
 | Directory | Purpose |
 | --- | --- |
-| [src/WatchTogether.Desktop](src/WatchTogether.Desktop) | Avalonia UI, LibVLC playback, library, and room controls |
+| [src/SideRow.Desktop](src/SideRow.Desktop) | Avalonia UI, LibVLC playback, library, and room controls |
 | [native/peer](native/peer) | Node.js peer process, Iroh networking, and transfers |
 | [subbs-core](subbs-core) | Rust media inspection and muxing helper |
 | [packaging](packaging) | Platform builds, installer definitions, and notices |
 | [tests](tests) | Transport, playback, editor, and room checks |
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [tests/README.md](tests/README.md), and the [release workflow](.github/workflows/release.yml) for more detail.
+See [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), [tests/README.md](tests/README.md), and the [release workflow](.github/workflows/release.yml).
 
 </details>
 
@@ -178,8 +192,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [tests/README.md](tests/README.md), and 
 
 ## Documentation and license
 
-- [User guide (`GUIDE.md`)](GUIDE.md): transfers, frame comparison, subtitle timing, batch editing, and shared queues
-- [Security policy (`SECURITY.md`)](SECURITY.md): private vulnerability reporting and download verification
-- [Third-party licenses (`THIRD_PARTY_LICENSES.md`)](THIRD_PARTY_LICENSES.md): LibVLC, .NET, Iroh, and bundled notices
+- [User guide (`GUIDE.md`)](GUIDE.md): transfers, Early Start, frame comparison, subtitle timing, and shared queues
+- [Changelog (`CHANGELOG.md`)](CHANGELOG.md): release notes for `v1.0.0`
+- [Security policy (`SECURITY.md`)](SECURITY.md): private reporting, protocol notes, and download verification
+- [Privacy policy (`PRIVACY.md`)](PRIVACY.md): P2P IP exposure, local storage paths, Discord IPC, and update checks
+- [Accessibility (`ACCESSIBILITY.md`)](ACCESSIBILITY.md): keyboard controls, known limitations, and reporting barriers
+- [Third-party licenses (`THIRD_PARTY_LICENSES.md`)](THIRD_PARTY_LICENSES.md): LibVLC, .NET, Iroh, `subbs-core`, and bundled notices
 
-WatchTogether is released under the [MIT License](LICENSE).
+SideRow is released under the [MIT License](LICENSE).

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {
@@ -18,35 +18,35 @@ public partial class MainWindow
         Check(!DownloadOrganizer.SanitizeSegment("My Movie?!*<>").Contains('*'),
             "Illegal path characters must be stripped.");
 
-        var root = Path.Combine(Path.GetTempPath(), "WatchTogether-Pass2-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "SideRow-Pass2-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
             var dlBase = Directory.CreateDirectory(Path.Combine(root, "dl-base")).FullName;
             var managed = DownloadOrganizer.EnsureManagedRoot(dlBase);
-            Check(Path.GetFileName(managed) == "WatchTogether", "First managed root should be named WatchTogether.");
+            Check(Path.GetFileName(managed) == "SideRow", "First managed root should be named SideRow.");
             Check(DownloadOrganizer.IsManagedRoot(managed), "Managed root marker must validate.");
             Check(DownloadOrganizer.EnsureManagedRoot(dlBase) == managed, "Existing managed root must be reused.");
             Check(DownloadOrganizer.EnsureManagedRoot(managed) == managed, "Selecting managed root directly must not double-nest.");
 
             var collidingBase = Directory.CreateDirectory(Path.Combine(root, "collide")).FullName;
-            Directory.CreateDirectory(Path.Combine(collidingBase, "WatchTogether"));
+            Directory.CreateDirectory(Path.Combine(collidingBase, "SideRow"));
             var fallback1 = DownloadOrganizer.EnsureManagedRoot(collidingBase);
-            Check(Path.GetFileName(fallback1) == "WatchTogether-Downloads",
-                "Unrelated WatchTogether folder must trigger WatchTogether-Downloads fallback.");
+            Check(Path.GetFileName(fallback1) == "SideRow-Downloads",
+                "Unrelated SideRow folder must trigger SideRow-Downloads fallback.");
 
             var colliding2 = Directory.CreateDirectory(Path.Combine(root, "collide2")).FullName;
-            Directory.CreateDirectory(Path.Combine(colliding2, "WatchTogether"));
-            Directory.CreateDirectory(Path.Combine(colliding2, "WatchTogether-Downloads"));
+            Directory.CreateDirectory(Path.Combine(colliding2, "SideRow"));
+            Directory.CreateDirectory(Path.Combine(colliding2, "SideRow-Downloads"));
             var fallback2 = DownloadOrganizer.EnsureManagedRoot(colliding2);
-            Check(Path.GetFileName(fallback2) == "WatchTogether-2",
-                "Second collision must pick WatchTogether-2.");
+            Check(Path.GetFileName(fallback2) == "SideRow-2",
+                "Second collision must pick SideRow-2.");
 
             var moviePreview = DownloadOrganizer.PreviewTargetDirectory(dlBase, "Dune.2021.1080p.mkv", false);
-            Check(moviePreview.EndsWith(Path.Combine("WatchTogether", "Movies", "Dune_2021")),
+            Check(moviePreview.EndsWith(Path.Combine("SideRow", "Movies", "Dune_2021")),
                 $"Unexpected movie preview: {moviePreview}");
             var seriesPreview = DownloadOrganizer.PreviewTargetDirectory(dlBase, "Sweet.Tooth.S01E03.mkv", true);
-            Check(seriesPreview.EndsWith(Path.Combine("WatchTogether", "Series", "Sweet_Tooth", "Sweet_Tooth_Season_1")),
+            Check(seriesPreview.EndsWith(Path.Combine("SideRow", "Series", "Sweet_Tooth", "Sweet_Tooth_Season_1")),
                 $"Unexpected series preview: {seriesPreview}");
 
             // ReceivedStorage accepts clean managed root paths and rejects unmanaged paths.
@@ -264,14 +264,6 @@ public partial class MainWindow
             Check(future.UnsupportedFutureVersion && !future.RecoveredFromCorruption,
                 "Future preference versions must be marked unsupported to avoid clobbering.");
 
-            // Legacy %LOCALAPPDATA% -> %APPDATA% migration
-            var legacyPath = Path.Combine(configDir, "legacy-local.json");
-            var newPath = Path.Combine(configDir, "new-roaming.json");
-            PreferencesStore.SaveAtomic(legacyPath, savedPrefs with { Volume = 63, Muted = false });
-            var migrated = PreferencesStore.Load(newPath, legacyLocalSettingsPath: legacyPath);
-            Check(migrated.Migrated && migrated.Preferences.Volume == 63 && !migrated.Preferences.Muted,
-                "Legacy preferences should migrate seamlessly to ConfigRoot.");
-
             // Window clamping across normal, oversized, unplugged monitor, and HiDPI scaling
             var primary = new ScreenRect(0, 0, 1920, 1080, 1.0);
             var normalPlace = PreferencesStore.ClampWindow(
@@ -307,17 +299,17 @@ public partial class MainWindow
                 "Muted state must re-apply if LibVLC unmutes on playback start.");
 
             // 7. DownloadOrganizer.FormatPathPreview & InsertPathWrapHints
-            var shortPath = @"C:\Media\WatchTogether\Movies\Dune";
+            var shortPath = @"C:\Media\SideRow\Movies\Dune";
             Check(DownloadOrganizer.FormatPathPreview(shortPath, 68) == shortPath,
                 "Short paths must not be truncated.");
-            var deepWin = @"C:\Users\fur_k\AppData\Local\Temp\wt-live-ui-9cd85a4ec62b4d61956d0fa288ebeaca\WatchTogether\Series\Sweet_Tooth\Sweet_Tooth_Season_1";
+            var deepWin = @"C:\Users\fur_k\AppData\Local\Temp\sr-live-ui-9cd85a4ec62b4d61956d0fa288ebeaca\SideRow\Series\Sweet_Tooth\Sweet_Tooth_Season_1";
             var fmtWin = DownloadOrganizer.FormatPathPreview(deepWin, 68);
-            Check(fmtWin == @"C:\Users\…\WatchTogether\Series\Sweet_Tooth\Sweet_Tooth_Season_1",
+            Check(fmtWin == @"C:\Users\…\SideRow\Series\Sweet_Tooth\Sweet_Tooth_Season_1",
                 $"Unexpected Windows truncated path: {fmtWin}");
-            var deepMac = "/Users/alice/Documents/Archive/Incoming/WatchTogether/Series/Sweet_Tooth/Sweet_Tooth_Season_1";
+            var deepMac = "/Users/alice/Documents/Archive/Incoming/SideRow/Series/Sweet_Tooth/Sweet_Tooth_Season_1";
             var fmtMac = DownloadOrganizer.FormatPathPreview(deepMac, 68);
             Check(fmtMac.Contains('/') && !fmtMac.Contains('\\') && fmtMac.Contains('…') &&
-                  fmtMac.EndsWith("WatchTogether/Series/Sweet_Tooth/Sweet_Tooth_Season_1"),
+                  fmtMac.EndsWith("SideRow/Series/Sweet_Tooth/Sweet_Tooth_Season_1"),
                 $"Unexpected macOS truncated path: {fmtMac}");
             var deepPlain = @"D:\Archive\VeryLongFolderNameOne\VeryLongFolderNameTwo\VeryLongFolderNameThree\FinalLeafFolder";
             var fmtPlain = DownloadOrganizer.FormatPathPreview(deepPlain, 56);
@@ -458,7 +450,7 @@ public partial class MainWindow
             Check(SeriesDetailLogic.FormatHeaderMetadata(3, 24, 6) == "3 Seasons · 24 Episodes · 6/24 Watched",
                 "Unexpected Series Detail header metadata format.");
 
-            // 9. DownloadRoots auto-discovery, case-insensitive deduplication & ReceivedStorage legacy roots
+            // 9. DownloadRoots auto-discovery, case-insensitive deduplication & ReceivedStorage managed roots
             var dlOnlySnap = LibraryService.Scan([], [managed], _ => (0, 0, false, 0));
             Check(dlOnlySnap.ActiveRoots.Length == 1 &&
                   dlOnlySnap.Cards.Any(c => c.Kind == LibraryKind.Series && c.IsDownload),
@@ -489,42 +481,40 @@ public partial class MainWindow
                 File.WriteAllBytes(dlMovieFile, [1, 3, 5, 7, 9, 11, 13]);
                 var dlMovieHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dlMovieFile)));
 
-                var legacyDir = Directory.CreateDirectory(Path.Combine(ResolveReal(root), "Watch Together 0123456789abcdef0123")).FullName;
-                var legacyEpFile = Path.Combine(legacyDir, "Legacy.Show.S01E04.mkv");
-                File.WriteAllBytes(legacyEpFile, [2, 4, 6, 8, 10, 12, 14, 16]);
-                var legacyEpHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(legacyEpFile)));
+                var managedSeriesDir = Directory.CreateDirectory(Path.Combine(realManaged2, "Series", "Managed_Show", "Managed_Show_Season_1")).FullName;
+                var managedEpFile = Path.Combine(managedSeriesDir, "Managed.Show.S01E04.mkv");
+                File.WriteAllBytes(managedEpFile, [2, 4, 6, 8, 10, 12, 14, 16]);
+                var managedEpHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(managedEpFile)));
 
                 var discStorage = new ReceivedStorage(Path.Combine(ResolveReal(root), "disc-registry"));
                 discStorage.Register(dlMovieFile, [new(dlMovieFile, dlMovieHash, 7)]);
-                discStorage.Register(legacyEpFile, [new(legacyEpFile, legacyEpHash, 8)]);
+                discStorage.Register(managedEpFile, [new(managedEpFile, managedEpHash, 8)]);
 
                 var discRoots = discStorage.DiscoveredRoots();
                 Check(discRoots.Contains(realManaged2, StringComparer.OrdinalIgnoreCase),
                     $"DiscoveredRoots should contain managed root. Got: {string.Join(", ", discRoots)}");
-                Check(discRoots.Contains(legacyDir, StringComparer.OrdinalIgnoreCase),
-                    $"DiscoveredRoots should contain legacy Watch Together root. Got: {string.Join(", ", discRoots)}");
 
                 var discSnap = LibraryService.Scan([], discRoots, _ => (0, 0, false, 0));
                 Check(discSnap.Cards.Any(c => c.Kind == LibraryKind.Movie && c.IsDownload && c.Title.Contains("Heat")),
                     "LibraryService.Scan must index managed movies from ReceivedStorage.DiscoveredRoots.");
-                Check(discSnap.Cards.Any(c => c.Kind == LibraryKind.Series && c.IsDownload && c.AllVideoPaths.Contains(legacyEpFile)),
-                    "LibraryService.Scan must index legacy received episodes from ReceivedStorage.DiscoveredRoots.");
+                Check(discSnap.Cards.Any(c => c.Kind == LibraryKind.Series && c.IsDownload && c.AllVideoPaths.Contains(managedEpFile)),
+                    "LibraryService.Scan must index managed received episodes from ReceivedStorage.DiscoveredRoots.");
 
                 var discLookup = new LibraryEpisodeLookup();
                 discLookup.UpdateEntries(discSnap.AllEntries);
                 var dlMovieFp = MediaIdentity.ComputeAsync(dlMovieFile, CancellationToken.None).GetAwaiter().GetResult();
-                var legacyEpFp = MediaIdentity.ComputeAsync(legacyEpFile, CancellationToken.None).GetAwaiter().GetResult();
+                var managedEpFp = MediaIdentity.ComputeAsync(managedEpFile, CancellationToken.None).GetAwaiter().GetResult();
                 try
                 {
                     Check(discLookup.Find(new LocalEpisodeQuery(dlMovieFp, "")) == dlMovieFile,
                         "LibraryEpisodeLookup must auto-match discovered downloaded movie by fingerprint.");
-                    Check(discLookup.Find(new LocalEpisodeQuery(legacyEpFp, "S01E04")) == legacyEpFile,
-                        "LibraryEpisodeLookup must auto-match discovered legacy episode by fingerprint + token.");
+                    Check(discLookup.Find(new LocalEpisodeQuery(managedEpFp, "S01E04")) == managedEpFile,
+                        "LibraryEpisodeLookup must auto-match discovered managed episode by fingerprint + token.");
                 }
                 finally
                 {
                     MediaIdentity.Invalidate(dlMovieFile);
-                    MediaIdentity.Invalidate(legacyEpFile);
+                    MediaIdentity.Invalidate(managedEpFile);
                 }
             }
         }

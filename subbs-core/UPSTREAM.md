@@ -2,7 +2,7 @@
 
 Vendored from [efella/Subbs](https://github.com/efella/Subbs/tree/c372fd8eb310bc6a4922145431a04d57ae9b8b36/src-tauri/src/muxer_core), version 0.2.0, commit c372fd8eb310bc6a4922145431a04d57ae9b8b36. The original MIT license is included. This crate builds independently with Cargo.lock and has no Tauri or standalone Subbs runtime dependency.
 
-Local changes add the stdio host, isolated platform functions, cancellation and staging without replacement, AVI/TS inputs, MOV family handling, chapter removal, subtitle conversions and compatibility checks. WatchTogether owns binary discovery and scheduling.
+Local changes add the stdio host, isolated platform functions, cancellation and staging without replacement, AVI/TS inputs, MOV family handling, chapter removal, subtitle conversions and compatibility checks. SideRow owns binary discovery and scheduling.
 
 ## Protocol v1
 

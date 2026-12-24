@@ -1,6 +1,6 @@
-# Accessibility in WatchTogether
+# Accessibility in SideRow
 
-WatchTogether runs on Windows x64 and Apple Silicon Macs. This page covers keyboard and subtitle controls, known limitations, and how to report accessibility issues.
+SideRow runs on Windows x64 and Apple Silicon Macs. This page covers keyboard and subtitle controls, known limitations, and how to report accessibility barriers.
 
 ## Using the player
 
@@ -10,8 +10,8 @@ WatchTogether runs on Windows x64 and Apple Silicon Macs. This page covers keybo
 
 ## Known limitations
 
-Screen-reader announcements and keyboard focus may be incomplete on custom overlays above the LibVLC video surface and in fullscreen controls. We have not verified every control at every display scale or with every assistive technology.
+Screen-reader announcements and keyboard focus may be incomplete on custom overlays above the LibVLC video surface and in fullscreen controls. Not every control has been tested at every display scale or with every assistive technology.
 
 ## Report a barrier
 
-[Open an accessibility issue](https://github.com/efella/WatchTogether/issues/new?template=bug_report.yml&labels=accessibility) with the `accessibility` label (if you cannot apply labels, mention accessibility in the title so a maintainer can add it). Include the app and OS versions, input method or assistive technology, window mode, the step where you got stuck, and what you expected to hear, see, or do. Remove any `WT1-` or `WT2-` invites from attachments.
+[Open an accessibility issue](https://github.com/efella/SideRow/issues/new?template=bug_report.md&labels=accessibility) with the `accessibility` label (if you cannot apply labels, mention accessibility in the title so a maintainer can add it). Include the app and OS versions, install type, input method or assistive technology, window mode, the step where you got stuck, and what you expected to hear, see, or do. Remove any `SR1-` invites from attachments.

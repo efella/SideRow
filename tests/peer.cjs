@@ -30,7 +30,7 @@ const timeout = setTimeout(()=> {children.forEach(p => p.kill());throw Error('ti
     const bad = peer();
     const wrong = JSON.parse(Buffer.from(code.slice(4),'base64url'));
     wrong.key = '0'.repeat(64);
-    bad.send({op:'start',host:false,local,code:'WT1-'+Buffer.from(JSON.stringify(wrong)).toString('base64url')});
+    bad.send({op:'start',host:false,local,code:'SR1-'+Buffer.from(JSON.stringify(wrong)).toString('base64url')});
     await bad.wait('waiting');
     await delay(500);
     assert(!a.seen.join('').includes('"request"'));

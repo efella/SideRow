@@ -1,1 +1,1 @@
-{"name":"watch-together-peer","private":true,"dependencies":{"@number0/iroh":"1.2.0"}}
+{"name":"siderow-peer","version":"1.0.0","private":true,"dependencies":{"@number0/iroh":"1.2.0"}}

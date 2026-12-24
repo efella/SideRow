@@ -1,0 +1,33 @@
+# SideRow Privacy Policy
+
+Last updated: 2026-12-24
+
+SideRow is a desktop video player that synchronizes local playback and transfers files directly between peers. There are no user accounts, no developer servers, no ads, no analytics, and no crash-reporting telemetry.
+
+## What leaves your device
+
+- **Peer-to-peer rooms and file transfers (Iroh):** When you create or join a room, SideRow connects directly to other accepted peers over encrypted QUIC (`siderow/1` for control, `siderow/files/1` for transfers). Direct connections expose your IP address to accepted peers in that room. If a direct connection cannot be established and both sides allow relay fallback, encrypted traffic passes through an Iroh relay server (the default public n0 relays, or a custom HTTPS relay URL you configure). Relay and discovery operators can see endpoint metadata and IP addresses, not decrypted file contents or chat messages.
+- **Discord Rich Presence (optional):** When enabled in Preferences and Discord is running on the same computer, SideRow communicates with Discord over local IPC only. The default mode hides media titles and filenames. If you also enable Discord room invites, SideRow attaches a compact `SR1-` join secret while hosting so friends can request to join. Discord's own privacy policy governs data handled by Discord.
+- **Update checks (GitHub Releases builds only):** Non-Store builds check `https://github.com/efella/SideRow` for new releases at most once every 12 hours. You can turn this off in **Preferences → Playback & Subtitles**. Microsoft Store installs disable GitHub update checks completely; updates are managed by Microsoft Store.
+- **Optional FFmpeg download:** SideRow only contacts external download hosts for FFmpeg and ffprobe if you explicitly click download in **Preferences → Tools**. Nothing is downloaded at startup.
+
+## What is stored locally
+
+SideRow does not upload your library, watch history, preferences, or logs to the developer. Local files live in these locations:
+
+- **Windows data, playback history, library index, logs, and caches:** `%LOCALAPPDATA%\SideRow`
+- **Windows preferences:** `%APPDATA%\SideRow`
+- **macOS preferences and app data:** `~/Library/Application Support/SideRow`
+- **macOS caches:** `~/Library/Caches/SideRow`
+- **Snapshots:** `Pictures/SideRow`
+- **Managed downloads:** a `SideRow/` subfolder inside the destination folder you choose, containing `.siderow-library.json`
+
+Deleting those folders removes SideRow's local state. Files you send or receive during transfers are stored only on the sender's and receiver's computers.
+
+## Third-party services
+
+SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), or manually request an FFmpeg download.
+
+## Contact
+
+For privacy questions or requests, open an issue at [https://github.com/efella/SideRow/issues](https://github.com/efella/SideRow/issues). For security issues, use [GitHub Private Vulnerability Reporting](https://github.com/efella/SideRow/security/advisories/new).

@@ -1,5 +1,5 @@
 using LibVLCSharp.Shared;
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {

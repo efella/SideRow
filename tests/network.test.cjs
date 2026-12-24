@@ -97,7 +97,7 @@ test('invalid custom host port is rejected cleanly', async t => {
 
 const { parseInviteCode, redactInvites } = require('../native/peer/peer.cjs');
 
-function encodeWt2({ room, key, expiresSec, relay = '', isHttp = false, flagsOverride = null, extraBytes = 0 }) {
+function encodeSr1Compact({ room, key, expiresSec, relay = '', isHttp = false, flagsOverride = null, extraBytes = 0 }) {
   const relayBuf = relay ? Buffer.from(relay, 'utf8') : null;
   const len = (relayBuf ? 70 + relayBuf.length : 69) + extraBytes;
   const buf = Buffer.alloc(len);
@@ -112,25 +112,25 @@ function encodeWt2({ room, key, expiresSec, relay = '', isHttp = false, flagsOve
     buf[69] = relayBuf.length;
     relayBuf.copy(buf, 70);
   }
-  return 'WT2-' + buf.toString('base64url');
+  return 'SR1-' + buf.toString('base64url');
 }
 
-test('WT2 compact invite decodes identically to WT1 for default and short custom relays', () => {
+test('SR1 compact invite decodes identically to full JSON SR1 invite for default and short custom relays', () => {
   const room = '0123456789abcdef'.repeat(4);
   const key = 'fedcba9876543210'.repeat(4);
   const expiresSec = Math.floor((Date.now() + 600_000) / 1000);
   const expiresMs = expiresSec * 1000;
 
-  const wt1Default = 'WT1-' + Buffer.from(JSON.stringify({ room, key, expires: expiresMs, addrs: [], hint: null })).toString('base64url');
-  const wt2Default = encodeWt2({ room, key, expiresSec });
-  assert.equal(wt2Default.length, 96);
-  const p1 = parseInviteCode(wt1Default);
-  const p2 = parseInviteCode(wt2Default);
+  const sr1Full = 'SR1-' + Buffer.from(JSON.stringify({ room, key, expires: expiresMs, addrs: [], hint: null })).toString('base64url');
+  const sr1Compact = encodeSr1Compact({ room, key, expiresSec });
+  assert.equal(sr1Compact.length, 96);
+  const p1 = parseInviteCode(sr1Full);
+  const p2 = parseInviteCode(sr1Compact);
   assert.deepEqual(p2, { room: p1.room, key: p1.key, expires: p1.expires, addrs: [], relay: '', hint: null });
 
-  const wt2Https = encodeWt2({ room, key, expiresSec, relay: 'r.example.com', isHttp: false });
-  assert.ok(wt2Https.length <= 128);
-  const pHttps = parseInviteCode(wt2Https);
+  const sr1Https = encodeSr1Compact({ room, key, expiresSec, relay: 'r.example.com', isHttp: false });
+  assert.ok(sr1Https.length <= 128);
+  const pHttps = parseInviteCode(sr1Https);
   assert.equal(pHttps.room, room);
   assert.equal(pHttps.key, key);
   assert.equal(pHttps.expires, expiresMs);
@@ -138,64 +138,69 @@ test('WT2 compact invite decodes identically to WT1 for default and short custom
   assert.equal(pHttps.hint, 'https://r.example.com/');
   assert.deepEqual(pHttps.addrs, []);
 
-  const wt2Http = encodeWt2({ room, key, expiresSec, relay: '127.0.0.1:3340', isHttp: true });
-  assert.ok(wt2Http.length <= 128);
-  const pHttp = parseInviteCode(wt2Http);
+  const sr1Http = encodeSr1Compact({ room, key, expiresSec, relay: '127.0.0.1:3340', isHttp: true });
+  assert.ok(sr1Http.length <= 128);
+  const pHttp = parseInviteCode(sr1Http);
   assert.equal(pHttp.relay, 'http://127.0.0.1:3340/');
   assert.equal(pHttp.hint, 'http://127.0.0.1:3340/');
 });
 
-test('WT2 rejects expired, corrupt, oversized, bad-flag, and non-loopback HTTP invites', () => {
+test('SR1 rejects legacy prefixes, expired, corrupt, oversized, bad-flag, and non-loopback HTTP invites', () => {
   const room = '11'.repeat(32);
   const key = '22'.repeat(32);
   const futureSec = Math.floor((Date.now() + 600_000) / 1000);
   const pastSec = Math.floor((Date.now() - 60_000) / 1000);
 
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: pastSec })));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 2 })));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 0x21 })));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, flagsOverride: 0x11 })));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, extraBytes: 1 })));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec, relay: 'example.com', isHttp: true })));
-  assert.throws(() => parseInviteCode('WT2-' + 'A'.repeat(125)));
-  assert.throws(() => parseInviteCode('WT2-not!valid'));
-  assert.throws(() => parseInviteCode(encodeWt2({ room, key, expiresSec: futureSec }).slice(0, -4)));
+  const legacyFull = 'WT1-' + Buffer.from(JSON.stringify({ room, key, expires: futureSec * 1000, addrs: [] })).toString('base64url');
+  const legacyCompact = 'WT2-' + encodeSr1Compact({ room, key, expiresSec: futureSec }).slice(4);
+  assert.throws(() => parseInviteCode(legacyFull));
+  assert.throws(() => parseInviteCode(legacyCompact));
 
-  const wt1 = 'WT1-' + Buffer.from(JSON.stringify({ room, key, expires: futureSec * 1000, addrs: [] })).toString('base64url');
-  const wt2 = encodeWt2({ room, key, expiresSec: futureSec });
-  const redacted = redactInvites(`failed with ${wt1} and ${wt2}`);
-  assert.ok(!redacted.includes(wt1.slice(4)));
-  assert.ok(!redacted.includes(wt2.slice(4)));
-  assert.ok(redacted.includes('WT1-[redacted]') && redacted.includes('WT2-[redacted]'));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: pastSec })));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec, flagsOverride: 2 })));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec, flagsOverride: 0x21 })));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec, flagsOverride: 0x11 })));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec, extraBytes: 1 })));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec, relay: 'example.com', isHttp: true })));
+  assert.throws(() => parseInviteCode('SR1-' + 'A'.repeat(125)));
+  assert.throws(() => parseInviteCode('SR1-not!valid'));
+  assert.throws(() => parseInviteCode(encodeSr1Compact({ room, key, expiresSec: futureSec }).slice(0, -4)));
+
+  const sr1Full = 'SR1-' + Buffer.from(JSON.stringify({ room, key, expires: futureSec * 1000, addrs: [] })).toString('base64url');
+  const sr1Compact = encodeSr1Compact({ room, key, expiresSec: futureSec });
+  const redacted = redactInvites(`failed with ${sr1Full} and ${sr1Compact}`);
+  assert.ok(!redacted.includes(sr1Full.slice(4)));
+  assert.ok(!redacted.includes(sr1Compact.slice(4)));
+  assert.equal(redacted, 'failed with SR1-[redacted] and SR1-[redacted]');
 });
 
-test('spawned peer accepts valid WT2 invite and rejects expired WT2 invite', async t => {
+test('spawned peer accepts valid compact SR1 invite and rejects expired compact SR1 invite', async t => {
   const room = '33'.repeat(32);
   const key = '44'.repeat(32);
   const futureSec = Math.floor((Date.now() + 600_000) / 1000);
   const pastSec = Math.floor((Date.now() - 60_000) / 1000);
 
   const guest = startPeer(t);
-  guest.send({ op: 'start', host: false, local: true, code: encodeWt2({ room, key, expiresSec: futureSec }) });
+  guest.send({ op: 'start', host: false, local: true, code: encodeSr1Compact({ room, key, expiresSec: futureSec }) });
   const selfId = await guest.wait('self');
   assert.match(selfId, /^[0-9a-f]{64}$/);
 
   const bad = startPeer(t);
-  bad.send({ op: 'start', host: false, local: true, code: encodeWt2({ room, key, expiresSec: pastSec }) });
+  bad.send({ op: 'start', host: false, local: true, code: encodeSr1Compact({ room, key, expiresSec: pastSec }) });
   const err = await bad.wait('error');
   assert.ok(err.length > 0);
 });
 
-test('renewInvite extends TTL without disconnecting guest and allows a second guest to join via WT2', async t => {
+test('renewInvite extends TTL without disconnecting guest and allows a second guest to join via compact SR1', async t => {
   const host = startPeer(t);
   const guest1 = startPeer(t);
   const guest2 = startPeer(t);
 
   host.send({ op: 'start', host: true, local: true, capacity: 4 });
-  const wt1First = await host.wait('invite');
-  const firstPayload = parseInviteCode(wt1First);
+  const sr1First = await host.wait('invite');
+  const firstPayload = parseInviteCode(sr1First);
 
-  guest1.send({ op: 'start', host: false, local: true, code: wt1First });
+  guest1.send({ op: 'start', host: false, local: true, code: sr1First });
   await host.wait('request');
   host.send({ op: 'accept' });
   const [hEpoch1, g1Epoch] = await Promise.all([host.wait('connected'), guest1.wait('connected')]);
@@ -203,8 +208,8 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
 
   await new Promise(r => setTimeout(r, 1100));
   host.send({ op: 'renewInvite' });
-  const wt1Renewed = await host.wait('invite');
-  const renewedPayload = parseInviteCode(wt1Renewed);
+  const sr1Renewed = await host.wait('invite');
+  const renewedPayload = parseInviteCode(sr1Renewed);
   assert.equal(renewedPayload.room, firstPayload.room);
   assert.equal(renewedPayload.key, firstPayload.key);
   assert.ok(renewedPayload.expires > firstPayload.expires, 'Expected renewed invite to have a newer expires timestamp');
@@ -215,20 +220,20 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
   assert.equal(msg.epoch, hEpoch1);
   assert.equal(msg.seq, 99);
 
-  // Verify renewed WT2 ticket round-trips cleanly.
-  const wt2Renewed = encodeWt2({
+  // Verify renewed compact SR1 ticket round-trips cleanly.
+  const sr1CompactRenewed = encodeSr1Compact({
     room: renewedPayload.room,
     key: renewedPayload.key,
     expiresSec: Math.floor(renewedPayload.expires / 1000),
   });
-  assert.equal(wt2Renewed.length, 96);
-  const parsedWt2 = parseInviteCode(wt2Renewed);
-  assert.equal(parsedWt2.room, renewedPayload.room);
-  assert.equal(parsedWt2.key, renewedPayload.key);
-  assert.equal(parsedWt2.expires, Math.floor(renewedPayload.expires / 1000) * 1000);
+  assert.equal(sr1CompactRenewed.length, 96);
+  const parsedCompact = parseInviteCode(sr1CompactRenewed);
+  assert.equal(parsedCompact.room, renewedPayload.room);
+  assert.equal(parsedCompact.key, renewedPayload.key);
+  assert.equal(parsedCompact.expires, Math.floor(renewedPayload.expires / 1000) * 1000);
 
   // Offline/local second guest joins using renewed invite without disconnecting guest1.
-  guest2.send({ op: 'start', host: false, local: true, code: wt1Renewed });
+  guest2.send({ op: 'start', host: false, local: true, code: sr1Renewed });
   await host.wait('request');
   host.send({ op: 'accept' });
   const [g2Epoch, joinedGuest2] = await Promise.all([guest2.wait('connected'), host.wait('joined')]);
@@ -240,24 +245,24 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
   assert.equal(g1Ping.seq, 100);
   assert.equal(g2Ping.seq, 100);
 
-  // Online WT2 dial test against n0 relay (local runs only; skipped in CI to avoid external network flake).
+  // Online compact SR1 dial test against n0 relay (local runs only; skipped in CI to avoid external network flake).
   if (!process.env.CI) {
     const onlineHost = startPeer(t);
     const onlineGuest = startPeer(t);
     onlineHost.send({ op: 'start', host: true, local: false, capacity: 4 });
-    const onlineWt1 = await onlineHost.wait('invite', 10000);
-    const onlineParsed = parseInviteCode(onlineWt1);
+    const onlineSr1 = await onlineHost.wait('invite', 10000);
+    const onlineParsed = parseInviteCode(onlineSr1);
     if (onlineParsed.hint) {
       await new Promise(r => setTimeout(r, 1100));
       onlineHost.send({ op: 'renewInvite' });
       const onlineRenewed = parseInviteCode(await onlineHost.wait('invite'));
       assert.ok(onlineRenewed.expires > onlineParsed.expires);
-      const onlineWt2 = encodeWt2({
+      const onlineCompact = encodeSr1Compact({
         room: onlineRenewed.room,
         key: onlineRenewed.key,
         expiresSec: Math.floor(onlineRenewed.expires / 1000),
       });
-      onlineGuest.send({ op: 'start', host: false, local: false, code: onlineWt2 });
+      onlineGuest.send({ op: 'start', host: false, local: false, code: onlineCompact });
       await onlineHost.wait('request', 15000);
       onlineHost.send({ op: 'accept' });
       const [ohEpoch, ogEpoch] = await Promise.all([onlineHost.wait('connected', 15000), onlineGuest.wait('connected', 15000)]);
@@ -266,11 +271,11 @@ test('renewInvite extends TTL without disconnecting guest and allows a second gu
   }
 });
 
-test('subOnly subtitle transfer works both directions over watch-together/files/1 and rejects invalid files safely', async t => {
+test('subOnly subtitle transfer works both directions over siderow/files/1 and rejects invalid files safely', async t => {
   const fs = require('node:fs/promises');
   const os = require('node:os');
   const path = require('node:path');
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-sub-net-'));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'sr-sub-net-'));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 
   const hostSub = path.join(tmp, 'host.en.srt');
@@ -347,12 +352,12 @@ test('subOnly subtitle transfer works both directions over watch-together/files/
   assert.equal(ping.seq, 77);
 });
 
-test('createBulk omits subOnly on normal video and season offers and sets subOnly:true only for subtitles', async t => {
+test('createBulk sets subOnly:false on normal video and season offers and subOnly:true for subtitles', async t => {
   const fs = require('node:fs/promises');
   const os = require('node:os');
   const path = require('node:path');
   const { createBulk } = require('../native/peer/bulk.cjs');
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-offer-wire-'));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'sr-offer-wire-'));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 
   const ep1 = path.join(tmp, 'Show.S02E01.mkv');
@@ -392,7 +397,7 @@ test('createBulk omits subOnly on normal video and season offers and sets subOnl
 
   const videoOffer = await captureOffer({ action: 'offer', paths: [ep1, sub], names: ['Show.S02E01.mkv', 'Show.S02E01.1.tr.srt'] });
   assert.equal(videoOffer.kind, 'offer');
-  assert.equal('subOnly' in videoOffer, false, `Expected subOnly omitted on video offer: ${JSON.stringify(videoOffer)}`);
+  assert.equal(videoOffer.subOnly, false, `Expected subOnly:false on video offer: ${JSON.stringify(videoOffer)}`);
 
   const seasonOffer = await captureOffer({
     action: 'offer',
@@ -404,7 +409,7 @@ test('createBulk omits subOnly on normal video and season offers and sets subOnl
   });
   assert.equal(seasonOffer.kind, 'offer');
   assert.equal(seasonOffer.count, 2);
-  assert.equal('subOnly' in seasonOffer, false, `Expected subOnly omitted on season offer: ${JSON.stringify(seasonOffer)}`);
+  assert.equal(seasonOffer.subOnly, false, `Expected subOnly:false on season offer: ${JSON.stringify(seasonOffer)}`);
 
   const subOffer = await captureOffer({ action: 'offer', subOnly: true, paths: [sub], names: ['Show.S02E01.tr.srt'] });
   assert.equal(subOffer.kind, 'offer');
@@ -415,7 +420,7 @@ test('single episode with 32 Turkish/non-ASCII sidecars transfers cleanly and 8-
   const fs = require('node:fs/promises');
   const os = require('node:os');
   const path = require('node:path');
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'wt-bulk-reg-'));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'sr-bulk-reg-'));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
 
   const epDir = path.join(tmp, 'src');

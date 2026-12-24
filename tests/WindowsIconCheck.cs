@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using System.Runtime.InteropServices;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 // Windows shell and HWND icon slots must resolve to the actual mark, not a fallback.
 internal static class WindowsIconCheck

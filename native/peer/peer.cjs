@@ -5,7 +5,7 @@ const { createInterface } = require('node:readline');
 const { setTimeout: sleep } = require('node:timers/promises');
 const {createBulk}=require('./bulk.cjs');
 const {mapUdpPort}=require('./portmap.cjs');
-const alpn = [...Buffer.from('watch-together/1')];
+const alpn = [...Buffer.from('siderow/1')];
 process.stdout.on('error',error=>{if(error.code==='EPIPE') process.exit(0);else throw error;});
 const emit = (event, value = '') => process.stdout.write(JSON.stringify({event, value}) + '\n');
 const nonce = () => randomBytes(16).toString('hex');
@@ -126,28 +126,12 @@ function queue(s,msg) {
   s.queue=s.queue.then(()=>write(s.send,msg)).catch(()=>close(s.conn));
 }
 function redactInvites(text) {
-  return String(text ?? '').replace(/WT[12]-[A-Za-z0-9_-]+/g, m => m.slice(0, 4) + '[redacted]');
+  return String(text ?? '').replace(/SR1-[A-Za-z0-9_-]+/g, 'SR1-[redacted]');
 }
 function parseInviteCode(raw) {
-  check(typeof raw === 'string');
-  if (raw.startsWith('WT1-')) {
-    check(raw.length <= 2048);
-    const code = JSON.parse(Buffer.from(raw.slice(4), 'base64url').toString());
-    check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
-    check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
-    check(Array.isArray(code.addrs) && code.addrs.length <= 10);
-    return {
-      room: code.room,
-      key: code.key,
-      expires: code.expires,
-      addrs: code.addrs,
-      relay: typeof code.relay === 'string' ? code.relay : '',
-      hint: code.hint ?? null,
-    };
-  }
-  if (raw.startsWith('WT2-')) {
-    check(raw.length <= 128);
-    const body = raw.slice(4);
+  check(typeof raw === 'string' && raw.startsWith('SR1-'));
+  const body = raw.slice(4);
+  if (raw.length <= 128) {
     check(body.length > 0 && body.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(body));
     const buf = Buffer.from(body, 'base64url');
     check(buf.toString('base64url') === body);
@@ -183,7 +167,19 @@ function parseInviteCode(raw) {
       hint: customRelay || null,
     };
   }
-  throw new Error('Rejected');
+  check(raw.length <= 2048);
+  const code = JSON.parse(Buffer.from(body, 'base64url').toString());
+  check(/^[0-9a-f]{64}$/.test(code.key) && /^[0-9a-f]{64}$/.test(code.room));
+  check(Number.isSafeInteger(code.expires) && code.expires > Date.now());
+  check(Array.isArray(code.addrs) && code.addrs.length <= 10);
+  return {
+    room: code.room,
+    key: code.key,
+    expires: code.expires,
+    addrs: code.addrs,
+    relay: typeof code.relay === 'string' ? code.relay : '',
+    hint: code.hint ?? null,
+  };
 }
 function emitHostInvite() {
   if (!host || !endpoint || !secret || !room) return null;
@@ -196,7 +192,7 @@ function emitHostInvite() {
   }
   const invite = {room, key:secret.toString('hex'), expires, addrs, hint};
   if (!local && relay) invite.relay = relay;
-  emit('invite', 'WT1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
+  emit('invite', 'SR1-' + Buffer.from(JSON.stringify(invite)).toString('base64url'));
   if (expiryTimer) clearTimeout(expiryTimer);
   expiryTimer = setTimeout(() => {
     if (!approved.size && Date.now() >= expires) fatal('Invite expired. Create a fresh room.');
@@ -212,7 +208,7 @@ function limit(promise, ms) {
   })]).finally(() => clearTimeout(timer));
 }
 function proof(...parts) {
-  return createHmac('sha256', secret).update(JSON.stringify(['watch/1', room, ...parts])).digest();
+  return createHmac('sha256', secret).update(JSON.stringify(['siderow/1', room, ...parts])).digest();
 }
 async function read(recv) {
   const size = Buffer.from(await recv.readExact(4)).readUInt32BE();

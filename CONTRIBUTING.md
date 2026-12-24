@@ -1,49 +1,82 @@
-# Contributing to WatchTogether
+# Contributing to SideRow
 
-The .NET 10 desktop app uses Avalonia and LibVLC. The Node.js sidecar in `native/peer` loads Iroh, the embedded Rust networking layer. The Track & Mux Editor uses Rust's `subbs-core` helper and FFmpeg/ffprobe. See the [architecture](ARCHITECTURE.md) and [code of conduct](CODE_OF_CONDUCT.md).
+SideRow is a .NET 10 desktop app using Avalonia and LibVLC. The Node.js sidecar in `native/peer` runs Iroh for networking and file transfers. The Track & Mux Editor uses the Rust `subbs-core` helper and optional FFmpeg/ffprobe binaries. See [ARCHITECTURE.md](ARCHITECTURE.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
-## Set up a local build
+## Prerequisites
 
-Install Git, the .NET 10 SDK, Node.js 24 and stable Rust. For playback fixtures and mux checks, put FFmpeg with libx264 and ffprobe on PATH.
+- Git
+- .NET 10 SDK
+- Node.js 24
+- Stable Rust toolchain
+- FFmpeg (with `libx264`) and `ffprobe` on `PATH` for playback fixtures and muxing checks
 
-- On Windows x64, install PowerShell, MSVC x64 build tools, the x64 CRT redistributable files, and Rust's MSVC toolchain (plus Inno Setup 6 for installer builds).
-- On Apple Silicon macOS, install Xcode Command Line Tools, arm64 .NET, and arm64 Node.js, then run `rustup target add aarch64-apple-darwin`.
+Platform-specific tools:
+
+- **Windows x64:** PowerShell, MSVC x64 build tools, the x64 CRT redistributable files, and Rust's MSVC target. Add Inno Setup 6 to build the installer.
+- **macOS arm64:** Xcode Command Line Tools, arm64 .NET 10 SDK, arm64 Node.js 24, and `rustup target add aarch64-apple-darwin`.
+
+## Local build
+
+Clone the repository, create a short topic branch (for example `fix/subtitle-timing` or `feat/queue-search`), and install peer dependencies without lifecycle scripts:
 
 ```sh
-git clone https://github.com/efella/WatchTogether.git
-cd WatchTogether
+git clone https://github.com/efella/SideRow.git
+cd SideRow
 git switch -c fix/subtitle-timing
 npm ci --prefix native/peer --ignore-scripts
 ```
 
-Use a short branch name such as `fix/subtitle-timing` or `feat/queue-search`. Run the following commands from the repository root for your platform.
-
 ### Windows x64
 
 ```powershell
-dotnet restore WatchTogether.slnx -r win-x64 -p:SelfContained=true --locked-mode
-dotnet build src/WatchTogether.Desktop -c Release -r win-x64 -p:SelfContained=true --no-restore
+dotnet restore SideRow.slnx -r win-x64 -p:SelfContained=true --locked-mode
+dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --no-restore
 ```
 
 ### macOS arm64
 
 ```sh
-dotnet restore WatchTogether.slnx -r osx-arm64 -p:SelfContained=true --locked-mode
-dotnet build src/WatchTogether.Desktop -c Release -r osx-arm64 -p:SelfContained=true --no-restore
+dotnet restore SideRow.slnx -r osx-arm64 -p:SelfContained=true --locked-mode
+dotnet build src/SideRow.Desktop -c Release -r osx-arm64 -p:SelfContained=true --no-restore
 ```
 
-The runtime identifier selects `packages.win-x64.lock.json` or `packages.osx-arm64.lock.json` in `src/WatchTogether.Desktop`. If restore fails, check your installed SDK and runtime versions before changing anything else, and keep locked mode enabled. Only update lock files for intentional dependency changes, and verify both targets. For a runnable bundle with the peer, Subbs, and LibVLC, follow the [packaging instructions](README.md#building-from-source).
+The runtime identifier selects `packages.win-x64.lock.json` or `packages.osx-arm64.lock.json` in `src/SideRow.Desktop`. Keep `--locked-mode` enabled. Only update lock files for intentional dependency changes, and verify both runtime identifiers. For full packaged bundles including the peer sidecar, `subbs-core`, and LibVLC, see [building from source](README.md#building-from-source).
 
-## Test on either platform
+## Testing
+
+Run the Rust and Node checks on either platform:
 
 ```sh
 cargo test --locked --manifest-path subbs-core/Cargo.toml
 node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
 node tests/peer.cjs
+node tests/transfer.cjs
 ```
 
-For transfers, also run `node tests/transfer.cjs`. For desktop changes, follow the [Windows smoke tests](tests/README.md) or the [release workflow](.github/workflows/release.yml) for macOS fixture generation and VLC staging. Check the affected controls in a packaged build, and test both host and guest roles when you change room behavior.
+Publish desktop smoke builds to a temporary directory outside the repository so build artifacts do not remain in the working tree:
 
-## Open a pull request
+```powershell
+# Windows x64
+$out = Join-Path $env:TEMP "siderow-smoke"
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:SmokeTest=true -o $out
+Start-Process (Join-Path $out "SideRow.Desktop.exe") -Wait
+Remove-Item $out -Recurse -Force
+```
 
-Use focused commits with an imperative subject such as `fix: preserve subtitle timing after seeking`, push your branch to your fork or a writable remote, and target `main`. Link the related issue, describe what changed, and list the platforms you tested along with any skipped checks. Aim for zero Release warnings and errors. Before opening the PR, review your diff for unrelated lock files, packaging changes, personal paths, or live invites, and explain any necessary edits to packaging scripts.
+```sh
+# macOS arm64
+out="$(mktemp -d)"
+dotnet publish src/SideRow.Desktop -c Release -r osx-arm64 --self-contained true --no-restore -p:SmokeTest=true -o "$out"
+rm -rf "$out"
+```
+
+See [tests/README.md](tests/README.md) for fixture generation, room tests, group tests, and Early Start tests. When changing room or transfer logic, test both host and guest roles in a packaged build.
+
+## Pull requests
+
+- Write focused commits with imperative subjects (for example `fix: preserve subtitle timing after seeking`).
+- Target `main` and link the related issue.
+- List the platforms tested and any skipped checks.
+- Aim for zero Release warnings and errors.
+- Check `git diff` before opening the PR to remove accidental lock-file diffs, build outputs, personal paths, or live `SR1-` invites.
+- Explain any changes to `packaging/` or `.github/workflows/`.

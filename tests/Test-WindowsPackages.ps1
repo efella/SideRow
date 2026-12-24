@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
-$base = "artifacts/WatchTogether-$Version-win-x64"
+$base = "artifacts/SideRow-$Version-win-x64"
 $work = Join-Path $env:RUNNER_TEMP 'runtime-test'
 $install = Join-Path $work 'installed'
 $portable = Join-Path $work 'portable'

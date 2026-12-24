@@ -3,7 +3,7 @@ $env:WT_TEST_DIR=(New-Item -ItemType Directory -Path "artifacts/group-ui-$([guid
 $extension = if ($IsMacOS) { '' } else { '.exe' }
 $launch = @{ PassThru = $true; WorkingDirectory = $PWD.Path }
 if (!$IsMacOS) { $launch.WindowStyle = 'Hidden' }
-$app=(Resolve-Path "artifacts/GroupTest/WatchTogether.Desktop$extension").Path
+$app=(Resolve-Path "artifacts/GroupTest/SideRow.Desktop$extension").Path
 $names='Host','Alex','Kai','Derya'
 $processes=foreach($name in $names) {Start-Process $app -ArgumentList $name @launch}
 foreach($p in $processes) {

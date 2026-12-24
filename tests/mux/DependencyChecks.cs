@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using WatchTogether.Desktop;
+using SideRow.Desktop;
 
 static class DependencyChecks
 {
@@ -102,7 +102,7 @@ static class DependencyChecks
     }
 }
 
-namespace WatchTogether.Desktop
+namespace SideRow.Desktop
 {
     internal static partial class DependencyInstaller
     {

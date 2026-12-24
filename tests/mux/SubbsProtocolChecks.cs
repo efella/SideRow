@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using WatchTogether.Desktop;
+using SideRow.Desktop;
 using static DependencyChecks;
 
 internal static class SubbsProtocolChecks

@@ -2,13 +2,13 @@
 
 Run the [Windows build](../README.md#building-from-source) first, and run all commands below from the repository root.
 
-For the synthetic test, install FFmpeg with `libx264` support and run these commands. This build opens a test window briefly and closes automatically; the normal player excludes the test entry point.
+For the synthetic playback test, install FFmpeg with `libx264` support. The test build opens a window briefly and closes automatically; normal builds exclude the test entry point.
 
 ```powershell
 ./tests/New-PlaybackFixtures.ps1
 ./tests/Make-FormatFixtures.ps1  # once, with FFmpeg on PATH
-dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:SmokeTest=true -o artifacts/test
-Start-Process ./artifacts/test/WatchTogether.Desktop.exe -Wait
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:SmokeTest=true -o artifacts/test
+Start-Process ./artifacts/test/SideRow.Desktop.exe -Wait
 Get-Content artifacts/smoke.log
 ```
 
@@ -22,7 +22,7 @@ After generating the fixtures, run the transport and two-player checks:
 node tests/peer.cjs
 node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
 node tests/transfer.cjs
-dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:RoomTest=true -o artifacts/RoomTest
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:RoomTest=true -o artifacts/RoomTest
 node packaging/stage-peer.cjs artifacts/RoomTest
 ./tests/Run-RoomSmoke.ps1
 ```
@@ -31,7 +31,7 @@ For a local host and three guests, run the transport and desktop tests:
 
 ```powershell
 node tests/group.cjs
-dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:GroupTest=true -o artifacts/GroupTest
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:GroupTest=true -o artifacts/GroupTest
 node packaging/stage-peer.cjs artifacts/GroupTest
 ./tests/Run-GroupSmoke.ps1
 ```
@@ -40,7 +40,7 @@ For partial playback tests, use the longer fixtures and a separate test build:
 
 ```powershell
 ./tests/New-EarlyFixtures.ps1
-dotnet publish src/WatchTogether.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:EarlyTest=true -o artifacts/EarlyTest
+dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:EarlyTest=true -o artifacts/EarlyTest
 node packaging/stage-peer.cjs artifacts/EarlyTest
 ./tests/Run-RoomSmoke.ps1 -Fixture early.mp4
 ./tests/Run-RoomSmoke.ps1 -Fixture early.mov
@@ -56,4 +56,4 @@ The room test uses two muted local processes with public discovery and relays di
 2. Select the generated MKV, SRT, and ASS together. Switch between the two tones, embedded subtitles, plain SRT, styled ASS, and disabled subtitles; check for yellow ASS text at 1–4 seconds and italic text at 6–9 seconds.
 3. Repeat with the MP4 and check seeking during pause, speed selection, volume, fullscreen, and `Escape`.
 4. Try a long 1080p movie with non-ASCII filenames and several subtitle tracks. Record OS, codec, failing action, and observed result without including personal media.
-5. After networking milestones, repeat with Windows hosting and the M4 joining, then reverse roles. Test an interrupted transfer, relay refusal, a seek from each machine, and recovery after Wi-Fi loss.
+5. Repeat with Windows hosting and macOS arm64 (`SideRow.app`) joining, then reverse roles. Test an interrupted transfer, relay refusal, a seek from each machine, and recovery after Wi-Fi loss.

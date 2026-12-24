@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {
@@ -13,7 +13,7 @@ public partial class MainWindow
         }
 
         const int edge = 64 * 1024;
-        var directory = Directory.CreateTempSubdirectory("WatchTogether-fingerprints-");
+        var directory = Directory.CreateTempSubdirectory("SideRow-fingerprints-");
         var source = Path.Combine(directory.FullName, "source.mkv");
         var renamed = Path.Combine(directory.FullName, "renamed.mkv");
         var small = Path.Combine(directory.FullName, "small.mkv");

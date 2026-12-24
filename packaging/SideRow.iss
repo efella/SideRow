@@ -1,0 +1,57 @@
+; Compile with Build-Windows.ps1 after it verifies the staged portable payload.
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
+#ifndef PublishDir
+  #define PublishDir "..\artifacts\SideRow-" + AppVersion + "-win-x64"
+#endif
+#define AppExe "SideRow.Desktop.exe"
+
+[Setup]
+AppId={{F7A96478-B09F-4492-A636-06151F7A183F}
+AppName=SideRow
+AppVersion={#AppVersion}
+VersionInfoVersion={#GetVersionNumbersString(AddBackslash(PublishDir) + AppExe)}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoTextVersion={#AppVersion}
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+DefaultDirName={autopf}\SideRow
+DisableProgramGroupPage=yes
+AppMutex=SideRowDesktopMutex
+CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.node
+RestartApplications=yes
+SetupIconFile=..\src\SideRow.Desktop\Assets\SideRow.ico
+UninstallDisplayIcon={app}\{#AppExe}
+OutputDir=..\artifacts
+OutputBaseFilename=SideRow-{#AppVersion}-win-x64-Setup
+WizardStyle=modern
+Compression=lzma2
+SolidCompression=yes
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+; Keep user state in LocalAppData\SideRow outside the installation.
+Source: "{#PublishDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\*"; Excludes: "\LICENSE,\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{userprograms}\SideRow"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+Name: "{userdesktop}\SideRow"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch SideRow"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent runasoriginaluser; Check: ShouldRelaunchAfterSilentUpdate
+
+[Code]
+function ShouldRelaunchAfterSilentUpdate: Boolean;
+begin
+  Result := WizardSilent and
+    (ExpandConstant('{param:AUTOLAUNCH|0}') = '1') and
+    (not CheckForMutexes('SideRowDesktopMutex'));
+end;

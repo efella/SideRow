@@ -5,7 +5,7 @@ using Avalonia.Platform.Storage;
 using LibVLCSharp.Shared;
 using System.Runtime.InteropServices;
 
-namespace WatchTogether.Desktop;
+namespace SideRow.Desktop;
 
 public partial class MainWindow
 {
@@ -47,7 +47,7 @@ public partial class MainWindow
         var app = NativeMenu.GetMenu(Application.Current!)!.Items.OfType<NativeMenuItem>();
         var media = menus.Single(m => m.Header == "Media").Menu!.Items.OfType<NativeMenuItem>();
         if (!app.Any(m => m.Gesture is { Key: Key.OemComma, KeyModifiers: KeyModifiers.Meta }) ||
-            !app.Any(m => m.Header == "Quit WatchTogether" && m.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta }) ||
+            !app.Any(m => m.Header == "Quit SideRow" && m.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta }) ||
             !media.Any(m => m.Gesture is { Key: Key.O, KeyModifiers: KeyModifiers.Meta }) ||
             ToolTip.GetTip(Gear)?.ToString()?.Contains("⌘") != true)
             throw new Exception("Missing native Settings or Open gesture");
@@ -216,7 +216,8 @@ public partial class MainWindow
                 if(OperatingSystem.IsWindows())
                 {
                     var root=Path.GetFullPath("artifacts/registry-test-"+Guid.NewGuid().ToString("N"));
-                    var managed=Directory.CreateDirectory(Path.Combine(root,"Watch Together Season 0123456789abcdef","Watch Together 0123456789abcdef0123")).FullName;
+                    var managedRoot=DownloadOrganizer.EnsureManagedRoot(root);
+                    var managed=Directory.CreateDirectory(Path.Combine(managedRoot,"Series","Show","Show_Season_1")).FullName;
                     var video=Path.Combine(managed,"Episode.mkv");
                     File.WriteAllBytes(video,[1,2,3]);
                     var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(video)));

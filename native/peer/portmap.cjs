@@ -188,7 +188,7 @@ function tryUpnp(localIp, internalPort, leaseSeconds, signal) {
             `<NewInternalPort>${internalPort}</NewInternalPort>` +
             `<NewInternalClient>${localIp}</NewInternalClient>` +
             `<NewEnabled>1</NewEnabled>` +
-            `<NewPortMappingDescription>WatchTogether</NewPortMappingDescription>` +
+            `<NewPortMappingDescription>SideRow</NewPortMappingDescription>` +
             `<NewLeaseDuration>${leaseSeconds}</NewLeaseDuration>`;
           const mapRes = await soapCall(service, 'AddPortMapping', mapXml, signal);
           if (mapRes.status >= 200 && mapRes.status < 300) {
