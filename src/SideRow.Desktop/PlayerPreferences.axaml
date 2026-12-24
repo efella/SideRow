@@ -121,7 +121,7 @@
                         </Grid>
                         <CheckBox x:Name="ControlChoice" Content="{loc:T prefs.hostOnlyControls}"/>
                         <CheckBox x:Name="KnockToJoinChoice" Content="{loc:T room.knockToJoin}"/>
-                        <CheckBox x:Name="TimelineOnlyChoice" Content="{loc:T room.timelineOnly}"/>
+                        <CheckBox x:Name="TimelineOnlyChoice" Content="{loc:T room.timelineOnly}" ToolTip.Tip="{loc:T room.timelineOnlyTooltip}"/>
                         <CheckBox x:Name="RoomChatOverlayChoice" Content="{loc:T prefs.showChatOverlay}" />
                         <CheckBox x:Name="FloatingReactionsChoice" Content="{loc:T prefs.showFloatingReactions}" />
                         <CheckBox x:Name="PrefetchNextChoice" Content="{loc:T prefs.prefetchNext}" />
@@ -208,6 +208,61 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="SubtitlesTab" Header="{loc:T prefs.tabSubtitles}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,2,12,10" Spacing="8">
+                        <TextBlock Classes="section" Text="{loc:T dualSub.sectionTitle}" />
+                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                            <TextBlock Text="{loc:T dualSub.positionLabel}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" x:Name="DualSubPosPrefChoice" HorizontalAlignment="Stretch" />
+                            <TextBlock Grid.Row="1" Text="{loc:T dualSub.fontScaleLabel}" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DualSubScalePrefChoice" FlowDirection="LeftToRight" Minimum="60" Maximum="200" Increment="5" FormatString="0" />
+                            <TextBlock Grid.Row="2" Text="{loc:T dualSub.opacityLabel}" VerticalAlignment="Center" />
+                            <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="DualSubOpacityPrefChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Increment="5" FormatString="0" />
+                        </Grid>
+
+                        <TextBlock Classes="section" Text="{loc:T openSub.prefsSection}" />
+                        <TextBlock Classes="hint" Text="{loc:T openSub.prefsHint}" />
+                        <Button x:Name="OpenSubConsumersButton" Content="{loc:T openSub.getFreeKey}" HorizontalAlignment="Left" />
+                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                            <TextBlock Text="{loc:T openSub.apiKeyLabel}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" x:Name="OpenSubApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional user API key" />
+                            <TextBlock Grid.Row="1" Text="{loc:T openSub.usernameLabel}" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="OpenSubUsernameChoice" FlowDirection="LeftToRight" Watermark="Optional" />
+                            <TextBlock Grid.Row="2" Text="{loc:T openSub.passwordLabel}" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="OpenSubPasswordChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional" />
+                            <TextBlock Grid.Row="3" Text="{loc:T openSub.languagesLabel}" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="OpenSubLangsChoice" FlowDirection="LeftToRight" Watermark="e.g. tr, en" />
+                        </Grid>
+                        <CheckBox x:Name="OpenSubIncludeAiChoice" Content="{loc:T openSub.includeAiLabel}" />
+
+                        <TextBlock Classes="section" Text="{loc:T translate.prefsSection}" />
+                        <TextBlock Classes="hint" Text="{loc:T translate.prefsHint}" />
+                        <Grid ColumnDefinitions="220,*" RowSpacing="6">
+                            <TextBlock Text="{loc:T translate.providerLabel}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" x:Name="TranslateProviderChoice" HorizontalAlignment="Stretch" />
+                        </Grid>
+                        <StackPanel x:Name="DeepLSettingsPanel" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="220,*">
+                                <TextBlock Text="{loc:T translate.deeplKeyLabel}" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" x:Name="DeepLApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="...:fx (Free) or Pro key" />
+                            </Grid>
+                            <TextBlock Classes="hint" Text="{loc:T translate.deeplHint}" />
+                        </StackPanel>
+                        <StackPanel x:Name="OpenAiSettingsPanel" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                                <TextBlock Text="{loc:T translate.baseUrlLabel}" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" x:Name="OpenAiBaseUrlChoice" FlowDirection="LeftToRight" Watermark="http://localhost:11434/v1" />
+                                <TextBlock Grid.Row="1" Text="{loc:T translate.apiKeyOptionalLabel}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="OpenAiApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional for local Ollama" />
+                                <TextBlock Grid.Row="2" Text="{loc:T translate.modelLabel}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="2" Grid.Column="1" x:Name="OpenAiModelChoice" FlowDirection="LeftToRight" Watermark="llama3.1" />
+                            </Grid>
+                            <TextBlock Classes="hint" Text="{loc:T translate.openAiHint}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="{loc:T prefs.tabStorage}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,2,12,10" Spacing="8">
@@ -218,6 +273,10 @@
                             <Button Click="CleanStorage" Content="Clear received cache…" />
                         </StackPanel>
                         <TextBlock x:Name="StorageStatus" Classes="hint" />
+                        <TextBlock Classes="section" Text="{loc:T proxy.cacheSectionTitle}" Margin="0,14,0,2" />
+                        <TextBlock x:Name="ProxyCacheSummary" TextWrapping="Wrap" />
+                        <Button x:Name="ClearProxyCacheButton" Content="{loc:T proxy.clearCache}" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="ProxyCacheStatus" Classes="hint" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

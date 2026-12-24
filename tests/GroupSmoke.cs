@@ -30,6 +30,7 @@ public partial class MainWindow
                 await wait(()=>Duration>20000 && player.State==VLCState.Paused,"decoder");
                 if(owner)
                 {
+                    prefs = prefs with { DefaultKnockToJoin = true };
                     StartRoom(true,true);
                     await wait(()=>CopyInviteButton.IsVisible,"created");
                     File.WriteAllText(file("tmp"),InviteBox.Text);

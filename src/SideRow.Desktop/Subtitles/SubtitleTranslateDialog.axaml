@@ -1,0 +1,72 @@
+<Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:SideRow.Desktop.Localization"
+        x:Class="SideRow.Desktop.SubtitleTranslateDialog"
+        Title="{loc:T translate.dialogTitle}" Width="540" SizeToContent="Height" MinWidth="440" MaxWidth="640"
+        CanResize="False" WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
+        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
+    <Window.Resources>
+        <Color x:Key="SystemAccentColor">#E59A38</Color>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#B4BAC2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Styles>
+    <StackPanel Margin="20,16" Spacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{loc:T translate.dialogTitle}" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="SourceFileText" Classes="hint"/>
+        </StackPanel>
+
+        <Border x:Name="SetupNotice" IsVisible="False" Background="#25221D" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{loc:T translate.notConfiguredTitle}" FontWeight="SemiBold" Foreground="#F0C88A"/>
+                <TextBlock Classes="hint" Text="{loc:T translate.notConfiguredBody}"/>
+                <Button x:Name="OpenPrefsButton" Content="{loc:T openSub.openPreferences}" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+            <TextBlock Text="{loc:T translate.targetLanguage}" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" x:Name="TargetLangCombo" HorizontalAlignment="Stretch"/>
+            <TextBlock Grid.Row="1" Text="{loc:T translate.providerLabel}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ProviderSummary" Classes="hint" VerticalAlignment="Center"/>
+        </Grid>
+
+        <StackPanel x:Name="ProgressPanel" IsVisible="False" Spacing="6">
+            <ProgressBar x:Name="TranslateProgressBar" Minimum="0" Maximum="100" Height="4" Foreground="#E59A38"/>
+            <TextBlock x:Name="ProgressText" Classes="hint"/>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText" Foreground="#FFB29E" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
+
+        <Border x:Name="DonePanel" IsVisible="False" Background="#212C24" BorderBrush="#4E8A5E" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="DoneText" FontWeight="SemiBold" Foreground="#A5E8B6" TextWrapping="Wrap"/>
+                <WrapPanel>
+                    <Button x:Name="ApplyPrimaryButton" Content="{loc:T openSub.loadPrimary}" Classes="primary" Margin="0,0,6,2"/>
+                    <Button x:Name="ApplySecondaryButton" Content="{loc:T openSub.loadSecondary}" Margin="0,0,6,2"/>
+                    <Button x:Name="ShareButton" Content="{loc:T openSub.shareRoom}" IsVisible="False" Margin="0,0,6,2"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="CancelButton" Content="{loc:T app.close}" IsCancel="True"/>
+            <Button x:Name="StartButton" Content="{loc:T translate.startAction}" Classes="primary" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

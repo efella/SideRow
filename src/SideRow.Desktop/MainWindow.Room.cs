@@ -44,7 +44,7 @@ public partial class MainWindow
         CreateRoomButton.Click += (_, _) => StartRoom(true);
         JoinRoomButton.Click += (_, _) => StartRoom(false);
         AutoPortButton.Click += (_, _) => StartRoom(true, overrideAutoPort: true);
-        LeaveRoomButton.Click += (_, _) => { AutoPortButton.IsVisible = false; LeaveRoom("Room closed."); };
+        LeaveRoomButton.Click += (_, _) => { AutoPortButton.IsVisible = false; SyncRoomPromptActions(); LeaveRoom(Localization.Loc.Instance["room.roomClosed"]); };
         AcceptButton.Click += (_, _) => Decide("accept");
         DeclineButton.Click+=(_,_)=>Decide("decline");
         Permissions.Click+=(_,_)=>{
@@ -54,7 +54,7 @@ public partial class MainWindow
         {
             if (syncingRoomOptions) return;
             var knock = KnockToJoinToggle.IsChecked == true;
-            SaveSettings(prefs with { KnockToJoin = knock });
+            SaveSettings(prefs with { DefaultKnockToJoin = knock });
             if (host && peer != null) peer.SetSecurity(knockToJoin: knock);
         };
         TimelineOnlyToggle.Click += (_, _) =>
@@ -62,7 +62,7 @@ public partial class MainWindow
             if (syncingRoomOptions) return;
             var enabled = TimelineOnlyToggle.IsChecked == true;
             timelineOnly = enabled;
-            SaveSettings(prefs with { TimelineOnly = enabled });
+            SaveSettings(prefs with { DefaultTimelineOnly = enabled });
             if (host && peer != null) peer.SetTimelineOnly(enabled);
             TimelineOnlyBadge.IsVisible = enabled;
             nextBeat = 0;
@@ -92,8 +92,8 @@ public partial class MainWindow
             }
             catch { RoomHelp.Text = "Select the code and copy it manually."; }
         };
-        SetupRoomPresets();
         SyncRoomOptionsUi();
+        SyncRoomPromptActions();
         SyncButton.Click += (_, _) => Intent("sync");
         CopyInviteButton.Click += async (_, _) =>
         {
@@ -111,12 +111,15 @@ public partial class MainWindow
     private void SyncRoomOptionsUi()
     {
         syncingRoomOptions = true;
-        KnockToJoinToggle.IsChecked = prefs.KnockToJoin;
-        TimelineOnlyToggle.IsChecked = peer != null ? timelineOnly : prefs.TimelineOnly;
+        KnockToJoinToggle.IsChecked = prefs.DefaultKnockToJoin;
+        TimelineOnlyToggle.IsChecked = peer != null ? timelineOnly : prefs.DefaultTimelineOnly;
         TimelineOnlyToggle.IsEnabled = peer == null || host;
         TimelineOnlyBadge.IsVisible = peer != null && timelineOnly;
         syncingRoomOptions = false;
     }
+
+    private void SyncRoomPromptActions() =>
+        RoomPromptActions.IsVisible = AcceptButton.IsVisible || DeclineButton.IsVisible || AutoPortButton.IsVisible;
 
     private void RefreshDhtStatusText()
     {
@@ -168,106 +171,11 @@ public partial class MainWindow
         }
     }
 
-    private bool syncingPresets;
-    private void SetupRoomPresets()
-    {
-        RefreshRoomPresetPicker();
-        RoomPresetPicker.SelectionChanged += (_, _) =>
-        {
-            if (syncingPresets || RoomPresetPicker.SelectedIndex <= 0)
-            {
-                DeletePresetButton.IsEnabled = false;
-                return;
-            }
-            var presetIdx = RoomPresetPicker.SelectedIndex - 1;
-            var presets = prefs.RoomPresets ?? [];
-            if ((uint)presetIdx >= presets.Length)
-            {
-                DeletePresetButton.IsEnabled = false;
-                return;
-            }
-            var preset = presets[presetIdx];
-            DeletePresetButton.IsEnabled = true;
-            var updated = PreferencesStore.ApplyRoomPreset(prefs, preset);
-            SaveSettings(updated);
-            ApplyOptions();
-            timelineOnly = updated.TimelineOnly;
-            SyncRoomOptionsUi();
-            if (host && peer != null)
-            {
-                peer.Send(new { op = "permissions", hostOnly = updated.HostOnly, timelineOnly = updated.TimelineOnly });
-                peer.SetSecurity(knockToJoin: updated.KnockToJoin);
-                peer.SetUploadLimitMbps(updated.UploadLimitMbps);
-            }
-            Notice(Localization.Loc.Instance.Format("room.presetApplied", ("name", preset.Name)));
-        };
-        SavePresetButton.Click += (_, _) =>
-        {
-            PresetNameBox.Text = "";
-            PresetNameRow.IsVisible = true;
-            PresetNameBox.Focus();
-        };
-        CancelPresetSaveButton.Click += (_, _) =>
-        {
-            PresetNameRow.IsVisible = false;
-            PresetNameBox.Text = "";
-        };
-        ConfirmPresetSaveButton.Click += (_, _) =>
-        {
-            var name = RoomPresetStore.SanitizeName(PresetNameBox.Text);
-            if (name.Length == 0)
-            {
-                PresetNameBox.Focus();
-                return;
-            }
-            var preset = new RoomPreset(
-                Id: Guid.NewGuid().ToString("N")[..12],
-                Name: name,
-                HostOnly: host ? hostOnly : prefs.HostOnly,
-                KnockToJoin: KnockToJoinToggle.IsChecked == true,
-                TimelineOnly: TimelineOnlyToggle.IsChecked == true,
-                UploadLimitMbps: prefs.UploadLimitMbps,
-                ShowFloatingReactions: prefs.ShowFloatingReactions);
-            SaveSettings(PreferencesStore.UpsertRoomPreset(prefs, preset));
-            PresetNameRow.IsVisible = false;
-            PresetNameBox.Text = "";
-            RefreshRoomPresetPicker(selectName: name);
-            Notice(Localization.Loc.Instance.Format("room.presetSaved", ("name", name)));
-        };
-        DeletePresetButton.Click += (_, _) =>
-        {
-            var presetIdx = RoomPresetPicker.SelectedIndex - 1;
-            var presets = prefs.RoomPresets ?? [];
-            if ((uint)presetIdx >= presets.Length) return;
-            var target = presets[presetIdx];
-            SaveSettings(PreferencesStore.DeleteRoomPreset(prefs, target.Id));
-            RefreshRoomPresetPicker();
-            Notice(Localization.Loc.Instance.Format("room.presetDeleted", ("name", target.Name)));
-        };
-    }
-
-    private void RefreshRoomPresetPicker(string? selectName = null)
-    {
-        syncingPresets = true;
-        var presets = prefs.RoomPresets ?? [];
-        var items = new List<string>(presets.Length + 1) { Localization.Loc.Instance["room.presetsPlaceholder"] };
-        foreach (var p in presets) items.Add(p.Name);
-        RoomPresetPicker.ItemsSource = items;
-        var selectIdx = 0;
-        if (!string.IsNullOrEmpty(selectName))
-        {
-            var found = Array.FindIndex(presets, p => string.Equals(p.Name, selectName, StringComparison.OrdinalIgnoreCase));
-            if (found >= 0) selectIdx = found + 1;
-        }
-        RoomPresetPicker.SelectedIndex = selectIdx;
-        DeletePresetButton.IsEnabled = selectIdx > 0;
-        syncingPresets = false;
-    }
-
     private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false, string? overrideCode = null)
     {
         if (peer != null) return;
         AutoPortButton.IsVisible = false;
+        SyncRoomPromptActions();
         var code = (overrideCode ?? InviteBox.Text)?.Trim() ?? "";
         DiscordValidatedInvite? parsedInvite = null;
         if (!hosting)
@@ -293,21 +201,20 @@ public partial class MainWindow
         host = hosting;
         roomLocal = local;
         roomLocked = false;
-        timelineOnly = hosting && prefs.TimelineOnly;
+        timelineOnly = hosting && prefs.DefaultTimelineOnly;
         activeShortCode = directInviteCode = dhtStatus = securityAlertKind = "";
         securityAlertSeconds = 0;
         DirectCodeBox.Text = "";
-        PresetNameRow.IsVisible = false;
         try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
         catch (Exception) { roomLocal = false; RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
         ClearDiscordRoomState();
         if (!hosting && parsedInvite != null)
             SetDiscordGuestRoom(parsedInvite.RoomId);
-        RoomStatus.Text = hosting ? "Creating room…" : "Joining…";
-        RoomHelp.Text = "Connecting securely…";
+        RoomStatus.Text = Localization.Loc.Instance[hosting ? "room.creatingRoom" : "room.joining"];
+        RoomHelp.Text = Localization.Loc.Instance["room.connectingSecurely"];
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible = true;
-        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = RoomOptionsPanel.IsVisible = false;
+        JoinRoomButton.IsVisible = HostSection.IsVisible = false;
         RefreshDhtStatusText();
         RefreshSecurityControlsUi();
         SyncRoomOptionsUi();
@@ -333,10 +240,10 @@ public partial class MainWindow
         activeShortCode = directInviteCode = dhtStatus = securityAlertKind = "";
         securityAlertSeconds = 0;
         DirectCodeBox.Text = "";
-        PresetNameRow.IsVisible = false;
         ClearDiscordRoomState();
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
+        SyncRoomPromptActions();
         RefreshDhtStatusText();
         RefreshSecurityControlsUi();
         SyncRoomOptionsUi();
@@ -362,11 +269,12 @@ public partial class MainWindow
         manualOffsetExpanded = false;
         UpdateShareSubtitleUi();
         RoomStatus.IsVisible=true;
-        RoomStatus.Text = "Private room";
+        RoomStatus.Text = Localization.Loc.Instance["room.privateRoom"];
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible =
             CopyInviteButton.IsVisible = AcceptButton.IsVisible = false;
-        CreateRoomButton.IsVisible = JoinRoomButton.IsVisible = RoomOptionsPanel.IsVisible = true;
+        SyncRoomPromptActions();
+        JoinRoomButton.IsVisible = HostSection.IsVisible = true;
         UpdateLibraryButtonVisibility();
         RoomHelp.Text = message;
         RoomPanel.IsVisible = true;
@@ -434,6 +342,7 @@ public partial class MainWindow
                 break;
             case "portInUse":
                 AutoPortButton.IsVisible = true;
+                SyncRoomPromptActions();
                 break;
             case "invite":
                 directInviteCode = text;
@@ -446,7 +355,7 @@ public partial class MainWindow
                 RefreshSecurityControlsUi();
                 if (epoch == "")
                 {
-                    RoomStatus.Text = "Waiting for guests";
+                    RoomStatus.Text = Localization.Loc.Instance["room.waitingForGuests"];
                     RoomHelp.Text = roomLocal ? "Private invite · expires in 10 min" : Localization.Loc.Instance["room.shortCodeShareHint"];
                 }
                 OnDiscordRoomInvite(text);
@@ -486,7 +395,7 @@ public partial class MainWindow
                 }
                 break;
             case "offline": RoomHelp.Text = "Relay unavailable. Direct connections may still work. Check your network."; break;
-            case "waiting": RoomHelp.Text = "Waiting for host approval. Your joining ID is " + text; break;
+            case "waiting": RoomHelp.Text = Localization.Loc.Instance.Format("room.waitingApproval", ("id", text)); break;
             case "self": selfId=text;break;
             case "approval":
                 approvalId=value.GetProperty("peerId").GetString()!;
@@ -516,11 +425,13 @@ public partial class MainWindow
             case "request":
                 ShowInspector(0);
                 RoomPanel.IsVisible = AcceptButton.IsVisible = DeclineButton.IsVisible = true;
-                RoomHelp.Text = $"Confirm {approvalName}’s joining ID · {text}";
+                SyncRoomPromptActions();
+                RoomHelp.Text = Localization.Loc.Instance.Format("room.confirmJoiningId", ("name", approvalName), ("id", text));
                 break;
-            case "dismiss": approvalId=""; DeclineButton.IsVisible=AcceptButton.IsVisible=false; RoomPanel.IsVisible=epoch==""; break;
+            case "dismiss": approvalId=""; DeclineButton.IsVisible=AcceptButton.IsVisible=false; SyncRoomPromptActions(); RoomPanel.IsVisible=epoch==""; break;
             case "connected":
                 AutoPortButton.IsVisible = false;
+                SyncRoomPromptActions();
                 TransferButton.IsVisible = true;
                 TransferPanel.IsVisible=true;
                 ShowTransfer(transfer);

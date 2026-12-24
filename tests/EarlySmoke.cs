@@ -38,6 +38,7 @@ public partial class MainWindow
                     var sub=await StorageProvider.TryGetFileFromPathAsync(Path.GetFullPath("tests/fixtures/sample.srt"));
                     OpenFiles([video!,sub!]);
                     await Wait(()=>player.IsSeekable && player.State==VLCState.Paused,"open paused");
+                    prefs = prefs with { DefaultKnockToJoin = true };
                     StartRoom(true,true);
                     await Wait(()=>CopyInviteButton.IsVisible,"created");
                     File.WriteAllText(FileName("invite.tmp"),InviteBox.Text);

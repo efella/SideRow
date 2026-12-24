@@ -59,6 +59,7 @@ public partial class MainWindow
                 }
                 if (owner)
                 {
+                    prefs = prefs with { DefaultKnockToJoin = true };
                     StartRoom(true,true);
                     await Wait(()=>CopyInviteButton.IsVisible,"created");
                     File.WriteAllText(FileName("invite.tmp"),InviteBox.Text);

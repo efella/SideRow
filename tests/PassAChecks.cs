@@ -15,8 +15,9 @@ internal static class PassAChecks
         CheckShortCodeAndJoinDetection();
         CheckDialogueBoostEqSaveRestore();
         CheckTimelineOnlySyncGating();
-        CheckRoomPresetsAndUploadCap();
+        CheckRoomDefaultsAndUploadCap();
         CheckTelemetryUploadCapRow();
+        CheckUiPolishLocaleKeys();
         CheckTurkishTerminology();
     }
 
@@ -86,7 +87,7 @@ internal static class PassAChecks
         Require(!TimelineOnlySyncPolicy.IsReadyToSync(true, false, 90000, 90000, standardReady: true), "timeline-only requires local media loaded");
     }
 
-    private static void CheckRoomPresetsAndUploadCap()
+    private static void CheckRoomDefaultsAndUploadCap()
     {
         Require(UploadCapPresets.ClampMbps(0) == 0, "0 = Unlimited");
         Require(UploadCapPresets.ClampMbps(-5) == 0, "negative clamps to 0");
@@ -96,26 +97,30 @@ internal static class PassAChecks
                 UploadCapPresets.PresetIndex(10) == 2 && UploadCapPresets.PresetIndex(5) == 3 &&
                 UploadCapPresets.PresetIndex(42) == 4, "upload cap preset indices");
 
-        var dir = Directory.CreateTempSubdirectory("sr-passa-presets-");
+        var fresh = new AppPreferences();
+        Require(!fresh.DefaultKnockToJoin && !fresh.DefaultTimelineOnly, "fresh room checkboxes default unchecked");
+
+        var dir = Directory.CreateTempSubdirectory("sr-passa-defaults-");
         try
         {
             var path = Path.Combine(dir.FullName, "prefs.json");
-            var basePrefs = new AppPreferences { KnockToJoin = true };
-            var preset = new RoomPreset("grp1", "Friday\u202E Movie Night", HostOnly: true, KnockToJoin: true, TimelineOnly: true, UploadLimitMbps: 25, ShowFloatingReactions: false);
-            var withPreset = PreferencesStore.UpsertRoomPreset(basePrefs, preset);
-            Require(withPreset.RoomPresets.Length == 1 && withPreset.RoomPresets[0].Name == "Friday Movie Night", "preset sanitized and inserted");
-
-            var applied = PreferencesStore.ApplyRoomPreset(withPreset, withPreset.RoomPresets[0]);
-            Require(applied.HostOnly && applied.KnockToJoin && applied.TimelineOnly && applied.UploadLimitMbps == 25 && !applied.ShowFloatingReactions,
-                "preset applied cleanly");
-
-            PreferencesStore.SaveAtomic(path, applied);
+            var updated = fresh with
+            {
+                DefaultKnockToJoin = true,
+                DefaultTimelineOnly = true,
+                UploadLimitMbps = 25,
+                ShowFloatingReactions = false,
+            };
+            PreferencesStore.SaveAtomic(path, updated);
             var loaded = PreferencesStore.Load(path).Preferences;
-            Require(loaded.RoomPresets.Length == 1 && loaded.UploadLimitMbps == 25 && loaded.TimelineOnly && loaded.KnockToJoin,
-                "room presets and Pass A prefs round-trip");
+            Require(loaded.DefaultKnockToJoin && loaded.DefaultTimelineOnly && loaded.UploadLimitMbps == 25 && !loaded.ShowFloatingReactions,
+                "DefaultKnockToJoin, DefaultTimelineOnly, and Pass A prefs round-trip");
 
-            var deleted = PreferencesStore.DeleteRoomPreset(loaded, "grp1");
-            Require(deleted.RoomPresets.Length == 0, "preset deleted");
+            var legacyPath = Path.Combine(dir.FullName, "legacy-prefs.json");
+            File.WriteAllText(legacyPath, """{"Version":1,"KnockToJoin":true,"RoomPresets":[{"Id":"x","Name":"Old"}]}""");
+            var legacyLoaded = PreferencesStore.Load(legacyPath);
+            Require(!legacyLoaded.RecoveredFromCorruption && !legacyLoaded.Preferences.DefaultKnockToJoin && !legacyLoaded.Preferences.DefaultTimelineOnly,
+                "legacy RoomPresets/KnockToJoin JSON loads cleanly with both defaults unchecked");
         }
         finally
         {
@@ -131,6 +136,39 @@ internal static class PassAChecks
         var cappedSnap = baseSnap with { UploadLimitMbps = 25 };
         var rows = TelemetryHudFormatter.Format(cappedSnap);
         Require(rows.Length == 9 && rows[8].LabelKey == "hud.uploadCap" && rows[8].Value == "25 Mbps", "active cap shown in telemetry HUD");
+    }
+
+    private static void CheckUiPolishLocaleKeys()
+    {
+        var catalogs = Loc.LoadAllEmbeddedCatalogs();
+        string[] requiredKeys =
+        [
+            "room.watchTogether",
+            "room.inviteWatermark",
+            "room.knockToJoin",
+            "room.timelineOnly",
+            "room.timelineOnlyTooltip",
+        ];
+        string[] orphanedPresetKeys =
+        [
+            "room.presets",
+            "room.presetsPlaceholder",
+            "room.savePreset",
+            "room.deletePreset",
+            "room.presetNamePlaceholder",
+            "room.presetSaved",
+            "room.presetApplied",
+            "room.presetDeleted",
+        ];
+        foreach (var (code, (_, strings)) in catalogs)
+        {
+            foreach (var key in requiredKeys)
+                Require(strings.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val), $"{code} missing required key '{key}'");
+            foreach (var key in orphanedPresetKeys)
+                Require(!strings.ContainsKey(key), $"{code} still contains orphaned preset key '{key}'");
+        }
+        Require(catalogs["en"].Strings["room.watchTogether"] == "Watch Together", "en Watch Together label");
+        Require(catalogs["tr"].Strings["room.watchTogether"] == "Birlikte İzle", "tr Birlikte İzle label");
     }
 
     private static void CheckTurkishTerminology()

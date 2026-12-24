@@ -10,15 +10,17 @@ SideRow is a desktop video player that synchronizes local playback and transfers
 - **Discord Rich Presence (optional):** When enabled in Preferences and Discord is running on the same computer, SideRow communicates with Discord over local IPC only. The default mode hides media titles and filenames. If you also enable Discord room invites, SideRow attaches a compact `SR1-` join secret while hosting so friends can request to join. Discord's own privacy policy governs data handled by Discord.
 - **Update checks (GitHub Releases builds only):** Non-Store builds check `https://github.com/efella/SideRow` for new releases at most once every 12 hours. You can turn this off in **Preferences → Playback & Subtitles**. Microsoft Store installs disable GitHub update checks completely; updates are managed by Microsoft Store.
 - **Optional FFmpeg download:** SideRow only contacts external download hosts for FFmpeg and ffprobe if you explicitly click download in **Preferences → Tools**. Nothing is downloaded at startup.
+- **Optional OpenSubtitles REST API v1 search (user key):** SideRow includes zero developer API keys and never searches in the background. Only when you paste your own OpenSubtitles API key in **Preferences → Subtitles** and click **Search** does SideRow send your query/file `moviehash` (plus optional username/password login if you configured one) to `api.opensubtitles.com`. Downloaded subtitles are fetched without forwarding your API key or token.
+- **Optional BYOK subtitle translation (user key/endpoint):** SideRow includes zero developer keys and never sends subtitle text in the background. Only when you configure DeepL or an OpenAI-compatible endpoint (such as local Ollama at `http://localhost:11434/v1`) in **Preferences → Subtitles** and click **Translate** does SideRow send the subtitle text lines directly to that endpoint.
 
 ## What is stored locally
 
 SideRow does not upload your library, watch history, preferences, or logs to the developer. Local files live in these locations:
 
-- **Windows data, playback history, library index, logs, and caches:** `%LOCALAPPDATA%\SideRow`
+- **Windows data, playback history, library index, logs, and caches:** `%LOCALAPPDATA%\SideRow` (downloaded/translated subtitles in `subtitles\`; proxy MP4 copies in `Cache\proxies\`)
 - **Windows preferences:** `%APPDATA%\SideRow`
 - **macOS preferences and app data:** `~/Library/Application Support/SideRow`
-- **macOS caches:** `~/Library/Caches/SideRow`
+- **macOS caches:** `~/Library/Caches/SideRow` (`proxies/` stores proxy MP4 copies)
 - **Snapshots:** `Pictures/SideRow`
 - **Managed downloads:** a `SideRow/` subfolder inside the destination folder you choose, containing `.siderow-library.json`
 
@@ -26,7 +28,7 @@ Deleting those folders removes SideRow's local state. Files you send or receive 
 
 ## Third-party services
 
-SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), or manually request an FFmpeg download.
+SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), manually request an FFmpeg or `yt-dlp` download, or explicitly invoke OpenSubtitles search or BYOK subtitle translation with your own API key/endpoint.
 
 ## Contact
 

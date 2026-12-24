@@ -31,6 +31,7 @@ public partial class MainWindow
         peer?.Send(new {op,peerId=approvalId});
         approvalId="";
         AcceptButton.IsVisible=DeclineButton.IsVisible=false;
+        SyncRoomPromptActions();
     }
     void ShowMembers(JsonElement value)
     {

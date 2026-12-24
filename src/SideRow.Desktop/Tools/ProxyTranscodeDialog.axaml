@@ -1,0 +1,63 @@
+<Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:SideRow.Desktop.Localization"
+        x:Class="SideRow.Desktop.ProxyTranscodeDialog"
+        Title="{loc:T proxy.dialogTitle}" Width="520" SizeToContent="Height" MinWidth="420" MaxWidth="620"
+        CanResize="False" WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
+        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
+    <Window.Resources>
+        <Color x:Key="SystemAccentColor">#E59A38</Color>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#B4BAC2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Styles>
+    <StackPanel Margin="20,16" Spacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{loc:T proxy.dialogTitle}" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Classes="hint" Text="{loc:T proxy.dialogHint}"/>
+            <TextBlock x:Name="SourceNameText" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+            <TextBlock Text="{loc:T proxy.presetLabel}" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" x:Name="PresetCombo" HorizontalAlignment="Stretch"/>
+            <TextBlock Grid.Row="1" Text="{loc:T proxy.estimatedSizeLabel}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="EstimatedSizeText" Classes="hint" FlowDirection="LeftToRight" VerticalAlignment="Center"/>
+        </Grid>
+
+        <TextBlock Classes="hint" Text="{loc:T proxy.subtitleNote}"/>
+
+        <StackPanel x:Name="ProgressPanel" IsVisible="False" Spacing="6">
+            <ProgressBar x:Name="EncodeProgressBar" Minimum="0" Maximum="100" Height="5" Foreground="#E59A38"/>
+            <TextBlock x:Name="ProgressText" Classes="hint" FlowDirection="LeftToRight"/>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText" Foreground="#FFB29E" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
+
+        <Border x:Name="DonePanel" IsVisible="False" Background="#212C24" BorderBrush="#4E8A5E" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="DoneText" FontWeight="SemiBold" Foreground="#A5E8B6" TextWrapping="Wrap"/>
+                <Button x:Name="LoadAndShareButton" Content="{loc:T proxy.loadAndShare}" Classes="primary" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="CancelButton" Content="{loc:T app.close}" IsCancel="True"/>
+            <Button x:Name="StartButton" Content="{loc:T proxy.startAction}" Classes="primary" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

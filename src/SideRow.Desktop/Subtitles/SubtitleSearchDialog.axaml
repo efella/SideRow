@@ -1,0 +1,72 @@
+<Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:SideRow.Desktop.Localization"
+        x:Class="SideRow.Desktop.SubtitleSearchDialog"
+        Title="{loc:T openSub.dialogTitle}" Width="740" Height="560" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
+        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
+    <Window.Resources>
+        <Color x:Key="SystemAccentColor">#E59A38</Color>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Background" Value="#262626"/>
+            <Setter Property="BorderBrush" Value="#383838"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#B4BAC2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,16" RowSpacing="10">
+        <StackPanel Spacing="6">
+            <TextBlock Text="{loc:T openSub.dialogTitle}" FontSize="19" FontWeight="SemiBold"/>
+            <Grid ColumnDefinitions="*,140,Auto" ColumnSpacing="8">
+                <TextBox x:Name="QueryBox" Watermark="{loc:T openSub.queryPlaceholder}" AutomationProperties.Name="Search query"/>
+                <TextBox Grid.Column="1" x:Name="LanguagesBox" FlowDirection="LeftToRight" Watermark="tr, en" AutomationProperties.Name="Languages"/>
+                <Button Grid.Column="2" x:Name="SearchButton" Content="{loc:T openSub.searchAction}" Classes="primary" IsDefault="True"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Name="HashLabel" Classes="hint" FlowDirection="LeftToRight" IsVisible="False"/>
+                <TextBlock x:Name="FallbackNotice" Classes="hint" Foreground="#E59A38" IsVisible="False"/>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Grid.Row="1" x:Name="SetupCard" IsVisible="False" Background="#25221D" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="6" Padding="14,12">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{loc:T openSub.setupTitle}" FontWeight="SemiBold" Foreground="#F0C88A"/>
+                <TextBlock Classes="hint" Text="{loc:T openSub.setupBody}"/>
+                <WrapPanel>
+                    <Button x:Name="OpenConsumersLinkButton" Content="{loc:T openSub.getFreeKey}" Classes="primary" Margin="0,0,8,0"/>
+                    <Button x:Name="OpenPrefsButton" Content="{loc:T openSub.openPreferences}"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <ScrollViewer x:Name="ResultsScroll" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ResultsPanel" Spacing="6" Margin="0,0,8,0"/>
+            </ScrollViewer>
+            <TextBlock x:Name="EmptyStateText" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False"/>
+            <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="3" Foreground="#E59A38" VerticalAlignment="Top" IsVisible="False"/>
+        </Grid>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock x:Name="StatusText" Classes="hint"/>
+                <TextBlock x:Name="QuotaText" Classes="hint" Foreground="#E59A38" IsVisible="False"/>
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="CloseButton" Content="{loc:T app.close}" IsCancel="True"/>
+        </Grid>
+    </Grid>
+</Window>

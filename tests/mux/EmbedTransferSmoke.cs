@@ -45,7 +45,7 @@ public partial class MainWindow
                     await ReplaceVideo(this,mux,job,default,(_,_)=>{});
                     if(!loaded || player.State!=VLCState.Paused || Math.Abs(player.Time-3400)>1100) throw new Exception("Solo position "+player.Time);
                     Log("Solo decoder release and reload");
-                    prefs=prefs with {EmbedBeforeSend=true,ReplaceMerged=true};
+                    prefs=prefs with {EmbedBeforeSend=true,ReplaceMerged=true,DefaultKnockToJoin=true};
                     StartRoom(true,true);
                     await Wait(()=>CopyInviteButton.IsVisible,"Room");
                     File.WriteAllText(invite+".tmp",InviteBox.Text);

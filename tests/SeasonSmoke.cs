@@ -64,6 +64,7 @@ public partial class MainWindow
                     await Wait(() => player.State == VLCState.Paused && player.IsSeekable, "loaded");
                     if (owner)
                     {
+                        prefs = prefs with { DefaultKnockToJoin = true };
                         StartRoom(true, true);
                         await Wait(() => CopyInviteButton.IsVisible, "created");
                         File.WriteAllText(FileName("invite.tmp"), InviteBox.Text);
@@ -193,6 +194,7 @@ public partial class MainWindow
                     Copy("Show.S01E03", ".tur.srt");
                     LoadVideo(first, [sub]);
                     await Wait(() => player.IsSeekable && player.State == VLCState.Paused, "loaded");
+                    prefs = prefs with { DefaultKnockToJoin = true };
                     StartRoom(true, true);
                     await Wait(() => CopyInviteButton.IsVisible, "created");
                     File.WriteAllText(FileName("invite.tmp"), InviteBox.Text);

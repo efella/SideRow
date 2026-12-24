@@ -188,6 +188,15 @@ public partial class MainWindow
             var add=new MenuItem {Header="Add subtitle file…"};
             add.Click+=async (_,_)=>await Pick(true);
             list.Add(add);
+            var secondary=new MenuItem {Header=Localization.Loc.Instance["dualSub.loadAction"]};
+            secondary.Click+=async (_,_)=>await PickSecondarySubtitleAsync();
+            list.Add(secondary);
+            var search=new MenuItem {Header=Localization.Loc.Instance["menu.searchSubtitles"]};
+            search.Click+=async (_,_)=>await OpenSubtitleSearchAsync();
+            list.Add(search);
+            var translate=new MenuItem {Header=Localization.Loc.Instance["menu.translateSubtitle"]};
+            translate.Click+=async (_,_)=>await OpenSubtitleTranslateAsync(null);
+            list.Add(translate);
         }
         var timing=new MenuItem {Header="Timing and filters…"};
         timing.Click+=(_,_)=>ShowInspector(1);
@@ -232,7 +241,7 @@ public partial class MainWindow
         if(miniPlayer) UpdateMiniBarControls();
         WindowCaption.Text=loaded ? Display(MediaName) : "";
         bool connected=epoch!="";
-        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?"SideRow":"Connecting…";
+        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?Localization.Loc.Instance["room.watchTogether"]:Localization.Loc.Instance["room.connecting"];
         LinkDot.Fill=connected?(holding || !ready ? Brushes.Goldenrod:Brushes.MediumSeaGreen):
             peer==null?Brushes.Gray:Brushes.Goldenrod;
         string drift=driftMs is long d?$"{d:+0;-0;0} ms":"—";

@@ -227,6 +227,20 @@
                     <MenuItem x:Name="SubTracks" Header="{loc:T menu.subtitleTrack}"/>
                     <MenuItem x:Name="SubtitleTiming" Header="{loc:T menu.subtitleDelay}"/>
                     <Separator/>
+                    <MenuItem x:Name="SearchSubtitlesMenu" Header="{loc:T menu.searchSubtitles}"/>
+                    <MenuItem x:Name="TranslateSubMenu" Header="{loc:T menu.translateSubtitle}"/>
+                    <MenuItem x:Name="SecondarySubMenu" Header="{loc:T menu.secondarySubtitle}">
+                        <MenuItem x:Name="LoadSecondarySubMenu" Header="{loc:T dualSub.loadAction}"/>
+                        <MenuItem x:Name="ClearSecondarySubMenu" Header="{loc:T dualSub.clearAction}" IsEnabled="False"/>
+                        <Separator/>
+                        <MenuItem x:Name="DualPosTopMenu" Header="{loc:T dualSub.positionTop}" ToggleType="Radio" GroupName="DualPos"/>
+                        <MenuItem x:Name="DualPosAboveMenu" Header="{loc:T dualSub.positionAbovePrimary}" ToggleType="Radio" GroupName="DualPos"/>
+                        <Separator/>
+                        <MenuItem x:Name="DualOffsetMinusMenu" Header="{loc:T dualSub.offsetEarlier100}" IsEnabled="False"/>
+                        <MenuItem x:Name="DualOffsetPlusMenu" Header="{loc:T dualSub.offsetLater100}" IsEnabled="False"/>
+                        <MenuItem x:Name="DualOffsetResetMenu" Header="{loc:T dualSub.offsetReset}" IsEnabled="False"/>
+                    </MenuItem>
+                    <Separator/>
                     <MenuItem x:Name="ShareSubMenu" Header="{loc:T menu.shareSubtitle}" IsEnabled="False"/>
                     <MenuItem x:Name="ShareSubFileMenu" Header="{loc:T menu.shareSubtitleFile}" IsEnabled="False"/>
                     <Separator/>
@@ -235,6 +249,7 @@
                 <MenuItem Header="{loc:T menu.tools}">
                     <MenuItem x:Name="TrackEditorMenu" Header="{loc:T menu.trackMuxEditor}" InputGesture="Ctrl+M"/>
                     <MenuItem x:Name="BatchMenu" Header="{loc:T menu.batchEmbed}"/>
+                    <MenuItem x:Name="MakeProxyMenu" Header="{loc:T menu.makeLighterCopy}"/>
                     <Separator/>
                     <MenuItem x:Name="DependenciesMenu" Header="{loc:T menu.toolDependencies}"/>
                 </MenuItem>
@@ -262,7 +277,7 @@
                 <Button x:Name="RoomButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="#929292"/>
-                        <TextBlock x:Name="PillText" Text="SideRow" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PillText" Text="{loc:T room.watchTogether}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="LibraryHeaderButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center"
@@ -355,6 +370,14 @@
                     <Canvas x:Name="ReactionCanvas" IsHitTestVisible="False" ClipToBounds="True" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                     <Border x:Name="QuickReactionStripHost" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16,0,16,84" Background="#B0141418" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="16" Padding="4,2">
                         <StackPanel x:Name="QuickReactionStrip" Orientation="Horizontal" Spacing="2"/>
+                    </Border>
+                    <Border x:Name="DualSubtitleHost" IsVisible="False" IsHitTestVisible="False"
+                            HorizontalAlignment="Center" VerticalAlignment="Top"
+                            Margin="28,34,28,0" Padding="14,6" CornerRadius="6"
+                            MaxWidth="860" Background="#B4101216">
+                        <TextBlock x:Name="DualSubtitleText" Foreground="#F4F6F9"
+                                   FontSize="20" FontWeight="Medium" TextWrapping="Wrap"
+                                   TextAlignment="Center" LineHeight="26"/>
                     </Border>
                     <Border x:Name="OsdBox" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,20" Padding="12,6" Background="#DE1E1E1E" CornerRadius="3" IsHitTestVisible="False">
                         <TextBlock x:Name="OsdText"/>
@@ -609,7 +632,7 @@
             <TabItem Header="{loc:T player.tabRoomTransfer}">
               <ScrollViewer x:Name="RoomInspectorScroll">
                 <StackPanel Margin="14,12" Spacing="10">
-                    <TextBlock x:Name="RoomStatus" Classes="caption" Text="Private room"/>
+                    <TextBlock x:Name="RoomStatus" Classes="caption" Text="{loc:T room.privateRoom}"/>
                     <TextBlock x:Name="DhtStatusText" Classes="caption" IsVisible="False" FontSize="11"/>
                     <Border x:Name="SecurityAlertBanner" IsVisible="False" Background="#3B2120" BorderBrush="#8A3D38" BorderThickness="1" CornerRadius="4" Padding="8,6">
                         <TextBlock x:Name="SecurityAlertText" FontSize="11" Foreground="#FFD2CE" TextWrapping="Wrap"/>
@@ -644,35 +667,31 @@
                     <TextBlock x:Name="DiscordRoomNote" Classes="caption" IsVisible="False"/>
                     <Expander x:Name="Participants" Header="Participants" HorizontalAlignment="Stretch" IsVisible="False">
                         <StackPanel Spacing="6">
-                            <ToggleSwitch x:Name="Permissions" OnContent="Host only" OffContent="Everyone can control" AutomationProperties.Name="Playback permissions"/>
+                            <ToggleSwitch x:Name="Permissions" OnContent="{loc:T room.hostOnly}" OffContent="{loc:T room.everyoneCanControl}" AutomationProperties.Name="Playback permissions"/>
                             <TextBlock x:Name="TimelineOnlyBadge" Classes="caption" Foreground="#E59A38" FontSize="11" Text="{loc:T room.timelineOnlyActive}" IsVisible="False"/>
                             <StackPanel x:Name="MemberRows" Spacing="6"/>
                         </StackPanel>
                     </Expander>
                     <TextBlock x:Name="BandwidthTip" Classes="caption" IsVisible="False" Text="Several guests are downloading. Lower the upload limit if playback stutters."/>
                     <StackPanel x:Name="RoomPanel" Spacing="8">
-                        <TextBox x:Name="InviteBox" FlowDirection="LeftToRight" Watermark="{loc:T room.inviteWatermark}" AutomationProperties.Name="Invite code"/>
-                        <StackPanel x:Name="RoomOptionsPanel" Spacing="4">
-                            <CheckBox x:Name="KnockToJoinToggle" Content="{loc:T room.knockToJoin}"/>
-                            <CheckBox x:Name="TimelineOnlyToggle" Content="{loc:T room.timelineOnly}"/>
-                            <StackPanel x:Name="RoomPresetPanel" Spacing="4" Margin="0,2,0,0">
-                                <TextBlock Classes="caption" FontSize="11" Text="{loc:T room.presets}"/>
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                                    <ComboBox x:Name="RoomPresetPicker" HorizontalAlignment="Stretch" AutomationProperties.Name="Room preset"/>
-                                    <Button Grid.Column="1" x:Name="SavePresetButton" Content="{loc:T room.savePreset}" Padding="7,4" FontSize="11"/>
-                                    <Button Grid.Column="2" x:Name="DeletePresetButton" Content="✕" Padding="7,4" FontSize="11" IsEnabled="False" ToolTip.Tip="{loc:T room.deletePreset}"/>
-                                </Grid>
-                                <Grid x:Name="PresetNameRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" IsVisible="False">
-                                    <TextBox x:Name="PresetNameBox" MaxLength="48" Watermark="{loc:T room.presetNamePlaceholder}" FontFamily="Default" FontSize="11" Padding="6,4"/>
-                                    <Button Grid.Column="1" x:Name="ConfirmPresetSaveButton" Content="{loc:T app.save}" Classes="primary" Padding="8,4" FontSize="11"/>
-                                    <Button Grid.Column="2" x:Name="CancelPresetSaveButton" Content="{loc:T app.cancel}" Padding="7,4" FontSize="11"/>
-                                </Grid>
+                        <StackPanel x:Name="JoinSection" Spacing="6">
+                            <TextBox x:Name="InviteBox" FlowDirection="LeftToRight" Watermark="{loc:T room.inviteWatermark}" AutomationProperties.Name="Invite code"/>
+                            <Button x:Name="JoinRoomButton" Content="{loc:T room.joinRoom}" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                        <StackPanel x:Name="HostSection" Spacing="8">
+                            <Border Height="1" Background="#323238" Margin="0,2"/>
+                            <Button x:Name="CreateRoomButton" Content="{loc:T room.createRoom}" Classes="primary" HorizontalAlignment="Stretch"/>
+                            <StackPanel x:Name="RoomOptionsPanel" Spacing="4">
+                                <CheckBox x:Name="KnockToJoinToggle">
+                                    <TextBlock Text="{loc:T room.knockToJoin}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="TimelineOnlyToggle" ToolTip.Tip="{loc:T room.timelineOnlyTooltip}">
+                                    <TextBlock Text="{loc:T room.timelineOnly}" TextWrapping="Wrap"/>
+                                </CheckBox>
                             </StackPanel>
                         </StackPanel>
-                        <WrapPanel>
-                            <Button x:Name="CreateRoomButton" Content="{loc:T room.createRoom}" Margin="0,0,6,0"/>
-                            <Button x:Name="JoinRoomButton" Content="{loc:T room.joinRoom}"/>
-                            <Button x:Name="DeclineButton" Content="{loc:T room.decline}" IsVisible="False"/>
+                        <WrapPanel x:Name="RoomPromptActions" IsVisible="False">
+                            <Button x:Name="DeclineButton" Content="{loc:T room.decline}" IsVisible="False" Margin="0,0,6,0"/>
                             <Button x:Name="AcceptButton" Content="{loc:T room.accept}" IsVisible="False" Classes="primary"/>
                             <Button x:Name="AutoPortButton" Content="{loc:T room.autoPort}" IsVisible="False" Classes="primary" Margin="0,6,0,0"/>
                         </WrapPanel>
@@ -799,6 +818,7 @@
                         </StackPanel>
                         <WrapPanel>
                             <Button x:Name="OfferButton" Classes="primary" Content="Send movie" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="MakeProxyButton" Content="{loc:T proxy.makeLighterCopy}" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="DownloadButton" Content="Save to…" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="ChangeFolderButton" Content="Change folder…" IsVisible="False" Margin="0,0,5,5"/>
                             <Button x:Name="PauseTransferButton" Content="Pause" IsVisible="False" Margin="0,0,5,5"/>
@@ -829,6 +849,28 @@
                     </Grid>
                     <TextBlock x:Name="AlignmentHint" Classes="caption" Text="Mark a sound with Shift+H and its subtitle with Shift+J. Press Shift+K to align them."/>
                     <Button x:Name="StyleButton" Content="Subtitle appearance…"/>
+
+                    <Separator/>
+                    <TextBlock FontWeight="SemiBold" Text="{loc:T dualSub.sectionTitle}"/>
+                    <TextBlock x:Name="SecondarySubName" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                    <WrapPanel>
+                        <Button x:Name="LoadSecondarySubButton" Content="{loc:T dualSub.loadAction}" Padding="8,4" FontSize="11" Margin="0,0,5,4"/>
+                        <Button x:Name="ClearSecondarySubButton" Content="{loc:T dualSub.clearAction}" Padding="8,4" FontSize="11" IsEnabled="False" Margin="0,0,5,4"/>
+                    </WrapPanel>
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                        <TextBlock x:Name="SecondarySubOffset" Classes="mono" FlowDirection="LeftToRight" VerticalAlignment="Center" Text="0 ms"/>
+                        <Button x:Name="SecondarySubMinus" Content="−100" Grid.Column="1" Padding="7,3" FontSize="11" IsEnabled="False"/>
+                        <Button x:Name="SecondarySubPlus" Content="+100" Grid.Column="2" Padding="7,3" FontSize="11" IsEnabled="False"/>
+                        <Button x:Name="SecondarySubReset" Content="Reset" Grid.Column="3" Padding="7,3" FontSize="11" IsEnabled="False"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                        <TextBlock Text="{loc:T dualSub.positionLabel}" Classes="caption" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" x:Name="DualSubPosCombo" HorizontalAlignment="Stretch"/>
+                        <TextBlock Grid.Row="1" Text="{loc:T dualSub.fontScaleLabel}" Classes="caption" VerticalAlignment="Center"/>
+                        <Slider Grid.Row="1" Grid.Column="1" x:Name="DualSubScaleSlider" FlowDirection="LeftToRight" Minimum="60" Maximum="200" Value="100"/>
+                        <TextBlock Grid.Row="2" Text="{loc:T dualSub.opacityLabel}" Classes="caption" VerticalAlignment="Center"/>
+                        <Slider Grid.Row="2" Grid.Column="1" x:Name="DualSubOpacitySlider" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Value="180"/>
+                    </Grid>
 
                     <Separator/>
                     <local:FilterPanel x:Name="Filters"/>

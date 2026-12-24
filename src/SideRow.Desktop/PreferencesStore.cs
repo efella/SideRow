@@ -49,7 +49,6 @@ internal static class PreferencesStore
             UploadStreams = Math.Clamp(value.UploadStreams, 1, 15),
             Limit = Math.Clamp(value.Limit, 0, 1024),
             UploadLimitMbps = UploadCapPresets.ClampMbps(value.UploadLimitMbps),
-            RoomPresets = RoomPresetStore.SanitizeAll(value.RoomPresets),
             Threshold = Math.Clamp(value.Threshold, 1, 100),
             LongSeconds = Math.Clamp(value.LongSeconds, 0, 3600),
             ShortSeconds = Math.Clamp(value.ShortSeconds, 0, 3600),
@@ -60,26 +59,33 @@ internal static class PreferencesStore
             Volume = Math.Clamp(value.Volume, 0, 200),
             LastAudioLanguage = value.LastAudioLanguage?.Trim() ?? "",
             LastSubtitleLanguage = value.LastSubtitleLanguage?.Trim() ?? "",
+            DualSubPosition = string.Equals(value.DualSubPosition?.Trim(), "AbovePrimary", StringComparison.OrdinalIgnoreCase)
+                ? "AbovePrimary"
+                : "Top",
+            DualSubFontScale = Math.Clamp(value.DualSubFontScale <= 0 ? 100 : value.DualSubFontScale, 60, 200),
+            DualSubOpacity = Math.Clamp(value.DualSubOpacity, 0, 255),
+            OpenSubtitlesApiKey = value.OpenSubtitlesApiKey?.Trim() ?? "",
+            OpenSubtitlesUsername = value.OpenSubtitlesUsername?.Trim() ?? "",
+            OpenSubtitlesPassword = value.OpenSubtitlesPassword ?? "",
+            OpenSubtitlesLanguages = value.OpenSubtitlesLanguages?.Trim() ?? "",
+            SubtitleTranslationProvider = NormalizeTranslationProvider(value.SubtitleTranslationProvider),
+            DeepLApiKey = value.DeepLApiKey?.Trim() ?? "",
+            OpenAiBaseUrl = string.IsNullOrWhiteSpace(value.OpenAiBaseUrl)
+                ? "http://localhost:11434/v1"
+                : value.OpenAiBaseUrl.Trim().TrimEnd('/'),
+            OpenAiApiKey = value.OpenAiApiKey?.Trim() ?? "",
+            OpenAiModel = string.IsNullOrWhiteSpace(value.OpenAiModel) ? "llama3.1" : value.OpenAiModel.Trim(),
             WindowWidth = width,
             WindowHeight = height,
         };
     }
 
-    public static AppPreferences UpsertRoomPreset(AppPreferences prefs, RoomPreset preset) =>
-        Sanitize(prefs with { RoomPresets = RoomPresetStore.Upsert(prefs.RoomPresets, preset) });
-
-    public static AppPreferences DeleteRoomPreset(AppPreferences prefs, string id) =>
-        Sanitize(prefs with { RoomPresets = RoomPresetStore.Delete(prefs.RoomPresets, id) });
-
-    public static AppPreferences ApplyRoomPreset(AppPreferences prefs, RoomPreset preset) =>
-        Sanitize(prefs with
-        {
-            HostOnly = preset.HostOnly,
-            KnockToJoin = preset.KnockToJoin,
-            TimelineOnly = preset.TimelineOnly,
-            UploadLimitMbps = UploadCapPresets.ClampMbps(preset.UploadLimitMbps),
-            ShowFloatingReactions = preset.ShowFloatingReactions,
-        });
+    private static string NormalizeTranslationProvider(string? provider)
+    {
+        if (string.Equals(provider?.Trim(), "DeepL", StringComparison.OrdinalIgnoreCase)) return "DeepL";
+        if (string.Equals(provider?.Trim(), "OpenAI", StringComparison.OrdinalIgnoreCase)) return "OpenAI";
+        return "None";
+    }
 
     private static float[] SanitizeEqBands(float[]? bands)
     {

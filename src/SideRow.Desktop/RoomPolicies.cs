@@ -1,15 +1,4 @@
-using System.Text.RegularExpressions;
-
 namespace SideRow.Desktop;
-
-internal sealed record RoomPreset(
-    string Id,
-    string Name,
-    bool HostOnly = false,
-    bool KnockToJoin = true,
-    bool TimelineOnly = false,
-    int UploadLimitMbps = 0,
-    bool ShowFloatingReactions = true);
 
 internal static class UploadCapPresets
 {
@@ -93,74 +82,4 @@ internal static class AudioDialogueBoost
 
     public static DialogueBoostState Disable(DialogueBoostState current) =>
         current with { Enabled = false };
-}
-
-internal static class RoomPresetStore
-{
-    public const int MaxPresets = 32;
-    public const int MaxNameLength = 48;
-    private static readonly Regex ControlChars = new(@"[\p{Cc}\p{Cf}]", RegexOptions.Compiled);
-
-    public static string SanitizeName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return "";
-        var clean = ControlChars.Replace(name, "").Trim();
-        return clean.Length > MaxNameLength ? clean[..MaxNameLength].Trim() : clean;
-    }
-
-    public static RoomPreset? Sanitize(RoomPreset? preset)
-    {
-        if (preset == null) return null;
-        var name = SanitizeName(preset.Name);
-        if (name.Length == 0) return null;
-        var id = string.IsNullOrWhiteSpace(preset.Id)
-            ? Guid.NewGuid().ToString("N")[..12]
-            : Regex.Replace(preset.Id.Trim(), @"[^A-Za-z0-9_-]", "");
-        if (id.Length == 0) id = Guid.NewGuid().ToString("N")[..12];
-        if (id.Length > 32) id = id[..32];
-        return preset with
-        {
-            Id = id,
-            Name = name,
-            UploadLimitMbps = UploadCapPresets.ClampMbps(preset.UploadLimitMbps),
-        };
-    }
-
-    public static RoomPreset[] SanitizeAll(RoomPreset[]? presets)
-    {
-        if (presets == null || presets.Length == 0) return [];
-        var seenIds = new HashSet<string>(StringComparer.Ordinal);
-        var result = new List<RoomPreset>(Math.Min(presets.Length, MaxPresets));
-        foreach (var raw in presets)
-        {
-            if (result.Count >= MaxPresets) break;
-            var clean = Sanitize(raw);
-            if (clean == null) continue;
-            if (!seenIds.Add(clean.Id))
-                clean = clean with { Id = Guid.NewGuid().ToString("N")[..12] };
-            result.Add(clean);
-        }
-        return result.ToArray();
-    }
-
-    public static RoomPreset[] Upsert(RoomPreset[]? existing, RoomPreset candidate)
-    {
-        var list = SanitizeAll(existing).ToList();
-        var clean = Sanitize(candidate);
-        if (clean == null) return list.ToArray();
-        var idx = list.FindIndex(p => p.Id == clean.Id || string.Equals(p.Name, clean.Name, StringComparison.OrdinalIgnoreCase));
-        if (idx >= 0)
-            list[idx] = clean with { Id = list[idx].Id };
-        else if (list.Count < MaxPresets)
-            list.Add(clean);
-        else
-            list[^1] = clean;
-        return list.ToArray();
-    }
-
-    public static RoomPreset[] Delete(RoomPreset[]? existing, string? id)
-    {
-        if (string.IsNullOrEmpty(id)) return SanitizeAll(existing);
-        return SanitizeAll(existing).Where(p => !string.Equals(p.Id, id, StringComparison.Ordinal)).ToArray();
-    }
 }

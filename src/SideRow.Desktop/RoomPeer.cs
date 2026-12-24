@@ -42,8 +42,8 @@ internal sealed class RoomPeer : IDisposable
             prefs.Capacity,
             streams = prefs.UploadStreams,
             prefs.HostOnly,
-            knockToJoin = prefs.KnockToJoin,
-            timelineOnly = prefs.TimelineOnly,
+            knockToJoin = prefs.DefaultKnockToJoin,
+            timelineOnly = prefs.DefaultTimelineOnly,
             uploadLimitMbps = prefs.UploadLimitMbps,
             hostPort = overrideAutoPort ? 0 : prefs.HostUdpPort,
             portMapping = prefs.EnablePortMapping

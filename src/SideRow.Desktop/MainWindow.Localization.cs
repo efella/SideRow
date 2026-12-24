@@ -37,6 +37,9 @@ public partial class MainWindow
         MiniTimeline.FlowDirection = FlowDirection.LeftToRight;
         MiniVolume.FlowDirection = FlowDirection.LeftToRight;
         SyncOffset.FlowDirection = FlowDirection.LeftToRight;
+        SecondarySubOffset.FlowDirection = FlowDirection.LeftToRight;
+        DualSubScaleSlider.FlowDirection = FlowDirection.LeftToRight;
+        DualSubOpacitySlider.FlowDirection = FlowDirection.LeftToRight;
         Bar.Timeline.FlowDirection = FlowDirection.LeftToRight;
         Bar.ClockButton.FlowDirection = FlowDirection.LeftToRight;
         Bar.Volume.FlowDirection = FlowDirection.LeftToRight;
@@ -65,7 +68,12 @@ public partial class MainWindow
         PopulateUploadCapCombo();
         RefreshDhtStatusText();
         RefreshSecurityControlsUi();
-        RefreshRoomPresetPicker();
+        if (peer == null)
+        {
+            PillText.Text = L["room.watchTogether"];
+            RoomStatus.Text = L["room.privateRoom"];
+        }
+        SyncDualSubtitleControlsUi();
         OptionsLabel();
         if (TelemetryHud.IsVisible) RefreshTelemetryHud();
         if (members.Length > 0) RenderMembers();

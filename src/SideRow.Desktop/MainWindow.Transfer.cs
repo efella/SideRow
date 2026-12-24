@@ -449,6 +449,7 @@ public partial class MainWindow
         bool idle=state is "idle" or "sent", incoming=state=="incoming";
         OfferButton.IsVisible=idle && (!Group || host);
         OfferButton.IsEnabled=loaded && movie.Length>0;
+        MakeProxyButton.IsVisible=idle && loaded && !string.IsNullOrEmpty(movie);
         DownloadButton.IsVisible=incoming;
         ChangeFolderButton.IsVisible=incoming && Directory.Exists(prefs.Folder);
         DownloadButton.Content=Directory.Exists(prefs.Folder)?"Save here":"Save to…";

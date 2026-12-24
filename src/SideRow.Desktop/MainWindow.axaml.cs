@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         SetupMiniPlayer();
         SetupRooms();
         SetupLanguages();
+        SetupDualSubtitles();
         SetupSeason();
         SetupLibrary();
         UpdateSeriesUi();
@@ -152,6 +153,7 @@ public partial class MainWindow : Window
             SubbsClient.TerminateAllActive();
             peer?.Dispose();
             timer.Stop();
+            StopDualSubtitleTimer();
             // VLC may synchronously message its parent HWND during video teardown.
             // Let the dispatcher keep pumping until all native playback threads stop.
             await Task.Yield();
@@ -653,6 +655,9 @@ public partial class MainWindow : Window
             FullMenu.IsEnabled = CompactMenu.IsEnabled = MiniPlayerMenu.IsEnabled = value;
         UpdateLibraryButtonVisibility();
         UpdateControlsVisibility();
+        OnDualSubtitleLoadedChanged(value);
+        if (MakeProxyButton != null)
+            MakeProxyButton.IsVisible = value && !string.IsNullOrEmpty(movie) && transfer.State is "idle" or "sent";
     }
 
     private Geometry PlayerIcon(string name) => (Geometry)this.FindResource(name)!;

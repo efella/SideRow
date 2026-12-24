@@ -71,6 +71,7 @@ internal static class PolishChecks
         V1UpgradesChecks.Run();
         await UrlPlaybackChecks.Run();
         PassAChecks.Run();
+        await PassBChecks.Run();
         LocalizationChecks.Run();
     }
 }

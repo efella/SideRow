@@ -86,6 +86,7 @@ public partial class PlayerPreferences : Window
                 FlowDirection = Localization.Loc.Instance.FlowDirection;
                 UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
                 PopulateUploadCapPresets();
+                RefreshProxyCacheSummary();
                 if (StorePackage.IsPackaged)
                     UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
             }
@@ -205,8 +206,8 @@ public partial class PlayerPreferences : Window
         CapacityChoice.Value=Math.Clamp(current.Capacity,2,16);
         StreamsChoice.Value=Math.Clamp(current.UploadStreams,1,15);
         ControlChoice.IsChecked=current.HostOnly;
-        KnockToJoinChoice.IsChecked = current.KnockToJoin;
-        TimelineOnlyChoice.IsChecked = current.TimelineOnly;
+        KnockToJoinChoice.IsChecked = current.DefaultKnockToJoin;
+        TimelineOnlyChoice.IsChecked = current.DefaultTimelineOnly;
         RoomChatOverlayChoice.IsChecked = current.ShowRoomChatOverlay;
         FloatingReactionsChoice.IsChecked = current.ShowFloatingReactions;
         PrefetchNextChoice.IsChecked = current.PrefetchNextQueueItem;
@@ -230,7 +231,82 @@ public partial class PlayerPreferences : Window
         SeriesTab.IsVisible = series;
         if (series)
             RemoveWatched.Content = "Remove watched episodes…";
+        SetupSubtitlesTab(current);
         RefreshStorageSummary();
+        RefreshProxyCacheSummary();
+    }
+
+    internal void SelectSubtitlesTab() => Sections.SelectedItem = SubtitlesTab;
+
+    private void SetupSubtitlesTab(AppPreferences current)
+    {
+        var L = Localization.Loc.Instance;
+        DualSubPosPrefChoice.ItemsSource = new[]
+        {
+            L["dualSub.positionTop"],
+            L["dualSub.positionAbovePrimary"]
+        };
+        DualSubPosPrefChoice.SelectedIndex =
+            string.Equals(current.DualSubPosition, "AbovePrimary", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DualSubScalePrefChoice.Value = Math.Clamp(current.DualSubFontScale <= 0 ? 100 : current.DualSubFontScale, 60, 200);
+        DualSubOpacityPrefChoice.Value = Math.Clamp(current.DualSubOpacity, 0, 255);
+
+        OpenSubApiKeyChoice.Text = current.OpenSubtitlesApiKey;
+        OpenSubUsernameChoice.Text = current.OpenSubtitlesUsername;
+        OpenSubPasswordChoice.Text = current.OpenSubtitlesPassword;
+        OpenSubLangsChoice.Text = current.OpenSubtitlesLanguages;
+        OpenSubIncludeAiChoice.IsChecked = current.OpenSubtitlesIncludeAi;
+        OpenSubConsumersButton.Click += (_, _) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(OpenSubtitlesClient.ConsumersUrl)
+                { UseShellExecute = true });
+            }
+            catch { }
+        };
+
+        TranslateProviderChoice.ItemsSource = new[]
+        {
+            L["translate.providerNone"],
+            "DeepL API",
+            L["translate.providerOpenAi"]
+        };
+        TranslateProviderChoice.SelectedIndex = current.SubtitleTranslationProvider?.Trim().ToLowerInvariant() switch
+        {
+            "deepl" => 1,
+            "openai" => 2,
+            _ => 0
+        };
+        DeepLApiKeyChoice.Text = current.DeepLApiKey;
+        OpenAiBaseUrlChoice.Text = string.IsNullOrWhiteSpace(current.OpenAiBaseUrl) ? "http://localhost:11434/v1" : current.OpenAiBaseUrl;
+        OpenAiApiKeyChoice.Text = current.OpenAiApiKey;
+        OpenAiModelChoice.Text = string.IsNullOrWhiteSpace(current.OpenAiModel) ? "llama3.1" : current.OpenAiModel;
+
+        void UpdateProviderPanels()
+        {
+            DeepLSettingsPanel.IsVisible = TranslateProviderChoice.SelectedIndex == 1;
+            OpenAiSettingsPanel.IsVisible = TranslateProviderChoice.SelectedIndex == 2;
+        }
+        UpdateProviderPanels();
+        TranslateProviderChoice.SelectionChanged += (_, _) => UpdateProviderPanels();
+
+        ClearProxyCacheButton.Click += (_, _) =>
+        {
+            var removed = ProxyTranscoder.ClearCache();
+            ProxyCacheStatus.Text = Localization.Loc.Instance.Format("proxy.cacheCleared", ("count", removed));
+            RefreshProxyCacheSummary();
+        };
+    }
+
+    private void RefreshProxyCacheSummary()
+    {
+        var stats = ProxyTranscoder.GetCacheStats();
+        ProxyCacheSummary.Text = Localization.Loc.Instance.Format(
+            "proxy.cacheSummary",
+            ("count", stats.FileCount),
+            ("size", ProxyTranscodeDialog.FormatBytes(stats.TotalBytes)));
+        ClearProxyCacheButton.IsEnabled = stats.FileCount > 0;
     }
 
     internal void ConfigureTools(Task<ToolPair?> discovery,bool select)
@@ -456,8 +532,8 @@ public partial class PlayerPreferences : Window
             UiLanguage = (UiLanguageChoice.SelectedItem as Choice<string>)?.Value ?? Localization.Loc.SystemCode,
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,
-            KnockToJoin = KnockToJoinChoice.IsChecked == true,
-            TimelineOnly = TimelineOnlyChoice.IsChecked == true,
+            DefaultKnockToJoin = KnockToJoinChoice.IsChecked == true,
+            DefaultTimelineOnly = TimelineOnlyChoice.IsChecked == true,
             ShowRoomChatOverlay = RoomChatOverlayChoice.IsChecked == true,
             ShowFloatingReactions = FloatingReactionsChoice.IsChecked == true,
             PrefetchNextQueueItem = PrefetchNextChoice.IsChecked == true,
@@ -471,6 +547,24 @@ public partial class PlayerPreferences : Window
             AutoFollow = FollowChoice.IsChecked == true,
             LongSeconds = (int)Math.Round(LongChoice.Value ?? 90),
             ShortSeconds = (int)Math.Round(ShortChoice.Value ?? 45),
+            DualSubPosition = DualSubPosPrefChoice.SelectedIndex == 1 ? "AbovePrimary" : "Top",
+            DualSubFontScale = (int)Math.Round(DualSubScalePrefChoice.Value ?? 100),
+            DualSubOpacity = (int)Math.Round(DualSubOpacityPrefChoice.Value ?? 180),
+            OpenSubtitlesApiKey = OpenSubApiKeyChoice.Text?.Trim() ?? "",
+            OpenSubtitlesUsername = OpenSubUsernameChoice.Text?.Trim() ?? "",
+            OpenSubtitlesPassword = OpenSubPasswordChoice.Text ?? "",
+            OpenSubtitlesLanguages = OpenSubLangsChoice.Text?.Trim() ?? "",
+            OpenSubtitlesIncludeAi = OpenSubIncludeAiChoice.IsChecked == true,
+            SubtitleTranslationProvider = TranslateProviderChoice.SelectedIndex switch
+            {
+                1 => "DeepL",
+                2 => "OpenAI",
+                _ => "None"
+            },
+            DeepLApiKey = DeepLApiKeyChoice.Text?.Trim() ?? "",
+            OpenAiBaseUrl = string.IsNullOrWhiteSpace(OpenAiBaseUrlChoice.Text) ? "http://localhost:11434/v1" : OpenAiBaseUrlChoice.Text.Trim().TrimEnd('/'),
+            OpenAiApiKey = OpenAiApiKeyChoice.Text?.Trim() ?? "",
+            OpenAiModel = string.IsNullOrWhiteSpace(OpenAiModelChoice.Text) ? "llama3.1" : OpenAiModelChoice.Text.Trim(),
         });
     }
 }

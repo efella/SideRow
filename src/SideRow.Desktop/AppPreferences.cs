@@ -47,9 +47,8 @@ internal sealed record AppPreferences
     public int Capacity { get; init; } = 8;
     public int UploadStreams { get; init; } = 3;
     public bool HostOnly { get; init; }
-    public bool KnockToJoin { get; init; } = true;
-    public bool TimelineOnly { get; init; }
-    public RoomPreset[] RoomPresets { get; init; } = [];
+    public bool DefaultKnockToJoin { get; init; }
+    public bool DefaultTimelineOnly { get; init; }
     public bool ShowRoomChatOverlay { get; init; } = true;
     public bool ShowFloatingReactions { get; init; } = true;
     public bool PrefetchNextQueueItem { get; init; }
@@ -75,6 +74,19 @@ internal sealed record AppPreferences
     public bool SubtitlesEnabled { get; init; } = true;
     public string LastAudioLanguage { get; init; } = "";
     public string LastSubtitleLanguage { get; init; } = "";
+    public string DualSubPosition { get; init; } = "Top";
+    public int DualSubFontScale { get; init; } = 100;
+    public int DualSubOpacity { get; init; } = 180;
+    public string OpenSubtitlesApiKey { get; init; } = "";
+    public string OpenSubtitlesUsername { get; init; } = "";
+    public string OpenSubtitlesPassword { get; init; } = "";
+    public string OpenSubtitlesLanguages { get; init; } = "";
+    public bool OpenSubtitlesIncludeAi { get; init; } = true;
+    public string SubtitleTranslationProvider { get; init; } = "None";
+    public string DeepLApiKey { get; init; } = "";
+    public string OpenAiBaseUrl { get; init; } = "http://localhost:11434/v1";
+    public string OpenAiApiKey { get; init; } = "";
+    public string OpenAiModel { get; init; } = "llama3.1";
     public double WindowWidth { get; init; }
     public double WindowHeight { get; init; }
     public int? WindowX { get; init; }

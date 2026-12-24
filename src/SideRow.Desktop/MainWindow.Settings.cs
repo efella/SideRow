@@ -165,7 +165,7 @@ public partial class MainWindow
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Unable to save preferences.");}
     }
 
-    private async Task Settings(bool tools=false)
+    private async Task Settings(bool tools=false, bool openSubtitlesTab=false)
     {
         if(settingsOpen) return;
         settingsOpen=true;
@@ -173,6 +173,7 @@ public partial class MainWindow
         {
             var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,IsSeries,OnManualUpdateFound,StartUpdateFromPreferences);
             dialog.ConfigureTools(toolDiscovery,tools);
+            if(openSubtitlesTab) dialog.SelectSubtitlesTab();
             if(await dialog.ShowDialog<AppPreferences?>(this) is not {} updated || closed) return;
             var changed=style!=updated.Style || nightMode!=updated.Night || prefs.Encoding!=updated.Encoding;
             var autoCropTurnedOn = !prefs.AutoCropBlackBars && updated.AutoCropBlackBars;
@@ -187,8 +188,8 @@ public partial class MainWindow
                 ? !(updated.Subtitles.Length > 0 && updated.Subtitles[0] == "off")
                 : prefs.SubtitlesEnabled;
             var capChanged = prefs.UploadLimitMbps != updated.UploadLimitMbps;
-            var knockChanged = prefs.KnockToJoin != updated.KnockToJoin;
-            var timelineChanged = prefs.TimelineOnly != updated.TimelineOnly;
+            var knockChanged = prefs.DefaultKnockToJoin != updated.DefaultKnockToJoin;
+            var timelineChanged = prefs.DefaultTimelineOnly != updated.DefaultTimelineOnly;
             SaveSettings(updated with
             {
                 LastUpdateCheckUtc = prefs.LastUpdateCheckUtc,
@@ -196,7 +197,6 @@ public partial class MainWindow
                 DialogueBoostEnabled = prefs.DialogueBoostEnabled,
                 EqualizerPreset = prefs.EqualizerPreset,
                 CustomEqualizerBands = prefs.CustomEqualizerBands,
-                RoomPresets = prefs.RoomPresets,
                 Volume = prefs.Volume,
                 Muted = prefs.Muted,
                 SubtitlesEnabled = subsEnabled,
@@ -209,10 +209,10 @@ public partial class MainWindow
                 WindowMaximized = prefs.WindowMaximized,
             });
             if (capChanged) peer?.SetUploadLimitMbps(prefs.UploadLimitMbps);
-            if (host && peer != null && knockChanged) peer.SetSecurity(knockToJoin: prefs.KnockToJoin);
+            if (host && peer != null && knockChanged) peer.SetSecurity(knockToJoin: prefs.DefaultKnockToJoin);
             if (host && peer != null && timelineChanged)
             {
-                timelineOnly = prefs.TimelineOnly;
+                timelineOnly = prefs.DefaultTimelineOnly;
                 peer.SetTimelineOnly(timelineOnly);
             }
             SyncRoomOptionsUi();
@@ -221,6 +221,8 @@ public partial class MainWindow
             ApplyDiscordPreferences();
             RefreshChatOverlay();
             ApplyOptions();
+            ApplyDualSubtitleStyle();
+            SyncDualSubtitleControlsUi();
             SetupLanguages();
             if (folderChanged && useHistory) RefreshLibrary();
             chooseSubs=chooseAudio=true;
