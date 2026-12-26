@@ -18,7 +18,7 @@ use indexmap::IndexMap;
 use iroh::{
     endpoint::{
         default_relay_mode, presets, ConnectError, ConnectingError, Connection, ConnectionError,
-        RecvStream, SendStream, VarInt,
+        PortmapperConfig, RecvStream, SendStream, VarInt,
     },
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl,
 };
@@ -41,6 +41,7 @@ use crate::{
     limits::{Limiter, Scheduler},
     offer::SharedOffer,
     paths::{self, Route},
+    router,
     sanitize::{self, ReactionLimiter},
 };
 
@@ -104,12 +105,15 @@ pub struct TestHooks {
     relay_only: bool,
     /// Dial through the relay first, so a direct path has to be found while connected.
     hide_addresses: bool,
+    /// Use only the network interface with this address. Two computers that also share a VPN would
+    /// otherwise connect through it, and the test would say nothing about their real networks.
+    pub interface: Option<std::net::Ipv4Addr>,
 }
 
 #[cfg(feature = "test-hooks")]
 impl TestHooks {
     /// For tests that drive the whole app, which has no way to pass these itself.
-    fn from_env() -> Self {
+    pub fn from_env() -> Self {
         std::env::var("SIDEROW_TEST_HOOKS")
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -207,6 +211,8 @@ pub struct Room {
     relay: RefCell<String>,
     endpoint: OnceCell<Endpoint>,
     mapper: RefCell<Option<portmapper::Client>>,
+    port_opened: Notify,
+    router_task: RefCell<Option<AbortHandle>>,
     shared: Rc<bulk::Shared>,
     s: RefCell<State>,
     emit: Emit,
@@ -295,6 +301,8 @@ impl Room {
             relay: RefCell::default(),
             endpoint: OnceCell::new(),
             mapper: RefCell::default(),
+            port_opened: Notify::new(),
+            router_task: RefCell::default(),
             shared,
             s: RefCell::new(state),
             emit,
@@ -366,9 +374,15 @@ impl Room {
         let me = endpoint.id().to_string();
         let _ = self.endpoint.set(endpoint.clone());
         self.emit("self", json!(me));
+        if self.maps_port() {
+            let endpoint = endpoint.clone();
+            let task =
+                self.spawn(|this| Box::pin(async move { this.open_router_port(&endpoint).await }));
+            self.router_task.replace(Some(task));
+        }
 
         let Some(invite) = invite else {
-            self.host_room(&endpoint, me, port).await;
+            self.host_room(&endpoint, me).await;
             return Ok(());
         };
         {
@@ -431,7 +445,11 @@ impl Room {
         } else {
             Endpoint::builder(presets::N0)
         };
-        builder = builder.alpns(vec![ALPN.to_vec()]);
+        // Left on, iroh would map a port on every router. That is for the user to choose.
+        builder = builder
+            .alpns(vec![ALPN.to_vec()])
+            .portmapper_config(PortmapperConfig::Disabled)
+            .transport_config(paths::transport());
         if port > 0 {
             let addr = SocketAddr::from(([0, 0, 0, 0], port));
             builder = builder.bind_addr(addr).map_err(|_| Fail::Network)?;
@@ -440,22 +458,27 @@ impl Room {
         if self.options.test.relay_only {
             builder = builder.clear_ip_transports();
         }
+        #[cfg(feature = "test-hooks")]
+        if let Some(ip) = self.options.test.interface {
+            builder =
+                builder.clear_ip_transports().bind_addr((ip, port)).map_err(|_| Fail::Network)?;
+        }
         builder.bind().await.map_err(|_| Fail::Network)
     }
 
-    async fn host_room(self: &Rc<Self>, endpoint: &Endpoint, me: String, port: u16) {
+    async fn host_room(self: &Rc<Self>, endpoint: &Endpoint, me: String) {
         if !self.local {
-            let bound = if port > 0 {
-                port
-            } else {
-                endpoint.bound_sockets().first().map_or(0, |a| a.port())
-            };
-            tokio::join!(
-                async {
-                    let _ = timeout(Duration::from_secs(4), endpoint.online()).await;
-                },
-                self.map_port(endpoint, bound),
-            );
+            let _ = timeout(Duration::from_secs(4), async {
+                let mapped = async {
+                    // With the setting on, the first invite waits for the mapped address.
+                    if self.maps_port() {
+                        let _ =
+                            timeout(Duration::from_millis(2500), self.port_opened.notified()).await;
+                    }
+                };
+                tokio::join!(endpoint.online(), mapped)
+            })
+            .await;
         }
         {
             let mut s = self.s.borrow_mut();
@@ -472,23 +495,38 @@ impl Room {
         self.listen(endpoint).await;
     }
 
-    /// Opens the port on the router when the user turned that on. The room works without it.
-    async fn map_port(&self, endpoint: &Endpoint, port: u16) {
-        let Some(port) = NonZeroU16::new(port).filter(|_| self.options.port_mapping) else {
+    /// Only for a host who turned the setting on.
+    fn maps_port(&self) -> bool {
+        self.host && !self.local && self.options.port_mapping
+    }
+
+    /// Opens this room's port on the router if that can help a direct connection, and keeps the
+    /// address up to date. The room works without it.
+    async fn open_router_port(&self, endpoint: &Endpoint) {
+        let port = endpoint.bound_sockets().iter().find(|a| a.is_ipv4()).map_or(0, |a| a.port());
+        let Some(port) = NonZeroU16::new(port) else { return };
+        // In a task of its own, so leaving the room right away still lets it clean up.
+        if !tokio::spawn(router::is_reachable()).await.unwrap_or(false) {
+            self.port_opened.notify_one();
             return;
-        };
-        let client = portmapper::Client::new(portmapper::Config::default());
-        client.update_local_port(port);
-        client.procure_mapping();
+        }
+        let client = router::map(port);
         let mut external = client.watch_external_address();
         self.mapper.replace(Some(client));
-        let mapped = external.wait_for(Option::is_some);
-        if let Ok(Ok(addr)) =
-            timeout(Duration::from_millis(1200), mapped).await.map(|r| r.map(|a| *a))
-        {
-            if let Some(addr) = addr {
-                endpoint.add_external_addr(addr.into()).await;
+        let mut current: Option<SocketAddr> = None;
+        while external.changed().await.is_ok() {
+            let next = external.borrow_and_update().map(SocketAddr::from);
+            if next == current {
+                continue;
             }
+            if let Some(old) = current {
+                endpoint.remove_external_addr(&old).await;
+            }
+            if let Some(new) = next {
+                endpoint.add_external_addr(new).await;
+            }
+            current = next;
+            self.port_opened.notify_one();
         }
     }
 
@@ -1525,7 +1563,12 @@ impl Room {
         for session in self.sessions() {
             session.close();
         }
-        if let Some(mapper) = self.mapper.take() {
+        if let Some(task) = self.router_task.take() {
+            task.abort();
+        }
+        // Kept until the end of this function: its task takes the port back.
+        let mapper = self.mapper.take();
+        if let Some(mapper) = &mapper {
             mapper.deactivate();
         }
         if let Some(endpoint) = self.endpoint.get() {

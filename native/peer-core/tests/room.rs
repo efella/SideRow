@@ -392,7 +392,7 @@ fn a_kick_sticks_when_the_guest_has_already_dropped_out() {
     host.send(json!({"op": "kick", "peerId": guest.id}));
     // Commands run in order, so a reply to this one means the kick has been handled.
     host.send(json!({"op": "renewInvite"}));
-    host.wait_for("invite", |v| v != current.as_str());
+    host.wait("invite");
     assert!(guest.join().is_none(), "a kicked guest cannot reconnect");
     assert!(guest.join_with(&current).is_none(), "nor use the current code");
     assert!(friend.join().is_some(), "a guest who was not kicked still can");

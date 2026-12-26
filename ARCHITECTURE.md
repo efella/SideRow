@@ -61,6 +61,11 @@ Local state paths:
 - Guests pin the invited host key in QUIC/TLS and prove possession of the invite secret with an HMAC challenge. Guests with a valid secret join directly by default. When **Approve before joining** is on, they wait in a queue until the host accepts them, optionally after comparing joining IDs out of band. The host can also lock the room, rotate the code, or kick a peer to block its endpoint for the session.
 - Control uses the managed n0 relay preset by default, or an explicit HTTPS custom relay URL configured identically on all devices (plus optional fixed Host UDP port and UPnP/NAT-PMP).
 
+## Finding a direct path
+
+- `router.rs` maps a port on the router with UPnP, PCP, or NAT-PMP only if the router has a public address. It maps a spare port first to find out. Behind a second NAT, which many internet providers run, a mapped port cannot be reached. It also changes the port the router sends from, so the address the other side was given stops working and the connection stays on the relay. This runs only when the host turned the setting on. iroh's own port mapping, which is on by default, is turned off for rooms and transfers.
+- `paths::transport` keeps QUIC packets at 1200 bytes. iroh tries larger ones by default. On an iPhone hotspot in our tests, most of the larger packets were lost and iroh took 15 to 40 seconds to go back to 1200.
+
 ## Direct and relay status
 
 - `paths.rs` subscribes to Iroh's path events for each connection and reports a change to the app as soon as it happens. iroh keeps its relay connection open as a backup after it finds a direct path, so the question is only whether a direct path is open. If one is, the connection counts as `Direct`.

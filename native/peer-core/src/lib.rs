@@ -17,6 +17,7 @@ pub mod offer;
 pub mod paths;
 pub mod preview;
 pub mod room;
+pub mod router;
 pub mod sanitize;
 pub mod season;
 pub mod storage;

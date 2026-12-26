@@ -20,7 +20,9 @@ use std::{
 
 use futures_util::FutureExt;
 use iroh::{
-    endpoint::{default_relay_mode, presets, Connection, RecvStream, SendStream, VarInt},
+    endpoint::{
+        default_relay_mode, presets, Connection, PortmapperConfig, RecvStream, SendStream, VarInt,
+    },
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl,
 };
 use serde::Deserialize;
@@ -903,14 +905,18 @@ impl Bulk {
                 _ => default_relay_mode(),
             }
         };
-        let endpoint = a
-            .net(
-                Endpoint::builder(presets::Minimal)
-                    .relay_mode(mode)
-                    .alpns(vec![ALPN.to_vec()])
-                    .bind(),
-            )
-            .await?;
+        #[cfg_attr(not(feature = "test-hooks"), allow(unused_mut))]
+        let mut builder = Endpoint::builder(presets::Minimal)
+            .relay_mode(mode)
+            .alpns(vec![ALPN.to_vec()])
+            .portmapper_config(PortmapperConfig::Disabled)
+            .transport_config(paths::transport());
+        #[cfg(feature = "test-hooks")]
+        if let Some(ip) = crate::room::TestHooks::from_env().interface {
+            builder =
+                builder.clear_ip_transports().bind_addr((ip, 0)).map_err(|_| Fail::Network)?;
+        }
+        let endpoint = a.net(builder.bind()).await?;
         a.endpoint.replace(Some(endpoint.clone()));
         if a.relay {
             let _ = timeout(Duration::from_secs(6), endpoint.online()).await;

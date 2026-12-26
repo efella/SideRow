@@ -1,11 +1,21 @@
-//! Whether a connection is really direct.
+//! How connections use the network, and whether one is really direct.
 //!
 //! iroh keeps the relay connection open as a backup after it finds a direct path, and its
 //! "selected path" can be briefly unset while paths change. So the question asked here is only
 //! "is a direct path open right now?". iroh lists a path once data has arrived over it.
 
 use futures_util::StreamExt;
-use iroh::{endpoint::Connection, TransportAddr};
+use iroh::{
+    endpoint::{Connection, QuicTransportConfig},
+    TransportAddr,
+};
+
+/// Keeps packets at the 1200 bytes every network has to carry. iroh would try larger ones, and some
+/// phone networks let its test packet through but drop most of the real ones. It then takes iroh 15
+/// to 40 seconds to go back, and next to nothing arrives in that time.
+pub fn transport() -> QuicTransportConfig {
+    QuicTransportConfig::builder().mtu_discovery_config(None).build()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Route {
@@ -81,6 +91,9 @@ pub async fn watch(conn: Connection, changed: impl Fn(Route)) {
     changed(current);
     // The event itself is only a wake-up. Reading the list again is also right after `Lagged`.
     while events.next().await.is_some() {
+        // For run.py, which checks that "Direct" did not go through a VPN both computers share.
+        #[cfg(feature = "test-hooks")]
+        eprintln!("path {}", observed_address(&conn).unwrap_or_default());
         let next = route_of(&conn);
         if next != current {
             current = next;
