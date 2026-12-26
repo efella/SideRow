@@ -927,10 +927,20 @@ impl Room {
     /// Host only: decides whether a guest that proved the room key may enter.
     async fn admit(&self, conn: &Connection, auth: &Authenticated) -> Res<()> {
         let remote = &auth.remote;
+        let stale = {
+            let s = self.s.borrow();
+            valid(!s.pending.contains_key(remote))?;
+            valid(!s.removed.contains(remote) && s.gate.can_accept(remote, now_ms()))?;
+            s.sessions.get(remote).cloned()
+        };
+        // The guest proved who it is, so an open session of its own is one whose network died
+        // before it could say goodbye. Waiting for that to time out would keep the guest outside.
+        if let Some(stale) = stale {
+            stale.close();
+            self.close_session(&stale);
+        }
         {
             let s = self.s.borrow();
-            valid(!s.sessions.contains_key(remote) && !s.pending.contains_key(remote))?;
-            valid(!s.removed.contains(remote) && s.gate.can_accept(remote, now_ms()))?;
             valid(s.sessions.len() + s.pending.len() < self.capacity - 1)?;
             if s.approved.contains_key(remote) {
                 return Ok(());

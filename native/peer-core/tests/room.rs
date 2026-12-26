@@ -361,6 +361,20 @@ fn approval_survives_a_rotation_but_not_a_kick() {
 }
 
 #[test]
+fn a_guest_whose_goodbye_got_lost_replaces_its_own_session() {
+    let host = Peer::host(json!({"capacity": 2}));
+    let guest = RawGuest::new(&host.text("invite"));
+    let old = guest.join().expect("joins");
+    let first = host.wait("joined")["epoch"].clone();
+    // The first connection is still open, as far as the host can tell.
+    let new = guest.join().expect("comes straight back into a full room");
+    host.wait("left");
+    assert_ne!(host.wait("joined")["epoch"], first);
+    assert!(new.close_reason().is_none());
+    guest.runtime.block_on(async { tokio::time::timeout(MS(2000), old.closed()).await }).unwrap();
+}
+
+#[test]
 fn a_kick_sticks_when_the_guest_has_already_dropped_out() {
     let host = Peer::host(json!({}));
     let code = host.text("invite");
