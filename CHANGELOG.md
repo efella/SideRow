@@ -7,6 +7,7 @@ All notable changes to SideRow are documented in this file.
 ### Rooms
 
 - Rooms and transfers now run inside SideRow. The separate Node.js process is gone, and SideRow no longer ships Node.js.
+- Fixed joining with the 12-character room code. In 1.0.0 it always failed for guests.
 - When a connection drops for less than 5 seconds, playback continues and both players stay in step. After 5 seconds SideRow pauses and shows a warning.
 - The **Direct** and **Relay** badge now follows the connection. It used to stay on **Relay** after a direct connection was found.
 - When the host opens a movie with a saved position, they can choose **Resume from** that time **for everyone** or **Start from 00:00**. Before, opening it in a room always started from the beginning.
