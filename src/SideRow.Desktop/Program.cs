@@ -31,11 +31,17 @@ public class App : Application
     {
         var summary = Localization.Loc.Instance["errors.linuxLibVlcMissing"];
         return $"{summary}\n" +
-               "  Debian/Ubuntu: sudo apt install vlc libvlc-dev\n" +
-               "  Fedora:        sudo dnf install vlc vlc-devel\n" +
+               "  Debian/Ubuntu: sudo apt install vlc\n" +
+               "  Fedora:        sudo dnf install vlc\n" +
                "  Arch Linux:    sudo pacman -S vlc\n" +
                $"Details: {ex.Message}";
     }
+
+    /// VLC installs libvlc.so.5. The plain name .NET looks for exists only with VLC's development files.
+    private static nint FindLinuxVlc(string name, System.Reflection.Assembly assembly,
+        System.Runtime.InteropServices.DllImportSearchPath? path) =>
+        name == "libvlc" && System.Runtime.InteropServices.NativeLibrary.TryLoad("libvlc.so.5", out var library)
+            ? library : 0;
 
     [STAThread]
     public static int Main(string[] args)
@@ -56,6 +62,7 @@ public class App : Application
         {
             try
             {
+                System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Core).Assembly, FindLinuxVlc);
                 Core.Initialize();
             }
             catch (Exception ex) when (ex is VLCException or DllNotFoundException or TypeInitializationException)

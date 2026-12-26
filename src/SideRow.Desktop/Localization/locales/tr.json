@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Doğrulanmış AppImage’i indirir, yerinde değiştirir ve yeniden başlatır.",
     "updater.linuxReadOnlySubtext": "Yeni AppImage’i indirip doğrular ve dosya yöneticisinde gösterir.",
     "updater.linuxRevealed": "v{version} güncellemesi doğrulandı ve dosya yöneticisinde gösterildi. AppImage dosyasını elle değiştirin.",
-    "errors.linuxLibVlcMissing": "Bu sistemde LibVLC bulunamadı. SideRow’u çalıştırmak için VLC ve libvlc paketlerini kurun.",
+    "errors.linuxLibVlcMissing": "Bu sistemde VLC bulunamadı. SideRow’u çalıştırmak için VLC’yi kurun.",
     "menu.dialogueBoost": "Sesli Görüşme Konuşma Güçlendirme",
     "commands.toggleDialogueBoost": "Sesli Görüşme Konuşma Güçlendirmeyi Aç/Kapat",
     "player.dialogueBoostHint": "10 bantlı ekolayzer ile bas uğultusunu azaltır ve konuşma netliğini artırır.",

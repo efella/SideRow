@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "검증된 AppImage를 다운로드해 교체하고 다시 시작합니다.",
     "updater.linuxReadOnlySubtext": "새 AppImage를 다운로드해 검증한 뒤 파일 관리자에서 표시합니다.",
     "updater.linuxRevealed": "업데이트 v{version}을 검증하여 파일 관리자에 표시했습니다. AppImage를 직접 교체하세요.",
-    "errors.linuxLibVlcMissing": "LibVLC를 찾을 수 없습니다. SideRow를 실행하려면 VLC와 libvlc 라이브러리를 설치하세요.",
+    "errors.linuxLibVlcMissing": "VLC를 찾을 수 없습니다. SideRow를 실행하려면 VLC를 설치하세요.",
     "menu.dialogueBoost": "음성 통화용 대사 강조",
     "commands.toggleDialogueBoost": "음성 통화용 대사 강조 전환",
     "player.dialogueBoostHint": "10밴드 이퀄라이저로 저음을 줄이고 목소리를 또렷하게 만듭니다.",

@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "पडताळलेले AppImage डाउनलोड करून बदलते आणि रीस्टार्ट करते.",
     "updater.linuxReadOnlySubtext": "नवीन AppImage डाउनलोड व पडताळून फाइल मॅनेजरमध्ये दाखवते.",
     "updater.linuxRevealed": "अपडेट v{version} पडताळून फाइल मॅनेजरमध्ये दाखवले आहे. AppImage स्वतः बदला.",
-    "errors.linuxLibVlcMissing": "या सिस्टीमवर LibVLC आढळले नाही. SideRow चालवण्यासाठी VLC आणि libvlc स्थापित करा.",
+    "errors.linuxLibVlcMissing": "या सिस्टीमवर VLC आढळले नाही. SideRow चालवण्यासाठी VLC इंस्टॉल करा.",
     "menu.dialogueBoost": "व्हॉइस-कॉल संवाद बूस्ट",
     "commands.toggleDialogueBoost": "व्हॉइस-कॉल संवाद बूस्ट टॉगल करा",
     "player.dialogueBoostHint": "१०-बँड इक्वलायझरने बेस कमी करून आवाज स्पष्ट करते.",

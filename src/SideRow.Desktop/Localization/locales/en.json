@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Downloads the verified AppImage, replaces it in place, and restarts.",
     "updater.linuxReadOnlySubtext": "Downloads and verifies the new AppImage, then reveals it in your file manager.",
     "updater.linuxRevealed": "Update v{version} verified and revealed in your file manager. Replace the AppImage manually.",
-    "errors.linuxLibVlcMissing": "LibVLC was not found on this system. Install VLC and libvlc development libraries to run SideRow.",
+    "errors.linuxLibVlcMissing": "VLC was not found on this system. Install VLC to run SideRow.",
     "menu.dialogueBoost": "Voice-Call Dialogue Boost",
     "commands.toggleDialogueBoost": "Toggle Voice-Call Dialogue Boost",
     "player.dialogueBoostHint": "Cuts bass rumble and boosts speech clarity using the 10-band equalizer.",

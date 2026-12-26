@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Tải AppImage đã xác minh, thay thế tại chỗ và khởi động lại.",
     "updater.linuxReadOnlySubtext": "Tải và xác minh AppImage mới rồi mở trong trình quản lý tệp.",
     "updater.linuxRevealed": "Bản cập nhật v{version} đã xác minh và hiển thị trong trình quản lý tệp. Hãy thay thế AppImage thủ công.",
-    "errors.linuxLibVlcMissing": "Không tìm thấy LibVLC trên hệ thống. Hãy cài VLC và thư viện libvlc để chạy SideRow.",
+    "errors.linuxLibVlcMissing": "Không tìm thấy VLC trên hệ thống. Hãy cài VLC để chạy SideRow.",
     "menu.dialogueBoost": "Tăng cường thoại khi gọi",
     "commands.toggleDialogueBoost": "Bật/tắt tăng cường thoại",
     "player.dialogueBoostHint": "Giảm âm trầm và làm rõ lời thoại bằng bộ cân bằng 10 dải.",

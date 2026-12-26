@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Baixa o AppImage verificado, substitui no local e reinicia.",
     "updater.linuxReadOnlySubtext": "Baixa e verifica o novo AppImage e o exibe no gerenciador de arquivos.",
     "updater.linuxRevealed": "Atualização v{version} verificada e exibida no gerenciador de arquivos. Substitua o AppImage manualmente.",
-    "errors.linuxLibVlcMissing": "LibVLC não foi encontrado neste sistema. Instale o VLC e as bibliotecas libvlc.",
+    "errors.linuxLibVlcMissing": "O VLC não foi encontrado neste sistema. Instale o VLC para usar o SideRow.",
     "menu.dialogueBoost": "Realce de diálogo para chamadas",
     "commands.toggleDialogueBoost": "Alternar realce de diálogo para chamadas",
     "player.dialogueBoostHint": "Reduz graves e destaca vozes usando o equalizador de 10 bandas.",

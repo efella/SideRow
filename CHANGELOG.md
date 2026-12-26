@@ -18,6 +18,10 @@ All notable changes to SideRow are documented in this file.
 - The new text is available in all 20 languages.
 - Fixed the Arabic and Urdu layout. The video covered the side panel, and the controls over the video did not show.
 
+### Linux
+
+- SideRow now starts with the normal VLC package. It used to need the development files (`libvlc-dev` or `vlc-devel`) as well.
+
 ### Compatibility
 
 - 1.1.0 and 1.0.0 can be in the same room and send each other files. A guest on 1.0.0 has to join with the direct `SR1-` code.

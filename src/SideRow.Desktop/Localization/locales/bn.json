@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "যাচাইকৃত AppImage ডাউনলোড করে প্রতিস্থাপন করে এবং পুনরায় চালু করে।",
     "updater.linuxReadOnlySubtext": "নতুন AppImage ডাউনলোড ও যাচাই করে ফাইল ম্যানেজারে দেখায়।",
     "updater.linuxRevealed": "আপডেট v{version} যাচাই করে ফাইল ম্যানেজারে দেখানো হয়েছে। AppImage নিজে প্রতিস্থাপন করুন।",
-    "errors.linuxLibVlcMissing": "এই সিস্টেমে LibVLC পাওয়া যায়নি। SideRow চালাতে VLC এবং libvlc ইনস্টল করুন।",
+    "errors.linuxLibVlcMissing": "এই সিস্টেমে VLC পাওয়া যায়নি। SideRow চালাতে VLC ইনস্টল করুন।",
     "menu.dialogueBoost": "ভয়েস-কল সংলাপ বুস্ট",
     "commands.toggleDialogueBoost": "ভয়েস-কল সংলাপ বুস্ট চালু/বন্ধ করুন",
     "player.dialogueBoostHint": "১০-ব্যান্ড ইকুয়ালাইজার দিয়ে বেস কমিয়ে কণ্ঠ স্পষ্ট করে।",

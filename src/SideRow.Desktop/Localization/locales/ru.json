@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Скачивает проверенный AppImage, заменяет его на месте и перезапускает.",
     "updater.linuxReadOnlySubtext": "Скачивает и проверяет новый AppImage, затем показывает его в файловом менеджере.",
     "updater.linuxRevealed": "Обновление v{version} проверено и открыто в файловом менеджере. Замените AppImage вручную.",
-    "errors.linuxLibVlcMissing": "LibVLC не найден. Установите VLC и библиотеки разработки libvlc для запуска SideRow.",
+    "errors.linuxLibVlcMissing": "VLC не найден. Установите VLC, чтобы запустить SideRow.",
     "menu.dialogueBoost": "Усиление речи для звонков",
     "commands.toggleDialogueBoost": "Включить/выключить усиление речи",
     "player.dialogueBoostHint": "Снижает гул басов и усиливает чёткость голоса через 10-полосный эквалайзер.",

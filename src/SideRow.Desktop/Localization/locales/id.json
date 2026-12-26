@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Mengunduh AppImage terverifikasi, mengganti di tempat, dan memulai ulang.",
     "updater.linuxReadOnlySubtext": "Mengunduh dan memverifikasi AppImage baru, lalu menampilkannya di pengelola berkas.",
     "updater.linuxRevealed": "Pembaruan v{version} terverifikasi dan ditampilkan di pengelola berkas. Ganti AppImage secara manual.",
-    "errors.linuxLibVlcMissing": "LibVLC tidak ditemukan di sistem ini. Pasang VLC dan pustaka libvlc untuk menjalankan SideRow.",
+    "errors.linuxLibVlcMissing": "VLC tidak ditemukan di sistem ini. Pasang VLC untuk menjalankan SideRow.",
     "menu.dialogueBoost": "Penguat Dialog Panggilan Suara",
     "commands.toggleDialogueBoost": "Aktifkan/nonaktifkan Penguat Dialog",
     "player.dialogueBoostHint": "Mengurangi gemuruh bass dan memperjelas suara dengan equalizer 10-band.",

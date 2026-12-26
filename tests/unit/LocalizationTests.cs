@@ -55,10 +55,8 @@ public partial class LocalizationTests
     [Theory, MemberData(nameof(Codes))]
     public void Technical_names_survive_translation(string code)
     {
-        // Some languages leave out "to run SideRow" there, which is fine.
-        var checkedStrings = English.Where(p => p.Key != "errors.linuxLibVlcMissing").ToArray();
         foreach (var name in new[] { "SideRow", "SR1-" })
-            Assert.Empty(checkedStrings.Where(p => p.Value.Contains(name) && !Catalogs[code].Strings[p.Key].Contains(name)).Select(p => p.Key));
+            Assert.Empty(English.Where(p => p.Value.Contains(name) && !Catalogs[code].Strings[p.Key].Contains(name)).Select(p => p.Key));
     }
 
     [Theory]

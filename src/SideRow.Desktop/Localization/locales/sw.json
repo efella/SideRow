@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Inapakua AppImage iliyothibitishwa, kuibadilisha na kuanzisha upya.",
     "updater.linuxReadOnlySubtext": "Inapakua na kuthibitisha AppImage mpya kisha kuionyesha kwenye kidhibiti faili.",
     "updater.linuxRevealed": "Sasisho v{version} limethibitishwa na kuonyeshwa kwenye kidhibiti faili. Badilisha AppImage mwenyewe.",
-    "errors.linuxLibVlcMissing": "LibVLC haikupatikana kwenye mfumo huu. Sakinisha VLC na maktaba za libvlc ili kutumia SideRow.",
+    "errors.linuxLibVlcMissing": "VLC haikupatikana kwenye mfumo huu. Sakinisha VLC ili kutumia SideRow.",
     "menu.dialogueBoost": "Kuongeza Sauti ya Mazungumzo",
     "commands.toggleDialogueBoost": "Washa/zima Kuongeza Sauti ya Mazungumzo",
     "player.dialogueBoostHint": "Hupunguza mngurumo wa besi na kuweka sauti wazi kwa EQ ya bendi 10.",

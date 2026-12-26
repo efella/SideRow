@@ -47,7 +47,8 @@ while IFS= read -r -d '' file; do
     [[ $(head -c 4 "$file" | tr -d '\0') == $'\177ELF' ]] || continue
     # .NET loads this one only while a tracing tool is attached.
     [[ $file != */libcoreclrtraceptprovider.so ]] || continue
-    lost="$(ldd "$file" 2>&1 | grep -E 'not found' || true)"
+    # A weak version is optional: the file checks for it and works without.
+    lost="$(ldd "$file" 2>&1 | grep 'not found' | grep -v 'weak version' || true)"
   fi
   if [[ -n $lost ]]; then
     echo "${file#"$root"/} needs: $lost" >&2

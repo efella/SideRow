@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Télécharge l’AppImage vérifiée, la remplace sur place et redémarre.",
     "updater.linuxReadOnlySubtext": "Télécharge et vérifie la nouvelle AppImage, puis l’affiche dans le gestionnaire de fichiers.",
     "updater.linuxRevealed": "Mise à jour v{version} vérifiée et affichée dans le gestionnaire de fichiers. Remplacez l’AppImage manuellement.",
-    "errors.linuxLibVlcMissing": "LibVLC est introuvable sur ce système. Installez VLC et les bibliothèques libvlc.",
+    "errors.linuxLibVlcMissing": "VLC est introuvable sur ce système. Installez VLC pour lancer SideRow.",
     "menu.dialogueBoost": "Amplification vocale (appels)",
     "commands.toggleDialogueBoost": "Activer/désactiver l’amplification vocale",
     "player.dialogueBoostHint": "Réduit les graves et clarifie les voix via l’égaliseur 10 bandes.",

@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "ينزّل AppImage المتحقق منه ويستبدله ثم يعيد التشغيل.",
     "updater.linuxReadOnlySubtext": "ينزّل AppImage الجديد ويتحقق منه ثم يعرضه في مدير الملفات.",
     "updater.linuxRevealed": "تم التحقق من التحديث v{version} وعرضه في مدير الملفات. استبدل ملف AppImage يدوياً.",
-    "errors.linuxLibVlcMissing": "لم يُعثر على LibVLC في هذا النظام. ثبّت VLC ومكتبات libvlc لتشغيل SideRow.",
+    "errors.linuxLibVlcMissing": "لم يُعثر على VLC في هذا النظام. ثبّت VLC لتشغيل SideRow.",
     "menu.dialogueBoost": "تعزيز الحوار للمكالمات الصوتية",
     "commands.toggleDialogueBoost": "تبديل تعزيز الحوار للمكالمات",
     "player.dialogueBoostHint": "يخفف الترددات المنخفضة ويوضح الكلام عبر المعادل ذي 10 نطاقات.",

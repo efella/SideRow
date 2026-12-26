@@ -431,7 +431,7 @@ jobs:
 
           ---
 
-          Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. On Linux, install system `libvlc` (`vlc` / `libvlc-dev`) before running the AppImage. FFmpeg/ffprobe and `yt-dlp` are optional on-demand downloads.
+          Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. On Linux, install VLC before running the AppImage. FFmpeg/ffprobe and `yt-dlp` are optional on-demand downloads.
 
           Verify downloads against the matching entry in `SHA256SUMS`.
 

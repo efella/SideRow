@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "తనిఖీ చేసిన AppImage ని డౌన్‌లోడ్ చేసి భర్తీ చేసి రీస్టార్ట్ చేస్తుంది.",
     "updater.linuxReadOnlySubtext": "కొత్త AppImage ని డౌన్‌లోడ్ చేసి తనిఖీ చేసి ఫైల్ మేనేజర్‌లో చూపిస్తుంది.",
     "updater.linuxRevealed": "అప్‌డేట్ v{version} తనిఖీ చేసి ఫైల్ మేనేజర్‌లో చూపించబడింది. AppImage ని స్వయంగా భర్తీ చేయండి.",
-    "errors.linuxLibVlcMissing": "ఈ సిస్టమ్‌లో LibVLC కనుగొనబడలేదు. SideRow కోసం VLC మరియు libvlc ఇన్‌స్టాల్ చేయండి.",
+    "errors.linuxLibVlcMissing": "ఈ సిస్టమ్‌లో VLC కనుగొనబడలేదు. SideRow కోసం VLC ఇన్‌స్టాల్ చేయండి.",
     "menu.dialogueBoost": "వాయిస్-కాల్ సంభాషణ బూస్ట్",
     "commands.toggleDialogueBoost": "వాయిస్-కాల్ సంభాషణ బూస్ట్ మార్చు",
     "player.dialogueBoostHint": "10-బ్యాండ్ ఈక్వలైజర్‌తో బేస్ తగ్గించి మాటలను స్పష్టంగా చేస్తుంది.",

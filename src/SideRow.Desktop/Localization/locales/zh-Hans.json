@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "下载已校验的 AppImage，原地替换并重启。",
     "updater.linuxReadOnlySubtext": "下载并校验新版 AppImage，然后在文件管理器中显示。",
     "updater.linuxRevealed": "更新 v{version} 已校验并在文件管理器中显示，请手动替换 AppImage。",
-    "errors.linuxLibVlcMissing": "未找到 LibVLC。请先安装 VLC 和 libvlc 开发库后再运行 SideRow。",
+    "errors.linuxLibVlcMissing": "未找到 VLC。请先安装 VLC 再运行 SideRow。",
     "menu.dialogueBoost": "通话人声增强",
     "commands.toggleDialogueBoost": "切换通话人声增强",
     "player.dialogueBoostHint": "通过 10 段均衡器减弱低频轰鸣并提升人声清晰度。",

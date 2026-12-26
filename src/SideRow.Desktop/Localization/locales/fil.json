@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Dina-download ang na-verify na AppImage, pinapalitan, at nire-restart.",
     "updater.linuxReadOnlySubtext": "Dina-download at vini-verify ang bagong AppImage, tapos ipinapakita sa file manager.",
     "updater.linuxRevealed": "Na-verify ang update v{version} at ipinakita sa file manager. Palitan nang mano-mano ang AppImage.",
-    "errors.linuxLibVlcMissing": "Hindi mahanap ang LibVLC sa sistemang ito. I-install ang VLC at mga library ng libvlc.",
+    "errors.linuxLibVlcMissing": "Hindi mahanap ang VLC sa sistemang ito. I-install ang VLC para magamit ang SideRow.",
     "menu.dialogueBoost": "Dialogue Boost para sa Voice Call",
     "commands.toggleDialogueBoost": "I-toggle ang Dialogue Boost",
     "player.dialogueBoostHint": "Binabawasan ang bass at pinapalinaw ang boses gamit ang 10-band equalizer.",

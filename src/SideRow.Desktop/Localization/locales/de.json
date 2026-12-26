@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "Lädt das geprüfte AppImage herunter, ersetzt es direkt und startet neu.",
     "updater.linuxReadOnlySubtext": "Lädt das neue AppImage herunter, prüft es und zeigt es im Dateimanager an.",
     "updater.linuxRevealed": "Update v{version} geprüft und im Dateimanager angezeigt. Ersetzen Sie das AppImage manuell.",
-    "errors.linuxLibVlcMissing": "LibVLC wurde nicht gefunden. Installieren Sie VLC und libvlc-Entwicklungsbibliotheken.",
+    "errors.linuxLibVlcMissing": "VLC wurde nicht gefunden. Installieren Sie VLC, um SideRow zu starten.",
     "menu.dialogueBoost": "Sprach-Boost für Anrufe",
     "commands.toggleDialogueBoost": "Sprach-Boost für Anrufe umschalten",
     "player.dialogueBoostHint": "Dämpft Bassdröhnen und hebt Stimmen über den 10-Band-Equalizer an.",

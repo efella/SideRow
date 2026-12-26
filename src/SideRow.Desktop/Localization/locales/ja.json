@@ -651,7 +651,7 @@
     "updater.linuxWritableSubtext": "検証済みAppImageをダウンロードし、置き換えて再起動します。",
     "updater.linuxReadOnlySubtext": "新しいAppImageをダウンロードして検証し、ファイルマネージャーで表示します。",
     "updater.linuxRevealed": "更新 v{version} を検証し、ファイルマネージャーで表示しました。AppImageを手動で置き換えてください。",
-    "errors.linuxLibVlcMissing": "LibVLC が見つかりません。SideRow を実行するには VLC と libvlc をインストールしてください。",
+    "errors.linuxLibVlcMissing": "VLC が見つかりません。SideRow を実行するには VLC をインストールしてください。",
     "menu.dialogueBoost": "通話向けセリフ強調",
     "commands.toggleDialogueBoost": "通話向けセリフ強調を切り替え",
     "player.dialogueBoostHint": "10バンドEQで低音を抑え、話し声を聞き取りやすくします。",

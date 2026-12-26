@@ -13,7 +13,7 @@ Platform-specific tools:
 
 - **Windows x64:** PowerShell, MSVC x64 build tools, the x64 CRT redistributable files, and Rust's MSVC target. Add Inno Setup 6 to build the installer.
 - **macOS arm64:** Xcode Command Line Tools, arm64 .NET 10 SDK, and `rustup target add aarch64-apple-darwin`.
-- **Linux x64:** VLC and its development files (for example `sudo apt install vlc libvlc-dev`) and `rustup target add x86_64-unknown-linux-gnu`. Add `appimagetool` on `PATH`, or set `APPIMAGETOOL`, to build the AppImage.
+- **Linux x64:** VLC (for example `sudo apt install vlc`) and `rustup target add x86_64-unknown-linux-gnu`. Add `appimagetool` on `PATH`, or set `APPIMAGETOOL`, to build the AppImage.
 
 ## Local build
 
