@@ -29,7 +29,7 @@ else
   root="$tmp/squashfs-root"
   app="$root/usr/bin/SideRow.Desktop"
   room="$root/usr/bin/libsiderow_peer.so"
-  start=(env -i "HOME=$tmp/home" "DISPLAY=${DISPLAY:?Run this under xvfb-run}" PATH=/usr/bin:/bin CI=true)
+  start=(env -i "HOME=$tmp/home" "DISPLAY=${DISPLAY:?Run this under xvfb-run}" "XAUTHORITY=${XAUTHORITY:-}" PATH=/usr/bin:/bin CI=true)
 fi
 
 # Rooms run inside SideRow. Version 1.0 started a bundled Node.js for them.
