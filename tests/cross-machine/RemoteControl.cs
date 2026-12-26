@@ -110,6 +110,7 @@ public partial class MainWindow
                 EarlyStart.IsChecked = command["early"]?.GetValue<bool>() ?? false;
                 SaveMovie(Text("folder"));
                 break;
+            case "relay": Click(RelayButton); break;
             case "cap":
                 prefs = prefs with { UploadLimitMbps = (int)Number("mbps") };
                 peer?.SetUploadLimitMbps(prefs.UploadLimitMbps);
@@ -139,6 +140,8 @@ public partial class MainWindow
     private JsonObject State()
     {
         RefreshStudio();
+        // So the lists never lag behind the rest of the answer.
+        WatchPlayback();
         return new JsonObject
         {
             ["now"] = TimelineSync.Now, ["pid"] = Environment.ProcessId,
@@ -155,7 +158,7 @@ public partial class MainWindow
             ["code"] = activeShortCode, ["invite"] = directInviteCode, ["dht"] = dhtStatus,
             ["offer"] = ResumeCard.IsVisible, ["offerText"] = ResumeForEveryone.Content?.ToString() ?? "",
             ["transfer"] = transfer.State, ["percent"] = transfer.Total > 0 ? 100.0 * transfer.Done / transfer.Total : 0,
-            ["transferRoute"] = transfer.Route, ["files"] = JsonSerializer.SerializeToNode(transfer.Files),
+            ["transferRoute"] = transfer.Route, ["canRelay"] = transfer.CanRelay, ["files"] = JsonSerializer.SerializeToNode(transfer.Files),
             ["early"] = preview != null && !previewComplete
         };
     }

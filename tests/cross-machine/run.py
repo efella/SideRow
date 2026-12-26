@@ -22,19 +22,39 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "tests" / "fixtures"
 RUNS = ROOT / "artifacts" / "cross-machine"
+MEDIA = RUNS / "media"
 LOST = "Connection lost"
 SHOW = {
     # Both computers have these. The second set has the same length and frame rate but other bytes.
-    "Show/Season 1/Show.S01E01.mp4": "early.mp4",
-    "Show/Season 1/Show.S01E02.mp4": "early-tail.mp4",
-    "Show/Season 2/Show.S02E01.mkv": "early.mkv",
+    "Show/Season 1/Show.S01E01.mp4": "clip.mp4",
+    "Show/Season 1/Show.S01E02.mp4": "clip-tail.mp4",
+    "Show/Season 2/Show.S02E01.mkv": "clip.mkv",
 }
 
 
 class Failure(Exception):
     pass
+
+
+def make_media():
+    """Two minutes each, and small: a Mac may be on a phone's data plan."""
+    MEDIA.mkdir(parents=True, exist_ok=True)
+
+    def ffmpeg(name, *arguments):
+        if not (MEDIA / name).exists():
+            subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *arguments, str(MEDIA / f"new-{name}")], check=True)
+            (MEDIA / f"new-{name}").rename(MEDIA / name)
+
+    for name, rate in (("clip.mp4", "250k"), ("movie.mp4", "1100k")):
+        ffmpeg(name, "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=120",
+               "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=120",
+               "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "30",
+               "-b:v", rate, "-minrate", rate, "-maxrate", rate, "-bufsize", rate,
+               "-x264-params", "nal-hrd=cbr", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart")
+    # The same length and frame rate, other bytes.
+    for name in ("clip-tail.mp4", "clip.mkv"):
+        ffmpeg(name, "-i", str(MEDIA / "clip.mp4"), "-map", "0", "-c", "copy")
 
 
 class Windows:
@@ -61,10 +81,10 @@ class Windows:
     def sha256(self, path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
-    def launch(self, data, hooks):
+    def launch(self, data, hooks, errors):
         env = dict(os.environ, SIDEROW_TEST_DATA=self.path(data), SIDEROW_TEST_HOOKS=json.dumps(hooks))
         return subprocess.Popen([str(self.app)], env=env, cwd=self.folder, stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8")
+                                stdout=subprocess.PIPE, stderr=errors, encoding="utf-8")
 
     def processes(self, pid):
         """The names of the app's child processes, and its memory in MiB."""
@@ -113,12 +133,12 @@ class Mac:
     def sha256(self, path):
         return self.run(f"shasum -a 256 '{path}'").split()[0]
 
-    def launch(self, data, hooks):
+    def launch(self, data, hooks, errors):
         self.make_folder(data)
         command = (f"cd '{self.folder}' && SIDEROW_TEST_DATA='{self.path(data)}' "
                    f"SIDEROW_TEST_HOOKS='{json.dumps(hooks)}' exec '{self.app}'")
         return subprocess.Popen(["ssh", "mac", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, encoding="utf-8")
+                                stderr=errors, encoding="utf-8")
 
     def processes(self, pid):
         children = self.run(f"pgrep -P {pid} -l || true").split("\n")
@@ -128,9 +148,11 @@ class Mac:
 class App:
     """One window. Commands are answered in order with the window's state."""
 
-    def __init__(self, machine, role, log, hooks=None):
+    def __init__(self, machine, role, log, folder, hooks):
         self.machine, self.role, self.log = machine, role, log
-        self.process = machine.launch(f"data-{role}", hooks or {})
+        self.errors = folder / f"{role}.stderr.txt"
+        with open(self.errors, "wb") as errors:
+            self.process = machine.launch(f"data-{role}", hooks, errors)
         self.lines = queue.Queue()
         threading.Thread(target=self.read, daemon=True).start()
         self.state = {}
@@ -166,6 +188,11 @@ class App:
         self.log(f"{self.role}: {what} · {self.state['time']} ms")
         return self.state
 
+    def peer_address(self):
+        """Where the other computer's packets last came from. Empty while only a relay is open."""
+        lines = [x for x in self.errors.read_text("utf-8", "replace").splitlines() if x.startswith("path ")]
+        return lines[-1][5:] if lines else ""
+
     def close(self):
         try:
             self("quit", wait=5)
@@ -184,15 +211,18 @@ class Pair:
         # A folder each, or two windows on one computer would share their files.
         self.on_host, self.on_guest = machines[options.host](self.folder / "host"), machines[options.guest](self.folder / "guest")
         self.apps, self.public = [], options.public
-        self.guest_hooks = guest_hooks
+        self.hooks = {"host": {}, "guest": dict(guest_hooks or {})}
+        for role, name in (("host", options.host), ("guest", options.guest)):
+            if name in options.interface:
+                self.hooks[role]["interface"] = options.interface[name]
 
     def log(self, text):
         self.file.write(f"{time.monotonic() - self.start:7.2f}  {text}\n")
         self.file.flush()
 
     def __enter__(self):
-        for machine, role, hooks in ((self.on_host, "host", None), (self.on_guest, "guest", self.guest_hooks)):
-            self.apps.append(App(machine, role, self.log, hooks))
+        for machine, role in ((self.on_host, "host"), (self.on_guest, "guest")):
+            self.apps.append(App(machine, role, self.log, self.folder, self.hooks[role]))
         self.host, self.guest = self.apps
         return self
 
@@ -220,9 +250,9 @@ class Pair:
         self.host.until("everyone ready", lambda s: s["everyoneReady"], 10)
         self.host("toggle")
 
-    def open_both(self, name, source="early.mp4", guest_source=None):
-        self.host("open", path=self.on_host.place(FIXTURES / source, name))
-        self.guest("open", path=self.on_guest.place(FIXTURES / (guest_source or source), name))
+    def open_both(self, name, source="clip.mp4", guest_source=None):
+        self.host("open", path=self.on_host.place(MEDIA / source, name))
+        self.guest("open", path=self.on_guest.place(MEDIA / (guest_source or source), name))
         self.both("matched", lambda s: s["ready"] and s["revision"] > 0 and s["paused"])
 
     def both(self, what, check, wait=20.0):
@@ -230,6 +260,8 @@ class Pair:
             app.until(what, check, wait)
 
     def play(self):
+        # The key does nothing until this side has heard that everyone is ready.
+        self.guest.until("everyone ready", lambda s: s["everyoneReady"], 10)
         self.guest("toggle")
         self.both("playing", lambda s: s["playing"] and s["time"] > 1200)
         # A new timeline takes a moment to settle.
@@ -258,7 +290,7 @@ def discovery(options):
         room.guest.until("direct", lambda s: s["route"] == "Direct" and s["pill"].startswith("Direct"), 30)
         room.host.until("direct", lambda s: s["route"] == "Direct", 30)
         room.open_both("Movie.mp4")
-        facts = []
+        facts = [f"direct to {room.guest.peer_address()}"]
         for app in room.apps:
             children, memory = app.machine.processes(app.state["pid"])
             require(not children, f"{app.role} started {children}")
@@ -282,7 +314,7 @@ def upgrade(options):
         time.sleep(5)
         after = room.guest("state")["routes"]
         require(after == routes, f"the label changed again: {after}")
-        return " → ".join(routes)
+        return " → ".join(routes) + f", direct to {room.guest.peer_address()}"
 
 
 def drops(options):
@@ -346,10 +378,10 @@ def resume(options):
     with Pair(options, "resume") as room:
         room.join()
         name, saved = "Movie.mp4", 41000
-        path = room.on_host.place(FIXTURES / "early.mp4", name)
+        path = room.on_host.place(MEDIA / "clip.mp4", name)
         room.host("history", path=path, position=saved, duration=120000)
         # The guest's own saved position must not matter.
-        guest_path = room.on_guest.place(FIXTURES / "early.mp4", name)
+        guest_path = room.on_guest.place(MEDIA / "clip.mp4", name)
         room.guest("history", path=guest_path, position=12000, duration=120000)
         room.host("open", path=path)
         room.host.until("asked", lambda s: s["offer"] and s["paused"])
@@ -360,6 +392,7 @@ def resume(options):
         require(room.guest.state["time"] < 500, "the guest used its own position", room.guest.state)
         room.host("resume")
         room.both("at the saved position", lambda s: abs(s["time"] - saved) < 400 and not s["offer"])
+        room.guest.until("everyone ready", lambda s: s["everyoneReady"], 10)
         room.guest("toggle")
         room.both("playing from there", lambda s: s["playing"] and s["time"] > saved + 800)
         room.in_sync()
@@ -374,8 +407,8 @@ def resume(options):
 
         # Chosen before anyone else has the video open. Opening a file saves the position of the last
         # one, hence another file.
-        path = room.on_host.place(FIXTURES / "early.mp4", "Other.mp4")
-        guest_path = room.on_guest.place(FIXTURES / "early.mp4", "Other.mp4")
+        path = room.on_host.place(MEDIA / "clip.mp4", "Other.mp4")
+        guest_path = room.on_guest.place(MEDIA / "clip.mp4", "Other.mp4")
         room.guest("leave")
         room.host("leave")
         room.join()
@@ -394,11 +427,11 @@ def episodes(options):
     with Pair(options, "episodes") as room:
         room.join()
         for part, source in SHOW.items():
-            room.on_host.place(FIXTURES / source, part)
+            room.on_host.place(MEDIA / source, part)
             # Episode 2 is another encode with its own name here, so only show and number match.
-            other = {"Show/Season 1/Show.S01E02.mp4": ("Show/Season 1/Show.S01E02.1080p.mkv", "early.mkv")}
+            other = {"Show/Season 1/Show.S01E02.mp4": ("Show/Season 1/Show.S01E02.1080p.mkv", "clip.mkv")}
             name, source = other.get(part, (part, source))
-            room.on_guest.place(FIXTURES / source, name)
+            room.on_guest.place(MEDIA / source, name)
         first, second, third = SHOW
         for app in room.apps:
             app("open", path=app.machine.path(*first.split("/")))
@@ -414,18 +447,31 @@ def episodes(options):
         return "same folder by name, next season's folder by content"
 
 
+def allow_relay(room, percent):
+    """Files start without a relay. Between two networks both people may have to allow one, which can
+    still turn into a direct path. Returns how often they were asked: 0 or 1."""
+    room.guest.until("sending or asking", lambda s: s["percent"] > percent or s["canRelay"] or s["transfer"] == "received", 30)
+    if not room.guest.state["canRelay"]:
+        return 0
+    for app in room.apps:
+        app.until("asked about the relay", lambda s: s["canRelay"], 10)
+        app("relay")
+    return 1
+
+
 def transfer(options):
     """Send a movie, watch from 25 %, cut the connection on the way, compare the result."""
     with Pair(options, "transfer") as room:
         room.join()
-        source = FIXTURES / "early.mp4"
-        room.host("cap", mbps=25)
+        source = MEDIA / "movie.mp4"
+        room.host("cap", mbps=8)
         room.host("open", path=room.on_host.place(source, "Movie.mp4"))
         room.host.until("open", lambda s: s["duration"] > 0 and s["paused"])
         room.host("offer")
         room.guest.until("offered", lambda s: s["transfer"] == "incoming")
         room.guest("save", folder=room.on_guest.make_folder("downloads"), early=True)
-        room.guest.until("early start", lambda s: s["early"] and s["ready"], 40)
+        asked = allow_relay(room, 0)
+        room.guest.until("early start", lambda s: s["early"] and s["ready"], 120)
         percent = room.guest.state["percent"]
         require(25 <= percent < 100, f"started at {percent:.0f} %")
         room.both("ready", lambda s: s["ready"] and s["revision"] > 0)
@@ -435,11 +481,13 @@ def transfer(options):
         room.guest.until("reconnecting", lambda s: s["reconnecting"], 5)
         room.guest.until("back", lambda s: s["epoch"] and not s["reconnecting"], 10)
         room.host("cap", mbps=0)
-        room.guest.until("received", lambda s: s["transfer"] == "received", 60)
+        # A lost connection takes the permission back, so people are asked again.
+        asked += allow_relay(room, room.guest.state["percent"])
+        room.guest.until("received", lambda s: s["transfer"] == "received", 180)
         room.host.until("sent", lambda s: s["transfer"] == "sent", 15)
         saved = room.guest.state["files"][0]
         require(room.on_guest.sha256(saved) == hashlib.sha256(source.read_bytes()).hexdigest(), "the files differ")
-        return f"watching from {percent:.0f} %, SHA-256 equal after a cut"
+        return f"watching from {percent:.0f} %, SHA-256 equal after a cut, relay allowed {asked} times"
 
 
 def kick(options):
@@ -473,7 +521,11 @@ def main():
     parser.add_argument("--guest", choices=["win", "mac"], default="win")
     parser.add_argument("--only", nargs="+", choices=SCENARIOS, default=list(SCENARIOS))
     parser.add_argument("--at-once", type=int, default=2, help="scenarios to run side by side")
+    parser.add_argument("--interface", nargs="+", default=[], metavar="win=ADDRESS",
+                        help="network interface for each computer, to keep a VPN they share out of the test")
     options = parser.parse_args()
+    options.interface = dict(x.split("=", 1) for x in options.interface)
+    make_media()
     options.run = time.strftime("%Y%m%d-%H%M%S")
     # Local-only rooms listen on this computer alone.
     options.public = options.host != options.guest

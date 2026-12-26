@@ -15,10 +15,9 @@
 
 ## On one Windows PC
 
-Create the videos once, build the controllable app, and run:
+Build the controllable app and run. The first run also creates a few short videos with FFmpeg.
 
 ```powershell
-./tests/New-EarlyFixtures.ps1
 ./tests/cross-machine/Build-Windows.ps1
 python tests/cross-machine/run.py
 ```
@@ -41,6 +40,14 @@ Then, on the Windows PC:
 python tests/cross-machine/run.py --host win --guest mac
 python tests/cross-machine/run.py --host mac --guest win
 ```
+
+If both computers are on the same VPN, such as Tailscale, SideRow finds a direct path through it. To test the real networks, name the interface each computer should use:
+
+```powershell
+python tests/cross-machine/run.py --host win --guest mac --interface win=192.168.0.20 mac=172.16.0.30
+```
+
+`discovery` and `upgrade` print the address the direct path goes to.
 
 The app on each side is a build with `RemoteTest` and the `test-hooks` engine. Neither is part of a release. Drops are made inside the engine, so the tests never touch the network settings of either computer.
 
