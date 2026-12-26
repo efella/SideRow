@@ -1,0 +1,36 @@
+{
+ "proof": {
+  "room": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "guest": "89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567",
+  "key": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+  "challenge": "00112233445566778899aabbccddeeff",
+  "epoch": "ffeeddccbbaa99887766554433221100",
+  "mac": "93d047de1709757f0e5b00932bfc7a0f9332def5a5951e83694d86e070ddac1a"
+ },
+ "record": {
+  "code": "7K2M-9QXD-4HRT",
+  "bucket": 494208,
+  "publicKey": "4e25b1d2886a40f1e7bfafd62dab9488157d972d7e3f098ef830645ac57a5dac",
+  "wire": "0141354716c71b3c3eff9902dfc43c0a824bc9be9e2427322cfd31e25ada4f1dd7601545ade5fe750a8a9e6a62eecbcc5dbae47f1556a10800702bed284043198cd053d3ec04a7d50ab3647e733dd54e889f2948f507d50725a3a6214b8e299dfdb5d8e45c8cc89a0dcf70821aef37c5e9b7b35497526f498f351dcce6d51a0acfb5a547e0fc00a50f73f678e0c2e93cfac50f5e099da7ac2e9cf20a08369231622f07ad74b3fae77662ed5623f97a6cb374d5399205da7eaec5149702df5d01d5fe913629c1b96daf92b129a4a0c0ac19a2d77d4a33a291859f1102d834d0ef259d666e24f11d71e135f7397cefb7a0baed5a76d34251b07d91ef9cc94d486f50d9",
+  "seq": 7,
+  "signature": "3a300397b36caa06ae21f7c14fd7c12e9f5d9aae63c45578b0540f6482b2344b8a6da0fc9ffda17262e8ff784da9ec9acdeacf3b19ccd30209696dfc11cdeb02"
+ },
+ "manifests": {
+  "movie": {
+   "json": "{\"files\":[{\"name\":\"Şölen.S01E01.mkv\",\"size\":4194309,\"hash\":\"aabd615ee08674f9255ea190d8313c0ba87701dea18a325916b361f19335b5f3\",\"chunks\":[\"5d2bafc266e711ed1e303de871e5b281fea2083d96e579dd504798bba5a34b42\",\"377a23f52c6b357696238c3318f677a082dd3430bb6691042bd550a5cda28ebb\"]},{\"name\":\"Şölen.S01E01.tr.srt\",\"size\":2,\"hash\":\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\",\"chunks\":[\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\"]}]}",
+   "id": "86614ca4b4a889a82852cba0fc37a743fc08404603a83fc2af116b3a48de1f82"
+  },
+  "subtitle": {
+   "json": "{\"subOnly\":true,\"files\":[{\"name\":\"Şölen.S01E01.tr.srt\",\"size\":2,\"hash\":\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\",\"chunks\":[\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\"]}]}",
+   "id": "997e670a4ebc36b7b0837fa8057a91acf947c2981281705293e7ef6f589e0c93"
+  },
+  "season": {
+   "json": "{\"season\":[{\"files\":[{\"name\":\"Şölen.S01E01.mkv\",\"size\":4194309,\"hash\":\"aabd615ee08674f9255ea190d8313c0ba87701dea18a325916b361f19335b5f3\",\"chunks\":[\"5d2bafc266e711ed1e303de871e5b281fea2083d96e579dd504798bba5a34b42\",\"377a23f52c6b357696238c3318f677a082dd3430bb6691042bd550a5cda28ebb\"]},{\"name\":\"Şölen.S01E01.tr.srt\",\"size\":2,\"hash\":\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\",\"chunks\":[\"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865\"]}]},{\"files\":[{\"name\":\"Şölen.S01E02.mkv\",\"size\":9,\"modified\":1700000000000}]}],\"start\":0,\"incremental\":1}",
+   "id": "295aaba67b393b307af983930a1ecea8cc54df52a1702ec3b2cd648229a5e460"
+  },
+  "upNext": {
+   "json": "{\"season\":[{\"files\":[{\"name\":\"Şölen.S01E02.mkv\",\"size\":9,\"hash\":\"b488f2cbccb1bfb78473eada88e2396bdd6ca8c3c1ead08d78924c85232c1356\",\"chunks\":[\"b488f2cbccb1bfb78473eada88e2396bdd6ca8c3c1ead08d78924c85232c1356\"]}]}],\"start\":0,\"incremental\":1,\"upNext\":\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\"}",
+   "id": "b1f4b21cacfdb024ec48538a970f9145ecc5bc7e5f611ce0bda15474d094feae"
+  }
+ }
+}

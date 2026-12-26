@@ -24,10 +24,7 @@ const OPERATION_TIMEOUT: Duration = Duration::from_secs(12);
 const SETTLE: Duration = Duration::from_millis(500);
 
 pub fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// `None` joins the public DHT. Tests pass the addresses of a private one.
@@ -38,9 +35,7 @@ async fn connect(bootstrap: Bootstrap) -> Option<AsyncDht> {
     spawn_blocking(move || {
         let mut builder = Dht::builder();
         if let Some(nodes) = bootstrap {
-            builder
-                .bootstrap(&nodes)
-                .bind_address(std::net::Ipv4Addr::LOCALHOST);
+            builder.bootstrap(&nodes).bind_address(std::net::Ipv4Addr::LOCALHOST);
         }
         builder.build().ok().map(Dht::as_async)
     })
@@ -72,11 +67,7 @@ pub(crate) fn schedule(now: u64, announced_at: u64) -> Schedule {
     let reannounce = announced_at + REANNOUNCE.as_millis() as u64;
     if reannounce < prepublish {
         let at = reannounce.max(now);
-        Schedule {
-            delay_ms: at - now,
-            bucket: code::hour_bucket(at),
-            reannounce: true,
-        }
+        Schedule { delay_ms: at - now, bucket: code::hour_bucket(at), reannounce: true }
     } else {
         Schedule {
             delay_ms: prepublish - now,
@@ -98,11 +89,7 @@ pub struct Publisher {
 
 impl Publisher {
     pub fn new(bootstrap: Bootstrap) -> Self {
-        Self {
-            dht: Rc::default(),
-            bootstrap,
-            task: None,
-        }
+        Self { dht: Rc::default(), bootstrap, task: None }
     }
 
     /// Starts publishing `short_code`, replacing the previous code. `describe` is read again for
@@ -187,10 +174,8 @@ impl Announcer {
         let item = MutableItem::new(keys.signing, &value, seq, None);
         let bootstrap = self.bootstrap.clone();
         let stored = timeout(OPERATION_TIMEOUT, async {
-            let dht = self
-                .dht
-                .get_or_try_init(|| async { connect(bootstrap).await.ok_or(()) })
-                .await?;
+            let dht =
+                self.dht.get_or_try_init(|| async { connect(bootstrap).await.ok_or(()) }).await?;
             dht.put_mutable(item, None).await.map_err(|_| ())
         })
         .await;
@@ -209,9 +194,7 @@ pub async fn resolve(short_code: &str, bootstrap: Bootstrap) -> Option<RoomRecor
     let now = code::hour_bucket(now_ms());
     for bucket in [now, now.checked_sub(1)?] {
         let raw = raw.clone();
-        let keys = spawn_blocking(move || code::derive_keys(&raw, bucket))
-            .await
-            .ok()?;
+        let keys = spawn_blocking(move || code::derive_keys(&raw, bucket)).await.ok()?;
         let mut items = dht.get_mutable(&keys.public, None, None);
         let mut deadline = Instant::now() + OPERATION_TIMEOUT;
         let mut newest: Option<(i64, RoomRecord)> = None;
@@ -246,29 +229,17 @@ mod tests {
         let hour = 480_000 * HOUR_MS;
         assert_eq!(
             schedule(hour + 20 * MIN, hour + 20 * MIN),
-            Schedule {
-                delay_ms: 35 * MIN,
-                bucket: 480_001,
-                reannounce: false
-            }
+            Schedule { delay_ms: 35 * MIN, bucket: 480_001, reannounce: false }
         );
         // Announced right on the hour: the 45 minute repeat comes first.
         assert_eq!(
             schedule(hour, hour),
-            Schedule {
-                delay_ms: 45 * MIN,
-                bucket: 480_000,
-                reannounce: true
-            }
+            Schedule { delay_ms: 45 * MIN, bucket: 480_000, reannounce: true }
         );
         // Inside the lead window the next early slot belongs to the following hour.
         assert_eq!(
             schedule(hour + 57 * MIN, hour + 57 * MIN),
-            Schedule {
-                delay_ms: 45 * MIN,
-                bucket: 480_001,
-                reannounce: true
-            }
+            Schedule { delay_ms: 45 * MIN, bucket: 480_001, reannounce: true }
         );
     }
 }

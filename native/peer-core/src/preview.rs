@@ -194,10 +194,7 @@ impl Preview {
         if let Some(i) = waiting.values().rev().find(|i| !self.has(**i)) {
             return Some(*i);
         }
-        let next = self
-            .hint
-            .get()
-            .and_then(|h| (h..=self.last()).find(|i| !self.has(*i)));
+        let next = self.hint.get().and_then(|h| (h..=self.last()).find(|i| !self.has(*i)));
         self.hint.set(next);
         next
     }
@@ -247,14 +244,9 @@ impl Preview {
         let text = std::str::from_utf8(&head).map_err(|_| "400 Bad Request")?;
         let mut lines = text.split("\r\n");
         let mut first = lines.next().unwrap_or_default().split(' ');
-        let (method, path) = (
-            first.next().unwrap_or_default(),
-            first.next().unwrap_or_default(),
-        );
-        let headers: Vec<(&str, &str)> = lines
-            .filter_map(|l| l.split_once(':'))
-            .map(|(k, v)| (k.trim(), v.trim()))
-            .collect();
+        let (method, path) = (first.next().unwrap_or_default(), first.next().unwrap_or_default());
+        let headers: Vec<(&str, &str)> =
+            lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim(), v.trim())).collect();
         let header = |name: &str| {
             let mut found = headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case(name));
             found.next().map(|(_, v)| *v)
@@ -269,10 +261,7 @@ impl Preview {
         if !matches!(method, "GET" | "HEAD") {
             return Err("405 Method Not Allowed");
         }
-        Ok(Request {
-            head: method == "HEAD",
-            range: parse_range(header("range"), self.file.size),
-        })
+        Ok(Request { head: method == "HEAD", range: parse_range(header("range"), self.file.size) })
     }
 
     async fn serve(&self, mut stream: TcpStream) -> std::io::Result<()> {
@@ -326,9 +315,7 @@ impl Preview {
             }
             let base = i as u64 * CHUNK;
             let next = (end + 1).min(base + CHUNK);
-            stream
-                .write_all(&chunk[(position - base) as usize..(next - base) as usize])
-                .await?;
+            stream.write_all(&chunk[(position - base) as usize..(next - base) as usize]).await?;
             position = next;
         }
         stream.shutdown().await
@@ -394,14 +381,7 @@ mod tests {
         assert_eq!(parse_range(Some("bytes=-3"), 100), Range::Part(97, 99));
         assert_eq!(parse_range(Some("bytes=-300"), 100), Range::Part(0, 99));
         assert_eq!(parse_range(Some("bytes=5-500"), 100), Range::Part(5, 99));
-        for bad in [
-            "bytes=100-",
-            "bytes=9-5",
-            "bytes=-",
-            "bytes=a-b",
-            "items=0-1",
-            "bytes=-0",
-        ] {
+        for bad in ["bytes=100-", "bytes=9-5", "bytes=-", "bytes=a-b", "items=0-1", "bytes=-0"] {
             assert_eq!(parse_range(Some(bad), 100), Range::Invalid, "{bad}");
         }
     }

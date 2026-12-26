@@ -43,9 +43,8 @@ pub fn format(raw: &str) -> String {
 
 pub fn generate() -> String {
     let mut rng = rand::rng();
-    let raw: String = (0..CODE_LENGTH)
-        .map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char)
-        .collect();
+    let raw: String =
+        (0..CODE_LENGTH).map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char).collect();
     format(&raw)
 }
 
@@ -98,13 +97,7 @@ pub fn is_hex(s: &str, len: usize) -> bool {
 impl RoomRecord {
     pub fn new(node_id: String, relay: String, mut addrs: Vec<String>, secret: String) -> Self {
         addrs.truncate(4);
-        Self {
-            v: RECORD_VERSION,
-            node_id,
-            relay,
-            addrs,
-            secret,
-        }
+        Self { v: RECORD_VERSION, node_id, relay, addrs, secret }
     }
 
     fn validated(mut self) -> Option<Self> {
@@ -126,13 +119,7 @@ pub fn seal(keys: &RecordKeys, record: &RoomRecord) -> Option<Vec<u8>> {
         let plain = serde_json::to_vec(&record).ok()?;
         let iv: [u8; 12] = rand::random();
         let sealed = cipher
-            .encrypt(
-                Nonce::from_slice(&iv),
-                AeadPayload {
-                    msg: &plain,
-                    aad: keys.salt.as_bytes(),
-                },
-            )
+            .encrypt(Nonce::from_slice(&iv), AeadPayload { msg: &plain, aad: keys.salt.as_bytes() })
             .ok()?;
         let (ciphertext, tag) = sealed.split_at(sealed.len() - 16);
         let wire = [&[RECORD_VERSION][..], &iv, tag, ciphertext].concat();
@@ -152,13 +139,8 @@ pub fn open(keys: &RecordKeys, wire: &[u8]) -> Option<RoomRecord> {
     let plain = cipher
         .decrypt(
             Nonce::from_slice(&wire[1..13]),
-            AeadPayload {
-                msg: &sealed,
-                aad: keys.salt.as_bytes(),
-            },
+            AeadPayload { msg: &sealed, aad: keys.salt.as_bytes() },
         )
         .ok()?;
-    serde_json::from_slice::<RoomRecord>(&plain)
-        .ok()?
-        .validated()
+    serde_json::from_slice::<RoomRecord>(&plain).ok()?.validated()
 }

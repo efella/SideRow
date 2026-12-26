@@ -16,7 +16,10 @@ use futures_util::FutureExt;
 use hmac::{Hmac, Mac};
 use indexmap::IndexMap;
 use iroh::{
-    endpoint::{default_relay_mode, presets, Connection, RecvStream, SendStream, VarInt},
+    endpoint::{
+        default_relay_mode, presets, ConnectError, ConnectingError, Connection, ConnectionError,
+        RecvStream, SendStream, VarInt,
+    },
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl,
 };
 use serde::Deserialize;
@@ -217,15 +220,11 @@ fn proof(key: &[u8], room: &str, parts: [&str; 4]) -> Hmac<Sha256> {
 
 async fn read(recv: &mut RecvStream) -> Res<Value> {
     let mut head = [0u8; 4];
-    recv.read_exact(&mut head)
-        .await
-        .map_err(|_| Fail::Network)?;
+    recv.read_exact(&mut head).await.map_err(|_| Fail::Network)?;
     let size = u32::from_be_bytes(head) as usize;
     valid(size > 0 && size <= MAX_PACKET)?;
     let mut data = vec![0u8; size];
-    recv.read_exact(&mut data)
-        .await
-        .map_err(|_| Fail::Network)?;
+    recv.read_exact(&mut data).await.map_err(|_| Fail::Network)?;
     serde_json::from_slice(&data).map_err(|_| Fail::Network)
 }
 
@@ -267,9 +266,7 @@ impl Room {
             limiter: Limiter::default(),
             scheduler: Scheduler::new(options.streams.unwrap_or(0.0) as i64),
         });
-        shared
-            .limiter
-            .set_mbps(options.upload_limit_mbps.unwrap_or(0.0));
+        shared.limiter.set_mbps(options.upload_limit_mbps.unwrap_or(0.0));
         let mut state = State {
             host_only: options.host_only,
             timeline_only: options.timeline_only,
@@ -281,11 +278,7 @@ impl Room {
             this: this.clone(),
             host,
             local: options.local,
-            capacity: if capacity == 0 {
-                8
-            } else {
-                capacity.clamp(2, 16) as usize
-            },
+            capacity: if capacity == 0 { 8 } else { capacity.clamp(2, 16) as usize },
             name,
             relay: RefCell::default(),
             endpoint: OnceCell::new(),
@@ -310,10 +303,7 @@ impl Room {
         &self,
         task: impl FnOnce(Rc<Self>) -> futures_util::future::LocalBoxFuture<'static, ()>,
     ) -> AbortHandle {
-        let this = self
-            .this
-            .upgrade()
-            .expect("a room method runs on a live room");
+        let this = self.this.upgrade().expect("a room method runs on a live room");
         spawn_local(task(this)).abort_handle()
     }
 
@@ -343,11 +333,7 @@ impl Room {
             port @ 1024..=65535 => port as u16,
             _ => return Err(BAD),
         };
-        let invite = if self.host {
-            None
-        } else {
-            Some(self.find_room().await?)
-        };
+        let invite = if self.host { None } else { Some(self.find_room().await?) };
         if let Some(invite) = invite.as_ref().filter(|_| !self.local && relay.is_empty()) {
             relay = invite::parse_relay_url(&invite.relay).ok_or(BAD)?;
         }
@@ -387,11 +373,8 @@ impl Room {
             }
         }
         if !self.local {
-            let hint = if relay.is_empty() {
-                invite.hint.unwrap_or_default()
-            } else {
-                relay.clone()
-            };
+            let hint =
+                if relay.is_empty() { invite.hint.unwrap_or_default() } else { relay.clone() };
             if let Ok(url) = hint.parse::<RelayUrl>() {
                 // An invite may only point at the public relays, unless the user chose a relay.
                 if !relay.is_empty() || default_relay_mode().relay_map().contains(&url) {
@@ -488,9 +471,8 @@ impl Room {
         let mut external = client.watch_external_address();
         self.mapper.replace(Some(client));
         let mapped = external.wait_for(Option::is_some);
-        if let Ok(Ok(addr)) = timeout(Duration::from_millis(1200), mapped)
-            .await
-            .map(|r| r.map(|a| *a))
+        if let Ok(Ok(addr)) =
+            timeout(Duration::from_millis(1200), mapped).await.map(|r| r.map(|a| *a))
         {
             if let Some(addr) = addr {
                 endpoint.add_external_addr(addr.into()).await;
@@ -504,10 +486,7 @@ impl Room {
         };
         let mut addrs: Vec<String> = endpoint.addr().ip_addrs().map(|a| a.to_string()).collect();
         let mapped = self.mapper.borrow();
-        if let Some(mapped) = mapped
-            .as_ref()
-            .and_then(|m| *m.watch_external_address().borrow())
-        {
+        if let Some(mapped) = mapped.as_ref().and_then(|m| *m.watch_external_address().borrow()) {
             let mapped = mapped.to_string();
             addrs.retain(|a| *a != mapped);
             addrs.insert(0, mapped);
@@ -577,11 +556,7 @@ impl Room {
             move || {
                 let (relay, addrs) = weak.upgrade().map_or_else(Default::default, |this| {
                     let relay = this.relay.borrow().clone();
-                    let relay = if relay.is_empty() {
-                        this.relay_hint()
-                    } else {
-                        relay
-                    };
+                    let relay = if relay.is_empty() { this.relay_hint() } else { relay };
                     (relay, this.direct_addresses(4))
                 });
                 RoomRecord::new(room.clone(), relay, addrs, secret.clone())
@@ -706,18 +681,13 @@ impl Room {
         let first = {
             let s = self.s.borrow();
             let count = s.pending.len();
-            s.pending
-                .first()
-                .map(|(id, p)| (id.clone(), p.name.clone(), count))
+            s.pending.first().map(|(id, p)| (id.clone(), p.name.clone(), count))
         };
         let Some((id, name, count)) = first else {
             self.emit("dismiss", json!(""));
             return;
         };
-        self.emit(
-            "approval",
-            json!({"peerId": id, "name": name, "pendingCount": count}),
-        );
+        self.emit("approval", json!({"peerId": id, "name": name, "pendingCount": count}));
         self.emit("request", json!(id[..10]));
     }
 
@@ -735,9 +705,7 @@ impl Room {
         });
         let (weak, peer) = (self.this.clone(), id.to_owned());
         let control = Box::new(move |packet: Value| {
-            let session = weak
-                .upgrade()
-                .and_then(|t| t.s.borrow().sessions.get(&peer).cloned());
+            let session = weak.upgrade().and_then(|t| t.s.borrow().sessions.get(&peer).cloned());
             let Some(session) = session else { return };
             let mut message = json!({"epoch": session.epoch, "bulk": packet});
             if let Some(observed) = paths::observed_address(&session.conn) {
@@ -750,10 +718,7 @@ impl Room {
             progress: Cell::default(),
             offer: RefCell::default(),
         });
-        self.s
-            .borrow_mut()
-            .links
-            .insert(id.to_owned(), link.clone());
+        self.s.borrow_mut().links.insert(id.to_owned(), link.clone());
         link
     }
 
@@ -767,16 +732,11 @@ impl Room {
             return;
         };
         let number = |name: &str| value[name].as_u64().unwrap_or(0);
-        let done = (number("done") * 100)
-            .checked_div(number("total"))
-            .unwrap_or(0);
+        let done = (number("done") * 100).checked_div(number("total")).unwrap_or(0);
         link.progress.set(done.min(100));
         let offer = link.offer.borrow().clone();
         if let Some(offer) = offer.filter(|_| value["sender"] == true) {
-            offer
-                .status
-                .borrow_mut()
-                .insert(id.to_owned(), value.clone());
+            offer.status.borrow_mut().insert(id.to_owned(), value.clone());
             if value["state"] == "idle" || value["state"] == "sent" {
                 link.offer.take();
                 offer.release(id);
@@ -812,18 +772,13 @@ impl Room {
     fn transfer(&self, cmd: &Value) {
         let action = cmd["action"].as_str().unwrap_or_default();
         match action {
-            "policy" => self
-                .shared
-                .auto_relay
-                .set(cmd["autoAllowRelayTransfers"] == true),
+            "policy" => self.shared.auto_relay.set(cmd["autoAllowRelayTransfers"] == true),
             "limit" => self.set_upload_limit(cmd),
             "prepared" => {
                 let batch = self.s.borrow().batch.clone();
                 let waiting = batch.as_ref().and_then(|b| {
                     let index = b.pending.borrow().as_ref().map(|(i, _)| *i as u64)?;
-                    (cmd["index"].as_u64() == Some(index))
-                        .then(|| b.pending.take())
-                        .flatten()
+                    (cmd["index"].as_u64() == Some(index)).then(|| b.pending.take()).flatten()
                 });
                 if let (Some((_, tx)), Some(path)) = (waiting, cmd["path"].as_str()) {
                     let _ = tx.send(path.into());
@@ -837,11 +792,7 @@ impl Room {
         let links: Vec<Rc<Link>> = {
             let s = self.s.borrow();
             let wanted = |id: &str| only.is_none_or(|only| only == id);
-            s.links
-                .iter()
-                .filter(|(id, _)| wanted(id))
-                .map(|(_, l)| l.clone())
-                .collect()
+            s.links.iter().filter(|(id, _)| wanted(id)).map(|(_, l)| l.clone()).collect()
         };
         for link in links {
             if action != "offer" {
@@ -866,10 +817,7 @@ impl Room {
             .collect();
         let offer = serde_json::from_value::<OfferCommand>(cmd.clone());
         let (Ok(offer), false) = (offer, ids.is_empty()) else {
-            self.emit(
-                "transfer",
-                json!({"state": "idle", "detail": "No available recipients."}),
-            );
+            self.emit("transfer", json!({"state": "idle", "detail": "No available recipients."}));
             return;
         };
         let weak = self.this.clone();
@@ -910,22 +858,12 @@ impl Room {
             let hello = json!({"challenge": challenge, "name": self.name}).to_string();
             write(&mut send, hello.as_bytes()).await?;
             let reply = read(&mut recv).await?;
-            let epoch = reply["epoch"]
-                .as_str()
-                .filter(|e| is_hex(e, 32))
-                .ok_or(Fail::Network)?;
+            let epoch = reply["epoch"].as_str().filter(|e| is_hex(e, 32)).ok_or(Fail::Network)?;
             let mac = proof(&key, &room, [&remote, &me, &challenge, epoch]);
             let mac = hex::encode(mac.finalize().into_bytes());
             write(&mut send, json!({"mac": mac}).to_string().as_bytes()).await?;
             let (epoch, name) = (epoch.to_owned(), String::new());
-            return Ok(Authenticated {
-                remote,
-                name,
-                epoch,
-                key,
-                send,
-                recv,
-            });
+            return Ok(Authenticated { remote, name, epoch, key, send, recv });
         }
         valid(!self.is_blocked(&remote) && self.s.borrow().gate.can_accept(&remote, now_ms()))?;
         let (mut send, mut recv) = conn.accept_bi().await.map_err(|_| Fail::Network)?;
@@ -935,24 +873,16 @@ impl Room {
             if name.is_empty() {
                 name = "Guest".to_owned();
             }
-            let challenge = hello["challenge"]
-                .as_str()
-                .filter(|c| is_hex(c, 32))
-                .ok_or(Fail::Network)?;
+            let challenge =
+                hello["challenge"].as_str().filter(|c| is_hex(c, 32)).ok_or(Fail::Network)?;
             let epoch = nonce();
             write(&mut send, json!({"epoch": epoch}).to_string().as_bytes()).await?;
             let answer = read(&mut recv).await?;
-            let mac = answer["mac"]
-                .as_str()
-                .filter(|m| m.len() == 64)
-                .ok_or(Fail::Network)?;
+            let mac = answer["mac"].as_str().filter(|m| m.len() == 64).ok_or(Fail::Network)?;
             let mac = hex::decode(mac).map_err(|_| Fail::Network)?;
             let (room, key) = {
                 let s = self.s.borrow();
-                (
-                    s.room.clone(),
-                    s.approved.get(&remote).unwrap_or(&s.secret).clone(),
-                )
+                (s.room.clone(), s.approved.get(&remote).unwrap_or(&s.secret).clone())
             };
             proof(&key, &room, [&me, &remote, challenge, &epoch])
                 .verify_slice(&mac)
@@ -963,14 +893,7 @@ impl Room {
         match checked {
             Ok((name, epoch, key)) => {
                 self.s.borrow_mut().gate.reset_failures(&remote);
-                Ok(Authenticated {
-                    remote,
-                    name,
-                    epoch,
-                    key,
-                    send,
-                    recv,
-                })
+                Ok(Authenticated { remote, name, epoch, key, send, recv })
             }
             Err(error) => {
                 self.count_failure(&remote);
@@ -1019,10 +942,7 @@ impl Room {
             let first = {
                 let mut s = self.s.borrow_mut();
                 valid(s.pending.len() < MAX_PENDING_KNOCKS)?;
-                let entry = Pending {
-                    name: auth.name.clone(),
-                    decision: Some(tx),
-                };
+                let entry = Pending { name: auth.name.clone(), decision: Some(tx) };
                 s.pending.insert(remote.clone(), entry);
                 s.pending.len() == 1
             };
@@ -1036,19 +956,14 @@ impl Room {
             };
             let was_first = {
                 let mut s = self.s.borrow_mut();
-                s.pending
-                    .shift_remove_full(remote)
-                    .is_some_and(|(at, ..)| at == 0)
+                s.pending.shift_remove_full(remote).is_some_and(|(at, ..)| at == 0)
             };
             if was_first {
                 self.prompt();
             }
             valid(accepted && now_ms() < self.s.borrow().expires && !self.is_blocked(remote))?;
         }
-        self.s
-            .borrow_mut()
-            .approved
-            .insert(remote.clone(), auth.key.clone());
+        self.s.borrow_mut().approved.insert(remote.clone(), auth.key.clone());
         Ok(())
     }
 
@@ -1094,12 +1009,18 @@ impl Room {
             .catch_unwind()
             .await
             .unwrap_or(Err(Fail::Network));
-        let removed = self
-            .s
-            .borrow()
-            .removed
-            .contains(&conn.remote_id().to_string());
-        let code = if self.host && removed { REMOVED } else { 0 };
+        let code = if self.host {
+            let removed = self.s.borrow().removed.contains(&conn.remote_id().to_string());
+            if removed {
+                REMOVED
+            } else {
+                0
+            }
+        } else {
+            // Read before closing, which replaces the reason with our own.
+            self.check_removed(conn.close_reason().as_ref());
+            0
+        };
         conn.close(VarInt::from_u32(code), b"");
         if let Some(session) = session {
             self.close_session(&session);
@@ -1120,11 +1041,7 @@ impl Room {
             s.links.get(id).cloned()
         };
         if let Some(link) = link {
-            let ends = link
-                .offer
-                .borrow()
-                .as_ref()
-                .is_some_and(|o| o.temporary || o.group);
+            let ends = link.offer.borrow().as_ref().is_some_and(|o| o.temporary || o.group);
             if ends || self.is_blocked(id) {
                 link.bulk.cancel();
             }
@@ -1155,11 +1072,7 @@ impl Room {
         if self.host {
             self.admit(conn, &auth).await?;
         } else {
-            let me = self
-                .endpoint
-                .get()
-                .map(|e| e.id().to_string())
-                .unwrap_or_default();
+            let me = self.endpoint.get().map(|e| e.id().to_string()).unwrap_or_default();
             self.emit("waiting", json!(me[..10]));
             let welcome = within(Duration::from_secs(65), read(&mut auth.recv)).await?;
             valid(welcome["accepted"] == auth.epoch.as_str())?;
@@ -1168,13 +1081,7 @@ impl Room {
                 auth.name = "Host".to_owned();
             }
         }
-        let Authenticated {
-            name,
-            epoch,
-            send,
-            mut recv,
-            ..
-        } = auth;
+        let Authenticated { name, epoch, send, mut recv, .. } = auth;
         let session = {
             let blocked = self.is_blocked(&remote);
             let session = self.open_session(conn, remote.clone(), name, epoch, send);
@@ -1205,10 +1112,7 @@ impl Room {
         if self.host {
             let (playlist, url) = {
                 let s = self.s.borrow();
-                (
-                    s.playlist.clone(),
-                    s.room_url.clone().filter(|_| !s.timeline_only),
-                )
+                (s.playlist.clone(), s.room_url.clone().filter(|_| !s.timeline_only))
             };
             if let Some(playlist) = playlist {
                 session.queue(json!({"epoch": session.epoch, "playlist": playlist}));
@@ -1290,10 +1194,7 @@ impl Room {
                 let reply = json!({"kind": "busy", "id": packet["id"]});
                 session.queue(json!({"epoch": session.epoch, "bulk": reply}));
             } else {
-                let observed = message
-                    .get("observed")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
+                let observed = message.get("observed").and_then(Value::as_str).unwrap_or_default();
                 self.link(&session.remote).bulk.message(packet, observed);
             }
             return false;
@@ -1301,32 +1202,16 @@ impl Room {
         // The desktop reads property names case-insensitively, so a guest could spoof the fields
         // added below with another spelling.
         const OWNED: [&str; 5] = ["fromId", "actor", "origin", "type", "epoch"];
-        let spoofed = |key: &String| {
-            OWNED
-                .iter()
-                .any(|name| key.eq_ignore_ascii_case(name) && key != name)
-        };
+        let spoofed =
+            |key: &String| OWNED.iter().any(|name| key.eq_ignore_ascii_case(name) && key != name);
         if self.host && message.keys().any(spoofed) {
             return false;
         }
-        let kind = message
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
+        let kind = message.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
         if kind == "reaction" {
-            let emoji = message
-                .get("emoji")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+            let emoji = message.get("emoji").and_then(Value::as_str).unwrap_or_default();
             let known = sanitize::REACTIONS.contains(&emoji);
-            if !known
-                || !self
-                    .s
-                    .borrow_mut()
-                    .reactions
-                    .allow(&session.remote, now_ms())
-            {
+            if !known || !self.s.borrow_mut().reactions.allow(&session.remote, now_ms()) {
                 return false;
             }
         }
@@ -1402,21 +1287,35 @@ impl Room {
         }
     }
 
-    async fn dial_once(&self, endpoint: &Endpoint, address: EndpointAddr, known: bool) -> Res<()> {
-        let connect = endpoint.connect(address, ALPN);
-        // After a drop, a fresh try beats waiting out the back-off of one that began offline.
-        let limit = Duration::from_secs(if known { 8 } else { 45 });
-        let conn = timeout(limit, connect).await.map_err(|_| Fail::Network)?;
-        let conn = conn.map_err(|_| Fail::Network)?;
-        let result = self.serve(conn.clone()).await;
-        // A guest that was offline while it was removed learns about it here.
-        if let Some(iroh::endpoint::ConnectionError::ApplicationClosed(close)) = conn.close_reason()
-        {
+    /// A guest that was offline while it was removed learns about it from how it is turned away.
+    fn check_removed(&self, reason: Option<&ConnectionError>) {
+        if let Some(ConnectionError::ApplicationClosed(close)) = reason {
             if close.error_code == VarInt::from_u32(REMOVED) {
                 self.s.borrow_mut().kicked = true;
             }
         }
-        result
+    }
+
+    async fn dial_once(&self, endpoint: &Endpoint, address: EndpointAddr, known: bool) -> Res<()> {
+        let connect = endpoint.connect(address, ALPN);
+        // After a drop, a fresh try beats waiting out the back-off of one that began offline.
+        let limit = Duration::from_secs(if known { 8 } else { 45 });
+        let conn = match timeout(limit, connect).await.map_err(|_| Fail::Network)? {
+            Ok(conn) => conn,
+            Err(error) => {
+                let reason = match &error {
+                    ConnectError::Connection { source, .. } => Some(source),
+                    ConnectError::Connecting {
+                        source: ConnectingError::ConnectionError { source, .. },
+                        ..
+                    } => Some(source),
+                    _ => None,
+                };
+                self.check_removed(reason);
+                return Err(Fail::Network);
+            }
+        };
+        self.serve(conn).await
     }
 
     // --- Commands -------------------------------------------------------------------------
@@ -1562,11 +1461,7 @@ impl Room {
             s.removed.insert(id.to_owned());
             s.approved.remove(id);
             let decision = s.pending.get_mut(id).and_then(|p| p.decision.take());
-            (
-                s.sessions.get(id).cloned(),
-                s.links.get(id).cloned(),
-                decision,
-            )
+            (s.sessions.get(id).cloned(), s.links.get(id).cloned(), decision)
         };
         if let Some(decision) = decision {
             let _ = decision.send(false);
@@ -1648,5 +1543,20 @@ impl Room {
         if let Some(until) = room.upgrade().and_then(|r| r.stalled_until.get()) {
             tokio::time::sleep_until(until).await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_room_proof_matches_version_1_0() {
+        let golden: Value = serde_json::from_str(include_str!("../tests/golden.json")).unwrap();
+        let text = |name: &str| golden["proof"][name].as_str().unwrap();
+        let key = hex::decode(text("key")).unwrap();
+        let room = text("room");
+        let mac = proof(&key, room, [room, text("guest"), text("challenge"), text("epoch")]);
+        assert_eq!(hex::encode(mac.finalize().into_bytes()), text("mac"));
     }
 }

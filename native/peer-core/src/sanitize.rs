@@ -24,11 +24,8 @@ fn is_format_char(c: char) -> bool {
 }
 
 fn clean(text: Option<&str>, max: usize) -> String {
-    let kept: String = text
-        .unwrap_or_default()
-        .nfc()
-        .filter(|c| !c.is_control() && !is_format_char(*c))
-        .collect();
+    let kept: String =
+        text.unwrap_or_default().nfc().filter(|c| !c.is_control() && !is_format_char(*c)).collect();
     kept.trim().chars().take(max).collect()
 }
 
@@ -58,10 +55,7 @@ pub fn media_url(raw: Option<&str>) -> Option<String> {
 }
 
 fn count(value: Option<&Value>) -> u64 {
-    value
-        .and_then(Value::as_u64)
-        .filter(|n| *n <= MAX_SAFE_INTEGER)
-        .unwrap_or(0)
+    value.and_then(Value::as_u64).filter(|n| *n <= MAX_SAFE_INTEGER).unwrap_or(0)
 }
 
 pub fn room_url(raw: &Value) -> Option<Value> {
@@ -89,13 +83,7 @@ pub fn playlist(raw: &Value) -> Option<Value> {
     let mut items = Vec::with_capacity(source.len());
     for item in source {
         let item = item.as_object()?;
-        let id: String = item
-            .get("id")
-            .and_then(Value::as_str)?
-            .trim()
-            .chars()
-            .take(32)
-            .collect();
+        let id: String = item.get("id").and_then(Value::as_str)?.trim().chars().take(32).collect();
         let label = title(item.get("title").and_then(Value::as_str));
         if id.is_empty() || label.is_empty() {
             return None;
@@ -138,10 +126,7 @@ pub struct ReactionLimiter(HashMap<String, VecDeque<u64>>);
 impl ReactionLimiter {
     pub fn allow(&mut self, peer: &str, now: u64) -> bool {
         let times = self.0.entry(peer.to_owned()).or_default();
-        while times
-            .front()
-            .is_some_and(|at| now.saturating_sub(*at) >= REACTION_WINDOW_MS)
-        {
+        while times.front().is_some_and(|at| now.saturating_sub(*at) >= REACTION_WINDOW_MS) {
             times.pop_front();
         }
         if times.len() >= REACTION_MAX {

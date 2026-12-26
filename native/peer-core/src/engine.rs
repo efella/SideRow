@@ -43,26 +43,19 @@ fn wait_for_closing(limit: Duration) {
 impl Engine {
     pub fn start(sink: Sink) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::unbounded_channel();
-        let thread = thread::Builder::new()
-            .name("siderow-room".into())
-            .spawn(move || {
-                let run = std::panic::AssertUnwindSafe(|| run(rx, sink.clone()));
-                if std::panic::catch_unwind(run).is_err() {
-                    let event = json!({"event": "stopped", "value": ""});
-                    sink(&event.to_string());
-                }
-            })?;
-        Ok(Self {
-            commands: Some(tx),
-            thread: Some(thread),
-        })
+        let thread = thread::Builder::new().name("siderow-room".into()).spawn(move || {
+            let run = std::panic::AssertUnwindSafe(|| run(rx, sink.clone()));
+            if std::panic::catch_unwind(run).is_err() {
+                let event = json!({"event": "stopped", "value": ""});
+                sink(&event.to_string());
+            }
+        })?;
+        Ok(Self { commands: Some(tx), thread: Some(thread) })
     }
 
     /// Queues one JSON command. Returns false once the engine has stopped.
     pub fn send(&self, command: String) -> bool {
-        self.commands
-            .as_ref()
-            .is_some_and(|c| c.send(command).is_ok())
+        self.commands.as_ref().is_some_and(|c| c.send(command).is_ok())
     }
 
     /// Leaves the room and waits up to `limit` for the engine to finish. If it needs longer it
@@ -77,10 +70,7 @@ impl Engine {
             thread::sleep(Duration::from_millis(5));
         }
         if !thread.is_finished() {
-            CLOSING
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(thread);
+            CLOSING.lock().unwrap_or_else(PoisonError::into_inner).push(thread);
         }
     }
 }
@@ -111,10 +101,7 @@ fn run(mut commands: mpsc::UnboundedReceiver<String>, sink: Sink) {
             }
         };
         let Ok(options) = options else {
-            emit(
-                "error",
-                json!("Room unavailable. Check invite, connection and HTTPS relay."),
-            );
+            emit("error", json!("Room unavailable. Check invite, connection and HTTPS relay."));
             return;
         };
         let _ = tokio::task::spawn_blocking(|| wait_for_closing(Duration::from_secs(4))).await;

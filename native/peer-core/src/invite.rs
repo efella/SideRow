@@ -49,10 +49,7 @@ pub fn encode(
     if !relay.is_empty() {
         invite["relay"] = json!(relay);
     }
-    format!(
-        "SR1-{}",
-        BASE64URL_NOPAD.encode(invite.to_string().as_bytes())
-    )
+    format!("SR1-{}", BASE64URL_NOPAD.encode(invite.to_string().as_bytes()))
 }
 
 pub fn parse(raw: &str, now_ms: u64) -> Option<Invite> {
@@ -68,9 +65,7 @@ pub fn parse(raw: &str, now_ms: u64) -> Option<Invite> {
 }
 
 fn parse_json(body: &str, now_ms: u64) -> Option<Invite> {
-    let bytes = BASE64URL_NOPAD
-        .decode(body.trim_end_matches('=').as_bytes())
-        .ok()?;
+    let bytes = BASE64URL_NOPAD.decode(body.trim_end_matches('=').as_bytes()).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
     let text = |name: &str| v.get(name).and_then(Value::as_str);
     let (room, key) = (text("room")?, text("key")?);
@@ -83,10 +78,7 @@ fn parse_json(body: &str, now_ms: u64) -> Option<Invite> {
         room: room.to_owned(),
         key: key.to_owned(),
         expires,
-        addrs: addrs
-            .iter()
-            .map(|a| a.as_str().map(str::to_owned))
-            .collect::<Option<_>>()?,
+        addrs: addrs.iter().map(|a| a.as_str().map(str::to_owned)).collect::<Option<_>>()?,
         relay: text("relay").unwrap_or_default().to_owned(),
         hint: text("hint").map(str::to_owned),
     })

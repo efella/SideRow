@@ -233,8 +233,7 @@ impl Drop for Attempt {
 }
 
 async fn send_block(a: &Attempt, send: &mut SendStream, data: &[u8]) -> Res<()> {
-    a.net(send.write_all(&(data.len() as u32).to_be_bytes()))
-        .await?;
+    a.net(send.write_all(&(data.len() as u32).to_be_bytes())).await?;
     a.net(send.write_all(data)).await
 }
 
@@ -270,43 +269,28 @@ fn texts(paths: &[PathBuf]) -> Vec<String> {
 }
 
 fn created_json(created: &[Created]) -> Value {
-    created
-        .iter()
-        .map(|c| json!({"path": text(&c.path), "hash": c.hash, "size": c.size}))
-        .collect()
+    created.iter().map(|c| json!({"path": text(&c.path), "hash": c.hash, "size": c.size})).collect()
 }
 
 fn percent(value: Option<&Value>) -> Option<u64> {
-    value
-        .and_then(Value::as_u64)
-        .filter(|n| (1..100).contains(n))
+    value.and_then(Value::as_u64).filter(|n| (1..100).contains(n))
 }
 
 /// Where to dial the other side. Its addresses are data from a peer, so everything is checked.
 fn pinned_address(address: &Value, with_relay: bool, custom_relay: &str) -> Res<EndpointAddr> {
-    let id = address["id"]
-        .as_str()
-        .filter(|s| is_hex(s, 64))
-        .ok_or(BAD_METADATA)?;
+    let id = address["id"].as_str().filter(|s| is_hex(s, 64)).ok_or(BAD_METADATA)?;
     let id: EndpointId = id.parse().map_err(|_| BAD_METADATA)?;
     let addrs = address["addrs"].as_array().ok_or(BAD_METADATA)?;
     valid(addrs.len() <= 24)?;
     let mut target = EndpointAddr::new(id);
     for addr in addrs {
-        let addr = addr
-            .as_str()
-            .filter(|s| s.len() <= 100)
-            .ok_or(BAD_METADATA)?;
+        let addr = addr.as_str().filter(|s| s.len() <= 100).ok_or(BAD_METADATA)?;
         if let Ok(addr) = addr.parse() {
             target = target.with_ip_addr(addr);
         }
     }
     if let Some(hint) = address["hint"].as_str().filter(|_| with_relay) {
-        let url = if custom_relay.is_empty() {
-            hint
-        } else {
-            custom_relay
-        };
+        let url = if custom_relay.is_empty() { hint } else { custom_relay };
         if let Ok(url) = url.parse::<RelayUrl>() {
             if !custom_relay.is_empty() || default_relay_mode().relay_map().contains(&url) {
                 target = target.with_relay_url(url);
@@ -353,10 +337,7 @@ impl Bulk {
     }
 
     fn is_current(&self, j: &Rc<Job>) -> bool {
-        self.job
-            .borrow()
-            .as_ref()
-            .is_some_and(|job| Rc::ptr_eq(job, j))
+        self.job.borrow().as_ref().is_some_and(|job| Rc::ptr_eq(job, j))
     }
 
     pub fn busy(&self) -> bool {
@@ -392,10 +373,7 @@ impl Bulk {
         let event = {
             let mut s = j.s.borrow_mut();
             s.state = state;
-            let live = s
-                .attempt
-                .as_ref()
-                .filter(|a| a.started.get() && !a.cancelled());
+            let live = s.attempt.as_ref().filter(|a| a.started.get() && !a.cancelled());
             let route = live.and_then(|a| a.conn.borrow().as_ref().map(paths::route_of));
             if let Some(route) = route.filter(|r| *r != Route::Connecting) {
                 s.route = route.as_str();
@@ -568,11 +546,7 @@ impl Bulk {
             Ok(Plan {
                 id: sha_hex(&bytes),
                 name: manifest.files[0].name.clone(),
-                subs: if manifest.sub_only {
-                    1
-                } else {
-                    manifest.files.len() - 1
-                },
+                subs: if manifest.sub_only { 1 } else { manifest.files.len() - 1 },
                 size: manifest.total(),
                 video_size: manifest.files[0].size,
                 manifest: bytes,
@@ -599,18 +573,12 @@ impl Bulk {
             ..Job::default()
         });
         self.job.replace(Some(j.clone()));
-        let detail = if sub_only {
-            "Preparing subtitle…"
-        } else {
-            "Hashing the selected files…"
-        };
+        let detail =
+            if sub_only { "Preparing subtitle…" } else { "Hashing the selected files…" };
         self.report(&j, "preparing", detail);
         let this = self.clone();
         spawn_local(async move {
-            let source = cmd
-                .local
-                .clone()
-                .or_else(|| Some(text(cmd.paths.as_ref()?.first()?)));
+            let source = cmd.local.clone().or_else(|| Some(text(cmd.paths.as_ref()?.first()?)));
             let make = this.clone().make_plan(j.clone(), cmd);
             let plan = match &j.shared {
                 Some(shared) => shared.once(|| make.boxed_local()).await,
@@ -853,11 +821,7 @@ impl Bulk {
                 Err(error) => Err(error),
             };
             if let Err(error) = result {
-                let live =
-                    j.s.borrow()
-                        .attempt
-                        .as_ref()
-                        .is_some_and(|x| Rc::ptr_eq(x, &a));
+                let live = j.s.borrow().attempt.as_ref().is_some_and(|x| Rc::ptr_eq(x, &a));
                 if !a.cancelled() && this.is_current(&j) && live {
                     if error.is_permanent() {
                         this.fail(&j, &error);
@@ -884,10 +848,7 @@ impl Bulk {
     }
 
     fn progress(&self, j: &Rc<Job>, a: &Attempt, bytes: u64) {
-        let recent = j
-            .reported
-            .get()
-            .is_some_and(|t| t.elapsed() < Duration::from_millis(600));
+        let recent = j.reported.get().is_some_and(|t| t.elapsed() < Duration::from_millis(600));
         if a.cancelled() || recent || j.s.borrow().paused {
             return;
         }
@@ -1111,10 +1072,7 @@ impl Bulk {
                 a.alive()?;
                 let id = j.s.borrow().id.clone();
                 let hash = file.hash().to_uppercase();
-                (self.emit)(
-                    "episodeManifest",
-                    json!({"id": id, "index": n, "hash": hash}),
-                );
+                (self.emit)("episodeManifest", json!({"id": id, "index": n, "hash": hash}));
                 let bytes = serde_json::to_vec(&file).expect("a manifest always serializes");
                 send_block(a, send, &bytes).await?;
                 continue;
@@ -1164,11 +1122,7 @@ impl Bulk {
             } else {
                 valid(n == (s.cursor + 1) % s.count && n != s.start)?;
                 s.cursor = n;
-                let next = self
-                    .clone()
-                    .prepare_episode(j.clone(), n)
-                    .boxed_local()
-                    .shared();
+                let next = self.clone().prepare_episode(j.clone(), n).boxed_local().shared();
                 s.prepared = Some(next.clone());
                 next
             }
@@ -1252,23 +1206,13 @@ impl Bulk {
         a.conn.replace(Some(conn.clone()));
         self.path_ready(&j, &a)?;
         let (send, recv) = a.timed(REPLY, conn.open_bi()).await?;
-        let mut link = Link {
-            bulk: self.clone(),
-            j: j.clone(),
-            a: a.clone(),
-            send,
-            recv,
-        };
+        let mut link = Link { bulk: self.clone(), j: j.clone(), a: a.clone(), send, recv };
         let (id, count) = {
             let s = j.s.borrow();
             (s.id.clone(), s.count)
         };
         link.ask(json!({"id": id, "token": a.token})).await?;
-        let max = if count > 0 {
-            season::MAX_MANIFEST
-        } else {
-            2 * MIB
-        };
+        let max = if count > 0 { season::MAX_MANIFEST } else { 2 * MIB };
         let raw = timeout(REPLY, receive_block(&a, &mut link.recv, max))
             .await
             .map_err(|_| Fail::Network)??;
@@ -1326,11 +1270,7 @@ impl Bulk {
             (m, s.directory.clone().ok_or(Fail::Network)?)
         };
         self.started(&j, &a)?;
-        let checking = if j.sub_only {
-            "Checking subtitle…"
-        } else {
-            "Checking saved chunks…"
-        };
+        let checking = if j.sub_only { "Checking subtitle…" } else { "Checking saved chunks…" };
         self.report(&j, "checking", checking);
         let store = {
             let (m, stop, sub_only) = (m.clone(), a.stop.clone(), j.sub_only);
@@ -1339,11 +1279,7 @@ impl Bulk {
                     return Store::open_subtitle(&directory, &m, &stop);
                 }
                 let (reuse, plan) = (Reuse::new(), PlanOptions::default());
-                let options = StoreOptions {
-                    reuse: &reuse,
-                    listing: false,
-                    plan,
-                };
+                let options = StoreOptions { reuse: &reuse, listing: false, plan };
                 Store::open(&directory, &m, &options, &stop)
             })
             .await?
@@ -1411,9 +1347,7 @@ impl Bulk {
         let preview = match existing {
             Some(preview) => preview,
             None => {
-                let preview = self
-                    .open_preview(j, &m.files[0], threshold, None, subs)
-                    .await?;
+                let preview = self.open_preview(j, &m.files[0], threshold, None, subs).await?;
                 if !self.is_current(j) {
                     preview.close();
                     return Err(Fail::Network);
@@ -1465,31 +1399,15 @@ impl Bulk {
                     && info.episodes.len() == s.count
                     && m.start == s.start,
             )?;
-            s.total = if s.include {
-                info.size
-            } else {
-                info.video_size
-            };
+            s.total = if s.include { info.size } else { info.video_size };
             s.done = 0;
-            (
-                s.id.clone(),
-                s.include,
-                s.directory.clone().ok_or(Fail::Network)?,
-            )
+            (s.id.clone(), s.include, s.directory.clone().ok_or(Fail::Network)?)
         };
         self.started(&j, &a)?;
-        self.report(
-            &j,
-            "checking",
-            "Looking for matching local episodes and subtitles…",
-        );
+        self.report(&j, "checking", "Looking for matching local episodes and subtitles…");
         let mut event = json!({"id": id, "start": m.start, "episodes": info.episodes});
         let single = info.episodes.len() == 1;
-        if let Some(up_next) = m
-            .up_next
-            .as_ref()
-            .filter(|h| single && season::is_quick_hash(h))
-        {
+        if let Some(up_next) = m.up_next.as_ref().filter(|h| single && season::is_quick_hash(h)) {
             event["upNext"] = json!(up_next);
         }
         (self.emit)("season", event);
@@ -1507,10 +1425,8 @@ impl Bulk {
                 entry
             })
             .collect();
-        let companions: Vec<FileEntry> = groups
-            .iter()
-            .flat_map(|g| g.files[1..].iter().cloned())
-            .collect();
+        let companions: Vec<FileEntry> =
+            groups.iter().flat_map(|g| g.files[1..].iter().cloned()).collect();
         let (root, reuse) = {
             let (directory, stop) = (directory.clone(), a.stop.clone());
             on_disk(move || {
@@ -1519,11 +1435,8 @@ impl Bulk {
             })
             .await?
         };
-        let parsed: Vec<_> = m
-            .season
-            .iter()
-            .map(|e| names::parse_video_name(&e.files[0].name))
-            .collect();
+        let parsed: Vec<_> =
+            m.season.iter().map(|e| names::parse_video_name(&e.files[0].name)).collect();
         let series = parsed.iter().map(|p| &p.series).find(|s| !s.is_empty());
         let series = series.or_else(|| parsed.iter().map(|p| &p.title).find(|t| !t.is_empty()));
         let season_number = parsed.iter().find_map(|p| p.season).unwrap_or(1);
@@ -1538,11 +1451,7 @@ impl Bulk {
             let (root, plan, stop) = (root.clone(), plan(n), a.stop.clone());
             async move {
                 on_disk(move || {
-                    let options = StoreOptions {
-                        reuse: &reuse,
-                        listing,
-                        plan,
-                    };
+                    let options = StoreOptions { reuse: &reuse, listing, plan };
                     Store::open(&root, &manifest, &options, &stop)
                 })
                 .await
@@ -1587,17 +1496,12 @@ impl Bulk {
                     parse(&receive_block(&a, &mut link.recv, 2 * MIB).await?)?
                 }
             };
-            let manifest = Manifest {
-                sub_only: false,
-                files: vec![file.clone()],
-            };
+            let manifest = Manifest { sub_only: false, files: vec![file.clone()] };
             storage::validate(&manifest, false)?;
             valid(file.name == listed.name)?;
             {
                 let mut s = j.s.borrow_mut();
-                s.total = s
-                    .total
-                    .saturating_add_signed(file.size as i64 - listed.size as i64);
+                s.total = s.total.saturating_add_signed(file.size as i64 - listed.size as i64);
                 valid(s.total <= MAX_TOTAL)?;
                 if already {
                     s.done += file.size;
@@ -1607,17 +1511,13 @@ impl Bulk {
                 continue;
             }
             let hash = file.hash().to_uppercase();
-            (self.emit)(
-                "episodeManifest",
-                json!({"id": id, "index": n, "hash": hash}),
-            );
+            (self.emit)("episodeManifest", json!({"id": id, "index": n, "hash": hash}));
             let local = {
                 let (directory, file, stop) = (directory.clone(), file.clone(), a.stop.clone());
                 on_disk(move || season::index_local(&directory, &[file], &stop)).await?
             };
             let store = open(n, manifest.clone(), Arc::new(local), false).await?;
-            self.receive_episode(link, &store, &file, n, info.episodes[n].offset, &subs[n])
-                .await?;
+            self.receive_episode(link, &store, &file, n, info.episodes[n].offset, &subs[n]).await?;
             let mut files = store.finish(false, &a).await?;
             files.extend(subs[n].iter().cloned());
             a.alive()?;
@@ -1644,14 +1544,8 @@ impl Bulk {
         subs: &[PathBuf],
     ) -> Res<()> {
         let (j, a) = (link.j.clone(), link.a.clone());
-        let single = Manifest {
-            sub_only: false,
-            files: vec![file.clone()],
-        };
-        let mut todo: Vec<usize> = storage::order(&single)
-            .into_iter()
-            .map(|(_, i)| i)
-            .collect();
+        let single = Manifest { sub_only: false, files: vec![file.clone()] };
+        let mut todo: Vec<usize> = storage::order(&single).into_iter().map(|(_, i)| i).collect();
         todo.retain(|i| !store.0.has(0, *i));
         let mut have = file.size - todo.iter().map(|i| file.chunk_size(*i)).sum::<u64>();
         j.s.borrow_mut().done += have;
@@ -1699,9 +1593,7 @@ impl Bulk {
         if let Some(reader) = existing {
             return Ok(reader);
         }
-        let reader = self
-            .open_preview(j, file, threshold, Some(n), texts(subs))
-            .await?;
+        let reader = self.open_preview(j, file, threshold, Some(n), texts(subs)).await?;
         if !self.is_current(j) || a.cancelled() {
             reader.close();
             return Err(Fail::Network);
@@ -1749,11 +1641,7 @@ impl Bulk {
                     s.include = !j.sub_only && msg["subs"] == true;
                     let threshold = percent(msg.get("threshold")).unwrap_or(0);
                     s.threshold = if j.sub_only { 0 } else { threshold };
-                    let base = if s.include {
-                        plan.size
-                    } else {
-                        plan.video_size
-                    };
+                    let base = if s.include { plan.size } else { plan.video_size };
                     s.total = base.saturating_add_signed(s.adjustment);
                     s.observed = observed.to_owned();
                     s.accepted = true;
@@ -1831,10 +1719,7 @@ impl Bulk {
 
     fn on_offer(self: &Rc<Self>, id: &str, msg: &Value, observed: &str) -> Res<()> {
         let current = self.job();
-        if current
-            .as_ref()
-            .is_some_and(|j| j.sender || j.s.borrow().id != id)
-        {
+        if current.as_ref().is_some_and(|j| j.sender || j.s.borrow().id != id) {
             self.signal(id, "busy", Value::Null);
             return Ok(());
         }
@@ -1944,12 +1829,7 @@ impl Bulk {
         let job = self.job();
         let same = job.as_ref().is_some_and(|j| j.s.borrow().id == id);
         if action == "release" {
-            if self
-                .finished
-                .borrow()
-                .as_ref()
-                .is_some_and(|(done, _)| done == id)
-            {
+            if self.finished.borrow().as_ref().is_some_and(|(done, _)| done == id) {
                 if let Some((_, preview)) = self.finished.take() {
                     preview.close();
                 }
@@ -2087,9 +1967,7 @@ impl Link {
         while have < data.len() {
             self.bulk.wait_paused(&self.j, &self.a).await?;
             let end = data.len().min(have + SLICE);
-            self.a
-                .net(self.recv.read_exact(&mut data[have..end]))
-                .await?;
+            self.a.net(self.recv.read_exact(&mut data[have..end])).await?;
             have = end;
             self.bulk.progress(&self.j, &self.a, have as u64);
         }

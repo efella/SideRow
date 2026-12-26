@@ -105,11 +105,7 @@ pub fn prepare(
 ) -> Res<(SeasonManifest, Summary, Vec<PathBuf>, Vec<u8>)> {
     valid((1..=MAX_EPISODES).contains(&items.len()) && start < items.len())?;
     let up_next = up_next.filter(|s| !s.is_empty());
-    valid(
-        up_next
-            .as_deref()
-            .is_none_or(|h| items.len() == 1 && is_quick_hash(h)),
-    )?;
+    valid(up_next.as_deref().is_none_or(|h| items.len() == 1 && is_quick_hash(h)))?;
     let (mut season, mut paths) = (Vec::with_capacity(items.len()), Vec::new());
     for (i, item) in items.iter().enumerate() {
         valid(!item.paths.is_empty())?;
@@ -117,18 +113,10 @@ pub fn prepare(
         season.push(storage::prepare(&item.paths, names, i != start, progress)?);
         paths.extend(item.paths.iter().cloned());
     }
-    let manifest = SeasonManifest {
-        season,
-        start,
-        incremental: 1,
-        up_next,
-    };
+    let manifest = SeasonManifest { season, start, incremental: 1, up_next };
     let summary = summarize(&manifest)?;
     let bytes = serde_json::to_vec(&manifest).expect("a manifest always serializes");
-    check(
-        bytes.len() <= MAX_MANIFEST,
-        "Invalid transfer manifest size",
-    )?;
+    check(bytes.len() <= MAX_MANIFEST, "Invalid transfer manifest size")?;
     Ok((manifest, summary, paths, bytes))
 }
 

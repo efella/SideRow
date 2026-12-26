@@ -57,10 +57,7 @@ fn ext(name: &str) -> String {
 
 pub fn video_type(name: &str) -> Option<&'static str> {
     let ext = ext(name);
-    VIDEO_TYPES
-        .iter()
-        .find(|(e, _)| *e == ext)
-        .map(|(_, mime)| *mime)
+    VIDEO_TYPES.iter().find(|(e, _)| *e == ext).map(|(_, mime)| *mime)
 }
 
 pub fn is_subtitle(name: &str) -> bool {
@@ -97,18 +94,13 @@ fn is_forbidden(c: char) -> bool {
 /// Device names Windows reserves in every folder, whatever the extension.
 fn is_reserved(stem: &str) -> bool {
     let s = stem.trim_end_matches(' ').to_lowercase();
-    if matches!(
-        s.as_str(),
-        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
-    ) {
+    if matches!(s.as_str(), "con" | "prn" | "aux" | "nul" | "conin$" | "conout$") {
         return true;
     }
-    s.strip_prefix("com")
-        .or_else(|| s.strip_prefix("lpt"))
-        .is_some_and(|n| {
-            let mut chars = n.chars();
-            matches!(chars.next(), Some('0'..='9' | '¹' | '²' | '³')) && chars.next().is_none()
-        })
+    s.strip_prefix("com").or_else(|| s.strip_prefix("lpt")).is_some_and(|n| {
+        let mut chars = n.chars();
+        matches!(chars.next(), Some('0'..='9' | '¹' | '²' | '³')) && chars.next().is_none()
+    })
 }
 
 fn is_plain_name(name: &str) -> bool {
@@ -122,15 +114,9 @@ fn is_plain_name(name: &str) -> bool {
 }
 
 pub fn check_name(name: &str, companion: bool) -> Res<()> {
-    let known = if companion {
-        is_subtitle(name) || is_audio(name)
-    } else {
-        video_type(name).is_some()
-    };
-    check(
-        is_plain_name(name) && known,
-        "Unsafe or unsupported filename",
-    )
+    let known =
+        if companion { is_subtitle(name) || is_audio(name) } else { video_type(name).is_some() };
+    check(is_plain_name(name) && known, "Unsafe or unsupported filename")
 }
 
 pub fn check_subtitle_name(name: &str) -> Res<()> {
@@ -217,11 +203,7 @@ pub fn parse_video_name(filename: &str) -> VideoName {
             series: String::new(),
             season: None,
             token: String::new(),
-            title: if title.is_empty() {
-                stem.to_owned()
-            } else {
-                title
-            },
+            title: if title.is_empty() { stem.to_owned() } else { title },
             ext,
         };
     };
@@ -234,22 +216,11 @@ pub fn parse_video_name(filename: &str) -> VideoName {
     }
     let whole = found.get(0).expect("group 0 always matches");
     let series = clean_text(&stem[..whole.start()]);
-    let title = [
-        clean_text(&stem[whole.end()..]),
-        series.clone(),
-        token.clone(),
-    ]
-    .into_iter()
-    .find(|t| !t.is_empty())
-    .unwrap_or_default();
-    VideoName {
-        is_episode: true,
-        series,
-        season,
-        token,
-        title,
-        ext,
-    }
+    let title = [clean_text(&stem[whole.end()..]), series.clone(), token.clone()]
+        .into_iter()
+        .find(|t| !t.is_empty())
+        .unwrap_or_default();
+    VideoName { is_episode: true, series, season, token, title, ext }
 }
 
 /// Turns `Show.S01E02.tr.forced.srt` into `.tr.forced`, so players still see the language.
@@ -277,9 +248,7 @@ fn companion_suffix(name: &str, video_stem: &str) -> (String, String) {
     }
     let after_digits = tail.trim_start_matches(|c: char| c.is_ascii_digit());
     if after_digits.len() < tail.len() && after_digits.starts_with([' ', '.', '_', '-']) {
-        tail = after_digits
-            .trim_start_matches([' ', '.', '_', '-'])
-            .to_owned();
+        tail = after_digits.trim_start_matches([' ', '.', '_', '-']).to_owned();
     }
     let (mut lang, mut forced, mut sdh) = (String::new(), false, false);
     for token in tail
@@ -301,11 +270,7 @@ fn companion_suffix(name: &str, video_stem: &str) -> (String, String) {
         }
     }
     let mut suffix = String::new();
-    for bit in [
-        lang.as_str(),
-        if forced { "forced" } else { "" },
-        if sdh { "sdh" } else { "" },
-    ] {
+    for bit in [lang.as_str(), if forced { "forced" } else { "" }, if sdh { "sdh" } else { "" }] {
         if !bit.is_empty() {
             suffix.push('.');
             suffix.push_str(bit);
@@ -349,15 +314,12 @@ pub fn plan_targets(
     let meta = parse_video_name(video_name);
     let is_series = meta.is_episode || options.is_season;
     let (segments, mut stem) = if is_series {
-        let source = [
-            Some(meta.series.as_str()),
-            options.series_hint.as_deref(),
-            Some(meta.title.as_str()),
-        ]
-        .into_iter()
-        .flatten()
-        .find(|s| !s.is_empty())
-        .unwrap_or_default();
+        let source =
+            [Some(meta.series.as_str()), options.series_hint.as_deref(), Some(meta.title.as_str())]
+                .into_iter()
+                .flatten()
+                .find(|s| !s.is_empty())
+                .unwrap_or_default();
         let series = sanitize_segment(source, "Series");
         let season = meta.season.or(options.season_hint).unwrap_or(1);
         let stem = if !meta.token.is_empty() {
@@ -388,11 +350,7 @@ pub fn plan_targets(
         .map(|name| {
             let audio = is_audio(name);
             let (suffix, ext) = companion_suffix(name, video_stem);
-            let dir = if audio {
-                folder.join("Audio")
-            } else {
-                folder.clone()
-            };
+            let dir = if audio { folder.join("Audio") } else { folder.clone() };
             let mut dest = dir.join(format!("{stem}{suffix}{ext}"));
             let mut n = 2;
             while !used.insert(key(&dest)) {
@@ -402,11 +360,5 @@ pub fn plan_targets(
             Companion { dest, dir, audio }
         })
         .collect();
-    TargetPlan {
-        is_series,
-        segments,
-        folder,
-        video_dest,
-        companions,
-    }
+    TargetPlan { is_series, segments, folder, video_dest, companions }
 }

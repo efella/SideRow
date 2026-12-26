@@ -61,11 +61,7 @@ pub struct FileEntry {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    #[serde(
-        rename = "subOnly",
-        default,
-        skip_serializing_if = "std::ops::Not::not"
-    )]
+    #[serde(rename = "subOnly", default, skip_serializing_if = "std::ops::Not::not")]
     pub sub_only: bool,
     pub files: Vec<FileEntry>,
 }
@@ -183,12 +179,7 @@ fn hash_source(path: &Path, name: String, max: u64, progress: Progress) -> Res<F
 fn share_name(path: &Path, given: Option<&String>) -> String {
     match given {
         Some(name) => name.nfc().collect(),
-        None => path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .nfc()
-            .collect(),
+        None => path.file_name().unwrap_or_default().to_string_lossy().nfc().collect(),
     }
 }
 
@@ -211,22 +202,13 @@ pub fn prepare(
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|t| Value::from(t.as_millis() as u64));
-            files.push(FileEntry {
-                name,
-                size: meta.len(),
-                hash: None,
-                chunks: None,
-                modified,
-            });
+            files.push(FileEntry { name, size: meta.len(), hash: None, chunks: None, modified });
         } else {
             let max = max_size(&name, i > 0);
             files.push(hash_source(path, name, max, progress)?);
         }
     }
-    let manifest = Manifest {
-        sub_only: false,
-        files,
-    };
+    let manifest = Manifest { sub_only: false, files };
     validate(&manifest, listing)?;
     Ok(manifest)
 }
@@ -328,19 +310,13 @@ fn ensure_folder(base: &Path, segments: &[String]) -> Res<PathBuf> {
         current.push(segment);
         disk::create_dir(&current)?;
         let is_dir = disk::info(&current)?.is_some_and(|i| i.is_dir);
-        check(
-            is_dir && disk::is_real(&current)?,
-            "Unsafe destination folder",
-        )?;
+        check(is_dir && disk::is_real(&current)?, "Unsafe destination folder")?;
     }
     Ok(current)
 }
 
 fn require_space(folder: &Path, bytes: u64) -> Res<()> {
-    check(
-        fs4::available_space(folder)? >= bytes,
-        "Insufficient disk space",
-    )
+    check(fs4::available_space(folder)? >= bytes, "Insufficient disk space")
 }
 
 /// Local copies found before a download, by kind and hash, so they are not fetched again.
@@ -392,11 +368,7 @@ impl Entry {
         let mut journal_path = part.clone().into_os_string();
         journal_path.push(".map");
         let journal_path = PathBuf::from(journal_path);
-        let data = if done {
-            File::open(&dest)?
-        } else {
-            disk::open_private(&part)?
-        };
+        let data = if done { File::open(&dest)? } else { disk::open_private(&part)? };
         let size = data.metadata()?.len();
         check(size <= file.size, "Unexpected partial file size")?;
         let mut journal = None;
@@ -429,11 +401,7 @@ impl Entry {
                 present: present.into_iter().map(AtomicU8::new).collect(),
                 done: AtomicBool::new(done),
                 owned: AtomicBool::new(false),
-                handles: Mutex::new(Handles {
-                    data: Some(data),
-                    journal,
-                    verified: false,
-                }),
+                handles: Mutex::new(Handles { data: Some(data), journal, verified: false }),
             },
             missing,
         ))
@@ -472,10 +440,7 @@ impl Entry {
     }
 
     fn verify(&self, stop: &Stop) -> Res<()> {
-        check(
-            (0..self.present.len()).all(|i| self.has(i)),
-            "Missing chunks",
-        )?;
+        check((0..self.present.len()).all(|i| self.has(i)), "Missing chunks")?;
         let mut handles = self.handles();
         if !handles.verified {
             let file = handles.data.as_ref().ok_or(Fail::Network)?;
@@ -493,10 +458,7 @@ impl Entry {
         self.close();
         stop.check()?;
         let still_ours = disk::info(&self.part)?.is_some_and(|i| i.is_file);
-        check(
-            still_ours && disk::is_real(&self.dir)?,
-            "Unsafe destination folder",
-        )?;
+        check(still_ours && disk::is_real(&self.dir)?, "Unsafe destination folder")?;
         disk::publish(&self.part, &self.dest)?;
         self.done.store(true, SeqCst);
         self.owned.store(true, SeqCst);
@@ -645,11 +607,7 @@ impl Store {
             entries.push(Some(entry));
         }
         require_space(&folder, remaining + 16 * MIB)?;
-        Ok(Self {
-            entries,
-            folder,
-            lock: Mutex::new(Some(lock)),
-        })
+        Ok(Self { entries, folder, lock: Mutex::new(Some(lock)) })
     }
 
     /// Opens a store for one shared subtitle, saved directly in `directory`.
@@ -681,11 +639,7 @@ impl Store {
         let part = part_path(&base, file, "sub");
         let (entry, missing) = Entry::open(file, dest, base.clone(), part, existing, stop)?;
         require_space(&base, missing + MIB)?;
-        Ok(Self {
-            entries: vec![Some(entry)],
-            folder: base,
-            lock: Mutex::new(None),
-        })
+        Ok(Self { entries: vec![Some(entry)], folder: base, lock: Mutex::new(None) })
     }
 
     fn entry(&self, f: usize) -> Res<&Entry> {
@@ -710,10 +664,8 @@ impl Store {
     /// Verifies whole files and gives them their final names. With `companions_only`, publishes
     /// just the subtitles and audio so Early Start can use them.
     pub fn finish(&self, companions_only: bool, stop: &Stop) -> Res<Vec<PathBuf>> {
-        let selected: Vec<&Entry> = self.entries[companions_only as usize..]
-            .iter()
-            .flatten()
-            .collect();
+        let selected: Vec<&Entry> =
+            self.entries[companions_only as usize..].iter().flatten().collect();
         for entry in &selected {
             entry.verify(stop)?;
         }
@@ -725,11 +677,7 @@ impl Store {
 
     /// Files this download wrote, as opposed to copies that were already there.
     pub fn created(&self) -> Vec<Created> {
-        self.entries
-            .iter()
-            .flatten()
-            .filter_map(Entry::created)
-            .collect()
+        self.entries.iter().flatten().filter_map(Entry::created).collect()
     }
 
     /// Reads a verified video chunk through its own handle, so it keeps working while the
@@ -749,12 +697,7 @@ impl Store {
         for entry in self.entries.iter().flatten() {
             entry.close();
         }
-        drop(
-            self.lock
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        drop(self.lock.lock().unwrap_or_else(PoisonError::into_inner).take());
     }
 }
 

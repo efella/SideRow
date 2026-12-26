@@ -75,11 +75,7 @@ impl Limiter {
         b.refill();
         b.rate = rate;
         // 100 ms of data, kept between 64 and 256 KiB so a voice call beside SideRow stays clear.
-        b.burst = if rate > 0.0 {
-            (rate * 0.1).clamp(65_536.0, 262_144.0)
-        } else {
-            0.0
-        };
+        b.burst = if rate > 0.0 { (rate * 0.1).clamp(65_536.0, 262_144.0) } else { 0.0 };
         b.tokens = b.tokens.min(b.burst);
     }
 
@@ -110,9 +106,7 @@ impl Limiter {
                         return;
                     }
                 }
-                ((remaining.min(b.burst) - b.tokens) * 1000.0 / b.rate)
-                    .ceil()
-                    .clamp(1.0, 25.0)
+                ((remaining.min(b.burst) - b.tokens) * 1000.0 / b.rate).ceil().clamp(1.0, 25.0)
             };
             sleep(Duration::from_millis(wait as u64)).await;
         }
@@ -129,16 +123,8 @@ pub struct Scheduler {
 
 impl Scheduler {
     pub fn new(streams: i64) -> Self {
-        let limit = if streams == 0 {
-            3
-        } else {
-            streams.clamp(1, 15)
-        };
-        Self {
-            limit: limit as usize,
-            active: RefCell::default(),
-            waiters: RefCell::default(),
-        }
+        let limit = if streams == 0 { 3 } else { streams.clamp(1, 15) };
+        Self { limit: limit as usize, active: RefCell::default(), waiters: RefCell::default() }
     }
 
     pub fn is_active(&self, id: &str) -> bool {
@@ -151,11 +137,7 @@ impl Scheduler {
         if self.is_active(id) {
             let _ = tx.send(true);
         } else {
-            self.waiters
-                .borrow_mut()
-                .entry(id.to_owned())
-                .or_default()
-                .push(tx);
+            self.waiters.borrow_mut().entry(id.to_owned()).or_default().push(tx);
             self.drain();
         }
         rx

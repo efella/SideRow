@@ -41,10 +41,7 @@ pub fn info_of(file: &File) -> io::Result<Info> {
         is_dir: meta.is_dir(),
         size: meta.len(),
         links: details.number_of_links(),
-        id: FileId {
-            volume: details.volume_serial_number(),
-            index: details.file_index(),
-        },
+        id: FileId { volume: details.volume_serial_number(), index: details.file_index() },
     })
 }
 
@@ -56,10 +53,7 @@ fn unix_info(meta: &fs::Metadata) -> Info {
         is_dir: meta.is_dir(),
         size: meta.len(),
         links: meta.nlink(),
-        id: FileId {
-            volume: meta.dev(),
-            index: meta.ino(),
-        },
+        id: FileId { volume: meta.dev(), index: meta.ino() },
     }
 }
 
@@ -86,10 +80,7 @@ pub fn info(path: &Path) -> Res<Option<Info>> {
                 is_dir: true,
                 size: 0,
                 links: 1,
-                id: FileId {
-                    volume: 0,
-                    index: 0,
-                },
+                id: FileId { volume: 0, index: 0 },
             }));
         }
         Ok(Some(info_of(&File::open(path)?)?))
@@ -152,28 +143,16 @@ fn new_options() -> OpenOptions {
 /// Creates a file that must not exist yet.
 pub fn create_exclusive(path: &Path, content: &[u8]) -> io::Result<()> {
     use io::Write;
-    new_options()
-        .create_new(true)
-        .open(path)?
-        .write_all(content)
+    new_options().create_new(true).open(path)?.write_all(content)
 }
 
 /// Opens a working file for reading and writing, checking it is ours alone.
 pub fn open_private(path: &Path) -> Res<File> {
     let previous = info(path)?;
-    check(
-        previous.is_none_or(|p| p.is_file && p.links == 1),
-        "Unsafe destination file",
-    )?;
-    let file = new_options()
-        .read(true)
-        .create_new(previous.is_none())
-        .open(path)?;
+    check(previous.is_none_or(|p| p.is_file && p.links == 1), "Unsafe destination file")?;
+    let file = new_options().read(true).create_new(previous.is_none()).open(path)?;
     let actual = info_of(&file)?;
-    check(
-        actual.links == 1 && previous.is_none_or(|p| p.id == actual.id),
-        "Destination changed",
-    )?;
+    check(actual.links == 1 && previous.is_none_or(|p| p.id == actual.id), "Destination changed")?;
     Ok(file)
 }
 
@@ -229,9 +208,7 @@ impl FolderLock {
     pub fn acquire(folder: &Path) -> Res<Self> {
         check(open_folders().insert(folder.to_owned()), BUSY)?;
         // From here on, dropping `lock` undoes the reservation.
-        let mut lock = Self {
-            folder: folder.to_owned(),
-        };
+        let mut lock = Self { folder: folder.to_owned() };
         if let Err(error) = lock.write_owner() {
             open_folders().remove(&lock.folder);
             lock.folder = PathBuf::new();

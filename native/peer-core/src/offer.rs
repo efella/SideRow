@@ -68,10 +68,7 @@ impl SharedOffer {
         &self,
         prepare: impl FnOnce() -> LocalBoxFuture<'static, Res<Rc<Plan>>>,
     ) -> SharedFuture<Rc<Plan>> {
-        self.plan
-            .borrow_mut()
-            .get_or_insert_with(|| prepare().shared())
-            .clone()
+        self.plan.borrow_mut().get_or_insert_with(|| prepare().shared()).clone()
     }
 
     pub fn current_plan(&self) -> Option<SharedFuture<Rc<Plan>>> {
@@ -135,31 +132,24 @@ impl SharedOffer {
         let status = self.status.borrow();
         let state = |t: &Value| t["state"].as_str().unwrap_or_default().to_owned();
         let number = |t: &Value, name: &str| t[name].as_u64().unwrap_or(0);
-        let active: Vec<&Value> = status
-            .values()
-            .filter(|t| !matches!(state(t).as_str(), "idle" | "sent"))
-            .collect();
+        let active: Vec<&Value> =
+            status.values().filter(|t| !matches!(state(t).as_str(), "idle" | "sent")).collect();
         let gates: Vec<&&Value> = active.iter().filter(|t| t["canRelay"] == true).collect();
         let first = gates
             .first()
             .copied()
             .or_else(|| active.iter().find(|t| state(t) == "moving"))
             .or_else(|| active.first())?;
-        let routes: IndexSet<&str> = active
-            .iter()
-            .filter_map(|t| t["route"].as_str())
-            .filter(|r| !r.is_empty())
-            .collect();
+        let routes: IndexSet<&str> =
+            active.iter().filter_map(|t| t["route"].as_str()).filter(|r| !r.is_empty()).collect();
         let route = match routes.len() {
             0 => "",
             1 => routes[0],
             _ => "Direct + Relay",
         };
         let mut combined = (**first).clone();
-        let relay_bytes: u64 = gates
-            .iter()
-            .map(|t| number(t, "total").saturating_sub(number(t, "done")))
-            .sum();
+        let relay_bytes: u64 =
+            gates.iter().map(|t| number(t, "total").saturating_sub(number(t, "done"))).sum();
         combined["total"] = json!(status.values().map(|t| number(t, "total")).sum::<u64>());
         combined["done"] = json!(status.values().map(|t| number(t, "done")).sum::<u64>());
         combined["relayBytes"] = json!(relay_bytes);
