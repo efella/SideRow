@@ -11,7 +11,7 @@ foreach ($file in "$base.zip","$base-Setup.exe") {
 [IO.Compression.ZipFile]::ExtractToDirectory("$base.zip", $portable)
 $setup = Start-Process "$base-Setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`"" -Wait -PassThru
 if ($setup.ExitCode) { throw "Setup failed: $($setup.ExitCode)" }
-Copy-Item "$PSScriptRoot/Test-WindowsRuntime.ps1","$PSScriptRoot/windows-runtime.cjs" -Destination $work
+Copy-Item "$PSScriptRoot/Test-WindowsRuntime.ps1" -Destination $work
 foreach ($dir in $portable,$install) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work/Test-WindowsRuntime.ps1" -Root $dir
     if ($LASTEXITCODE) { throw "Desktop dependency check failed for $dir" }

@@ -20,11 +20,9 @@ node_modules/
 *.dmg
 *.exe
 *.dll
-*.node
 *.dylib
 *.so
 *.so.*
-node
 ffmpeg
 ffprobe
 vlc

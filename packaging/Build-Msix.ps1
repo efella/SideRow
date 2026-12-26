@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$')]
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [string]$PublishDir,
     [string]$OutputDir = 'artifacts',
     [string]$IdentityName,
@@ -46,7 +46,7 @@ $resolvedPublish = (Resolve-Path -LiteralPath $PublishDir).Path
 $resolvedOutput = if ([IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $repoRoot $OutputDir }
 New-Item -ItemType Directory -Path $resolvedOutput -Force | Out-Null
 
-foreach ($required in @('SideRow.Desktop.exe', 'libvlc', 'peer', 'bin\subbs-core.exe')) {
+foreach ($required in @('SideRow.Desktop.exe', 'libvlc', 'siderow_peer.dll', 'bin\subbs-core.exe')) {
     $candidate = Join-Path $resolvedPublish $required
     if (-not (Test-Path -LiteralPath $candidate)) {
         throw "Required publish payload missing: $candidate"

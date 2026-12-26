@@ -4,20 +4,21 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 die() { echo "$*" >&2; exit 1; }
 
-version=1.0.0
+version=1.1.0
 skip_subbs=false
 skip_restore=false
+skip_peer=false
 while (( $# )); do
   case "$1" in
     --version) version=${2:?Missing version}; shift 2 ;;
     --skip-subbs-build) skip_subbs=true; shift ;;
+    --skip-peer-build) skip_peer=true; shift ;;
     --skip-restore) skip_restore=true; shift ;;
-    *) die "Usage: $0 [--version X.Y.Z] [--skip-subbs-build] [--skip-restore]" ;;
+    *) die "Usage: $0 [--version X.Y.Z] [--skip-subbs-build] [--skip-peer-build] [--skip-restore]" ;;
   esac
 done
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "Invalid version: $version"
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || die "Requires Linux x86_64"
-[[ $(node -p 'process.platform + "-" + process.arch + "-" + process.versions.node.split(".")[0]') == linux-x64-24 ]] || die "Requires linux-x64 Node 24"
 
 out="${LINUX_OUTPUT_DIR:-$PWD/artifacts}"
 mkdir -p "$out"
@@ -33,10 +34,11 @@ if ! $skip_subbs; then
   install -m 0755 "subbs-core/target/$target/release/subbs-core" bin/subbs-core
 fi
 [[ -x bin/subbs-core ]] || die "Missing executable bin/subbs-core"
+if ! $skip_peer; then ./packaging/build-peer-core.sh; fi
+[[ -s bin/libsiderow_peer.so ]] || die "Missing bin/libsiderow_peer.so"
 
 if ! $skip_restore; then
   dotnet restore SideRow.slnx -r linux-x64 -p:SelfContained=true --locked-mode
-  npm ci --prefix native/peer --ignore-scripts
 fi
 
 appdir="$tmp/SideRow.AppDir"
@@ -49,8 +51,8 @@ dotnet publish src/SideRow.Desktop -r linux-x64 -c Release --self-contained true
   -p:Version="$version" -o "$bindir"
 install -m 0755 bin/subbs-core "$bindir/bin/subbs-core"
 rm -f "$bindir/bin/subbs-core.exe"
-node packaging/stage-peer.cjs "$bindir"
-"$bindir/peer/node" -e 'require(process.argv[1])' "$bindir/peer/node_modules/@number0/iroh"
+# Loading it here catches a missing system library before the AppImage is built.
+python3 -c 'import ctypes, sys; assert ctypes.CDLL(sys.argv[1]).siderow_peer_abi_version() == 1' "$bindir/libsiderow_peer.so"
 
 cp -R LICENSE THIRD_PARTY_LICENSES.md packaging/licenses "$docdir/"
 cp subbs-core/LICENSE "$docdir/licenses/Subbs-LICENSE.txt"

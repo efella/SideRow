@@ -12,8 +12,6 @@ try {
     foreach ($build in $builds) {
         & $dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore "-p:$build=true" -o "artifacts/$build"
         if ($LASTEXITCODE) {throw "Could not publish $build"}
-        node packaging/stage-peer.cjs "artifacts/$build"
-        if ($LASTEXITCODE) {throw "Could not stage $build"}
         if ($build -eq 'SmokeTest') {
             $p=Start-Process "artifacts/$build/SideRow.Desktop.exe" -WindowStyle Hidden -PassThru
             if (!$p.WaitForExit(150000)) {Stop-Process -InputObject $p;throw 'Playback timeout'}

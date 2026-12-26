@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path -LiteralPath $Root).Path
 $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
 $env:CI = 'true'
-Remove-Item Env:NODE_PATH, Env:NODE_OPTIONS, Env:DOTNET_ROOT -ErrorAction SilentlyContinue
+Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
 Write-Host "Testing $Root (system VC runtime present: $(Test-Path "$env:SystemRoot\System32\vcruntime140.dll"))"
 
 function Start-PackagedProcess([string]$relative, [string]$arguments) {
@@ -29,19 +29,29 @@ function Assert-Loaded([Diagnostics.Process]$child, [string]$relative) {
     Write-Host "Loaded $file"
 }
 
-$node = Start-PackagedProcess 'peer\node.exe' ('"' + $PSScriptRoot + '\windows-runtime.cjs"')
+# Rooms run inside SideRow. Version 1.0 started a bundled Node.js for them.
+if (Get-ChildItem $Root -Recurse -Include 'node.exe','*.cjs','*.node') { throw 'Node.js files found in the package' }
+
+# Load the room library the way SideRow does, from its full path.
+$library = (Join-Path $Root 'siderow_peer.dll').Replace('"', '""')
+$peer = Add-Type -Name Peer -Namespace RuntimeTest -PassThru -MemberDefinition @"
+[DllImport(@"$library")] public static extern uint siderow_peer_abi_version();
+"@
+if ($peer::siderow_peer_abi_version() -ne 1) { throw 'Unexpected room library version' }
+Assert-Loaded (Get-Process -Id $PID) 'siderow_peer.dll'
+
+$helper = Start-PackagedProcess 'bin\subbs-core.exe' ''
 try {
-    $reply = $node.StandardOutput.ReadLineAsync()
-    if (!$reply.Wait(15000) -or !$reply.Result) { throw 'No response from packaged Iroh/subbs-core probe' }
-    $helper = Get-Process -Id ([int]$reply.Result)
+    $reply = $helper.StandardOutput.ReadLineAsync()
+    $helper.StandardInput.WriteLine('{"version":1,"command":"hello","jobId":"runtime"}')
+    $helper.StandardInput.Flush()
+    if (!$reply.Wait(15000) -or $reply.Result -notmatch '"completed"' -or $reply.Result -notmatch 'subbs-core') { throw "Unexpected subbs-core reply: $($reply.Result)" }
     Assert-Loaded $helper 'bin\vcruntime140.dll'
-    Assert-Loaded $node 'peer\node_modules\@number0\iroh-win32-x64-msvc\vcruntime140.dll'
-    Assert-Loaded $node 'peer\node_modules\@number0\iroh-win32-x64-msvc\iroh.win32-x64-msvc.node'
-    $node.StandardInput.Close()
-    if (!$node.WaitForExit(10000) -or $node.ExitCode) { throw 'Runtime probe failed to exit cleanly' }
+    $helper.StandardInput.Close()
+    if (!$helper.WaitForExit(10000) -or $helper.ExitCode) { throw 'subbs-core failed to exit cleanly' }
 } finally {
-    if (!$node.HasExited) { $node.Kill() }
-    $node.Dispose()
+    if (!$helper.HasExited) { $helper.Kill() }
+    $helper.Dispose()
 }
 
 if (!$Headless) {

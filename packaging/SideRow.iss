@@ -1,6 +1,6 @@
 ; Compile with Build-Windows.ps1 after it verifies the staged portable payload.
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\SideRow-" + AppVersion + "-win-x64"
@@ -21,7 +21,7 @@ DefaultDirName={autopf}\SideRow
 DisableProgramGroupPage=yes
 AppMutex=SideRowDesktopMutex
 CloseApplications=yes
-CloseApplicationsFilter=*.exe,*.dll,*.node
+CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=yes
 SetupIconFile=..\src\SideRow.Desktop\Assets\SideRow.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -33,6 +33,11 @@ SolidCompression=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; Version 1.0 ran rooms in a bundled Node.js. Setup created this folder, so it can go.
+Type: filesandordirs; Name: "{app}\peer"
+Type: files; Name: "{app}\licenses\Node-LICENSE.txt"
 
 [Files]
 ; Keep user state in LocalAppData\SideRow outside the installation.
