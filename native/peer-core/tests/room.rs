@@ -252,6 +252,30 @@ fn a_group_is_approved_one_by_one_and_hears_only_what_it_should() {
 }
 
 #[test]
+fn a_new_name_reaches_everyone_and_survives_a_reconnect() {
+    let (host, guest) = pair(json!({"capacity": 3}));
+    let named = |peer: &Peer, name: &str| {
+        peer.wait_for("roster", |r| {
+            r["members"].as_array().unwrap().iter().any(|m| m["name"] == name)
+        });
+    };
+    guest.send(json!({"op": "name", "name": "  De\u{202e}rya "}));
+    named(&host, "Derya");
+    named(&guest, "Derya");
+    host.send(json!({"op": "name", "name": "Mira"}));
+    named(&guest, "Mira");
+    // An empty name changes nothing, and the app never sees the message itself.
+    guest.send(json!({"op": "name", "name": " "}));
+    guest.frame("rename", json!({"name": "\u{200b}"}));
+    assert!(!host.has("message", |m| m["type"] == "rename"));
+
+    guest.send(json!({"op": "drop"}));
+    host.wait("lost");
+    assert_eq!(host.wait_for("joined", |j| j["name"] != "")["name"], "Derya");
+    named(&host, "Derya");
+}
+
+#[test]
 fn a_waiting_guest_learns_nothing_and_a_locked_room_lets_nobody_in() {
     let host = Peer::host(json!({"knockToJoin": true}));
     let first_code = host.text("invite");

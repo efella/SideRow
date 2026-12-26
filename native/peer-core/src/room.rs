@@ -132,7 +132,7 @@ impl StartCommand {
 
 struct Session {
     remote: String,
-    name: String,
+    name: RefCell<String>,
     epoch: String,
     conn: Connection,
     out: mpsc::UnboundedSender<Vec<u8>>,
@@ -206,7 +206,7 @@ pub struct Room {
     host: bool,
     local: bool,
     capacity: usize,
-    name: String,
+    name: RefCell<String>,
     options: StartCommand,
     relay: RefCell<String>,
     endpoint: OnceCell<Endpoint>,
@@ -297,7 +297,7 @@ impl Room {
             host,
             local: options.local,
             capacity: if capacity == 0 { 8 } else { capacity.clamp(2, 16) as usize },
-            name,
+            name: name.into(),
             relay: RefCell::default(),
             endpoint: OnceCell::new(),
             mapper: RefCell::default(),
@@ -674,10 +674,10 @@ impl Room {
                 }
                 m
             };
-            let mut members = vec![member(&s.room, &self.name, "host", None)];
+            let mut members = vec![member(&s.room, &self.name.borrow(), "host", None)];
             members.extend(s.sessions.values().map(|session| {
                 let progress = s.links.get(&session.remote).map_or(0, |l| l.progress.get());
-                member(&session.remote, &session.name, "guest", Some(progress))
+                member(&session.remote, &session.name.borrow(), "guest", Some(progress))
             }));
             json!({
                 "members": members, "hostOnly": s.host_only, "timelineOnly": s.timeline_only,
@@ -905,7 +905,7 @@ impl Room {
             valid(remote == room)?;
             let (mut send, mut recv) = conn.open_bi().await.map_err(|_| Fail::Network)?;
             let challenge = nonce();
-            let hello = json!({"challenge": challenge, "name": self.name}).to_string();
+            let hello = json!({"challenge": challenge, "name": *self.name.borrow()}).to_string();
             write(&mut send, hello.as_bytes()).await?;
             let reply = read(&mut recv).await?;
             let epoch = reply["epoch"].as_str().filter(|e| is_hex(e, 32)).ok_or(Fail::Network)?;
@@ -1053,7 +1053,7 @@ impl Room {
         };
         Rc::new(Session {
             remote,
-            name,
+            name: name.into(),
             epoch,
             conn: conn.clone(),
             out,
@@ -1154,7 +1154,7 @@ impl Room {
         };
         *slot = Some(session.clone());
         if self.host {
-            session.queue(json!({"accepted": session.epoch, "name": self.name}));
+            session.queue(json!({"accepted": session.epoch, "name": *self.name.borrow()}));
         }
         let first = {
             let mut s = self.s.borrow_mut();
@@ -1183,7 +1183,7 @@ impl Room {
         }
         self.emit(
             "joined",
-            json!({"peerId": remote, "name": session.name, "epoch": session.epoch}),
+            json!({"peerId": remote, "name": *session.name.borrow(), "epoch": session.epoch}),
         );
         self.report_paths();
         let watch = paths::watch(conn.clone(), |route| self.route_changed(&remote, route));
@@ -1268,6 +1268,15 @@ impl Room {
             return false;
         }
         let kind = message.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
+        if kind == "rename" {
+            // 1.0 hosts drop this message, so there the new name waits for the next join.
+            let name = sanitize::name(message.get("name").and_then(Value::as_str));
+            if self.host && !name.is_empty() && *session.name.borrow() != name {
+                session.name.replace(name);
+                self.roster();
+            }
+            return false;
+        }
         if kind == "reaction" {
             let emoji = message.get("emoji").and_then(Value::as_str).unwrap_or_default();
             let known = sanitize::REACTIONS.contains(&emoji);
@@ -1398,6 +1407,7 @@ impl Room {
             }
             "send" => self.send(cmd),
             "transfer" => self.transfer(cmd),
+            "name" => self.rename(cmd["name"].as_str()),
             "drop" => {
                 let only = cmd["peerId"].as_str().filter(|id| !id.is_empty());
                 for session in self.sessions() {
@@ -1410,6 +1420,20 @@ impl Room {
             "testBlock" | "testStall" => self.simulate_outage(cmd, op == "testBlock"),
             _ if self.host => self.host_command(op, cmd),
             _ => {}
+        }
+    }
+
+    fn rename(&self, text: Option<&str>) {
+        let name = sanitize::name(text);
+        if name.is_empty() || *self.name.borrow() == name {
+            return;
+        }
+        self.name.replace(name.clone());
+        self.roster();
+        if !self.host {
+            for session in self.sessions() {
+                session.queue(json!({"epoch": session.epoch, "type": "rename", "name": name}));
+            }
         }
     }
 
