@@ -6,6 +6,7 @@
 | Rooms, room codes, transfers, relay | `cargo test --locked --features test-hooks` in `native/peer-core` | |
 | Media helper | `cargo test --locked --manifest-path subbs-core/Cargo.toml` | |
 | Playback and rooms with real windows | The smoke tests below | FFmpeg, a desktop |
+| A finished Mac app or AppImage without build tools | `tests/test-package.sh PACKAGE` | macOS, or Linux with VLC |
 | Two windows, or a Windows PC and a Mac | [`cross-machine`](cross-machine) | FFmpeg, a desktop |
 
 ## Desktop smoke tests

@@ -41,7 +41,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest > artifacts/ffmpeg-release.json
+        run: |
+          mkdir -p artifacts
+          gh api repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest > artifacts/ffmpeg-release.json
       - name: MuxChecks
         run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live --ci
       - name: Windows x64 installer and portable ZIP
@@ -191,6 +193,8 @@ jobs:
         run: dotnet run --project tests/mux/MuxChecks.csproj -c Release -- --live --ci
       - name: Apple Silicon bundle
         run: bash ./packaging/Build-Mac.sh --version "$RELEASE_VERSION"
+      - name: Start the finished app without the build tools
+        run: bash ./tests/test-package.sh artifacts/SideRow.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-macOS
@@ -308,6 +312,22 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
           APPIMAGETOOL="$RUNNER_TEMP/appimagetool" bash ./packaging/Build-Linux.sh --version "$RELEASE_VERSION"
+      - name: Start the AppImage on clean systems that only have VLC
+        shell: bash
+        run: |
+          status=0
+          for image in debian:12 ubuntu:22.04 ubuntu:24.04; do
+            echo "::group::$image"
+            docker run --rm --volume "$PWD:/src:ro" "$image" bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -qq -y vlc xvfb xauth file procps >/dev/null
+              xvfb-run -a bash /src/tests/test-package.sh /src/artifacts/SideRow-'"$RELEASE_VERSION"'-linux-x64.AppImage
+            ' || { echo "::error::The AppImage does not run on $image"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-Linux
