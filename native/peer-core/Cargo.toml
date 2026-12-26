@@ -1,0 +1,61 @@
+[package]
+name = "siderow-peer"
+version = "1.1.0"
+edition = "2021"
+rust-version = "1.91"
+license = "MIT"
+description = "SideRow's room, transfer and discovery engine, loaded in-process by the desktop app"
+publish = false
+
+[lib]
+name = "siderow_peer"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Fault injection for the network tests. Never enabled in a shipped build.
+test-hooks = []
+
+[dependencies]
+# Pinned to the version v1.0.0 shipped, so both sides of a mixed room run the same transport.
+iroh = "=1.2.0"
+mainline = "=8.0.1"
+portmapper = "0.19"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "io-util", "macros"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = "2"
+sha2 = "0.10"
+hmac = "0.12"
+scrypt = { version = "0.11", default-features = false }
+aes-gcm = "0.10"
+rand = "0.9"
+hex = "0.4"
+data-encoding = "2"
+unicode-normalization = "0.1"
+fancy-regex = "0.16"
+url = "2"
+dunce = "1"
+fs4 = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+
+[[example]]
+name = "peer_stdio"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+# The FFI layer relies on catch_unwind, so panics must unwind.
+panic = "unwind"
