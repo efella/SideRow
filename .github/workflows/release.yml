@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs tests/rotate-code.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs
@@ -193,7 +193,7 @@ jobs:
         run: |
           mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs tests/rotate-code.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs
@@ -291,7 +291,7 @@ jobs:
         run: |
           mkdir -p artifacts
           npm ci --prefix native/peer --ignore-scripts
-          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
+          node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs tests/rotate-code.test.cjs
           node tests/peer.cjs
           node tests/transfer.cjs
           node tests/season.cjs

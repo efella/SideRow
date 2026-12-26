@@ -56,7 +56,7 @@ Run the Rust and Node checks on any platform:
 
 ```sh
 cargo test --locked --manifest-path subbs-core/Cargo.toml
-node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs
+node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/playlist-reactions.test.cjs tests/url-sync.test.cjs tests/rotate-code.test.cjs
 node --test native/peer/tests/short-code.test.cjs
 node tests/peer.cjs
 node tests/transfer.cjs

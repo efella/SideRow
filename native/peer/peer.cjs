@@ -57,7 +57,8 @@ let appEpoch='', capacity, ownName, hostOnly=false, timelineOnly=false, schedule
 let shortCode='', dhtPublisher=null, dhtEnabled=false;
 const securityGate=new HostSecurityGate();
 const uploadLimiter=new TokenBucketLimiter();
-const sessions=new Map(),approved=new Set(),blocked=new Set(),pending=new Map(),links=new Map(),reactionTimes=new Map();
+// Each approved peer maps to the room secret it proved, so rotating the code does not lock it out.
+const sessions=new Map(),approved=new Map(),blocked=new Set(),pending=new Map(),links=new Map(),reactionTimes=new Map();
 const controls=new Set(['play','pause','seek','step','rate','switch','select','advance','nextrequest','cancelnext','playlist','playlist_op','url_load']);
 const ALLOWED_REACTIONS=new Set(['😂','🔥','😱','❤️','👏','💀']);
 const PLAYLIST_MAX_ITEMS=128;
@@ -334,8 +335,8 @@ function limit(promise, ms) {
     timer = setTimeout(() => reject(new Error('Timeout')), ms);
   })]).finally(() => clearTimeout(timer));
 }
-function proof(...parts) {
-  return createHmac('sha256', secret).update(JSON.stringify(['siderow/1', room, ...parts])).digest();
+function proof(key, ...parts) {
+  return createHmac('sha256', key).update(JSON.stringify(['siderow/1', room, ...parts])).digest();
 }
 async function read(recv) {
   const size = Buffer.from(await recv.readExact(4)).readUInt32BE();
@@ -361,7 +362,7 @@ async function authenticate(conn) {
   const me = endpoint.id().toString();
   const stream = host ? await conn.acceptBi() : await conn.openBi();
   const send = stream.send, recv = stream.recv;
-  let epoch,name;
+  let epoch,name,key=secret;
   if (host) {
     try {
       const hello=await read(recv);
@@ -372,7 +373,8 @@ async function authenticate(conn) {
       await write(send, {epoch});
       const { mac } = await read(recv);
       check(typeof mac === 'string' && /^[0-9a-f]{64}$/i.test(mac));
-      const expected = proof(me, remote, challenge, epoch);
+      key = approved.get(remote) ?? secret;
+      const expected = proof(key, me, remote, challenge, epoch);
       const supplied = Buffer.from(mac, 'hex');
       check(supplied.length === expected.length && timingSafeEqual(expected, supplied));
       securityGate.resetFailures(remote);
@@ -394,9 +396,9 @@ async function authenticate(conn) {
     await write(send, {challenge,name:ownName});
     epoch = (await read(recv)).epoch;
     check(/^[0-9a-f]{32}$/.test(epoch));
-    await write(send, {mac: proof(remote, me, challenge, epoch).toString('hex')});
+    await write(send, {mac: proof(key, remote, me, challenge, epoch).toString('hex')});
   }
-  return {conn, remote, send, recv, epoch, name, queue:Promise.resolve()};
+  return {conn, remote, send, recv, epoch, name, key, queue:Promise.resolve()};
 }
 async function serve(conn) {
   let session;
@@ -417,14 +419,14 @@ async function serve(conn) {
           try {
             check(await limit(Promise.race([decision.promise,conn.closed().then(()=>false)]),60000));
             check(Date.now()<expires && !blocked.has(remote) && !securityGate.isBanned(remote));
-            approved.add(remote);
+            approved.set(remote,session.key);
           } finally {
             const front=pending.keys().next().value===remote;
             pending.delete(remote);
             if(front) prompt();
           }
         } else {
-          approved.add(remote);
+          approved.set(remote,session.key);
         }
       }
       check(!blocked.has(remote) && sessions.size<capacity-1 && !sessions.has(remote));

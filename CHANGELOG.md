@@ -2,6 +2,10 @@
 
 All notable changes to SideRow are documented in this file.
 
+## [Unreleased]
+
+- Fixed guests being blocked from the room when their connection dropped after the host used **Rotate code**. They now reconnect on their own.
+
 ## [1.0.0]
 
 Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon macOS (`SideRow.app`, `com.efella.siderow`), and Linux x64 (`AppImage`).

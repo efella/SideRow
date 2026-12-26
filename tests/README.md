@@ -20,7 +20,7 @@ After generating the fixtures, run the transport and two-player checks:
 
 ```powershell
 node tests/peer.cjs
-node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs
+node --test tests/storage.test.cjs tests/ranges.test.cjs tests/relay.test.cjs tests/network.test.cjs tests/rotate-code.test.cjs
 node tests/transfer.cjs
 dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true --no-restore -p:RoomTest=true -o artifacts/RoomTest
 node packaging/stage-peer.cjs artifacts/RoomTest
