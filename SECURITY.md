@@ -13,11 +13,11 @@ Submit reports through [GitHub Private Vulnerability Reporting](https://github.c
 Include:
 
 - SideRow version, OS, and architecture
-- Install type (GitHub Installer, GitHub Portable, Microsoft Store, or macOS DMG/ZIP)
+- Install type (GitHub Installer, GitHub Portable, macOS DMG/ZIP, Homebrew, or Linux AppImage)
 - Steps to reproduce and expected impact
 - For room or transfer issues: host/guest role and whether the path was Direct or Relay
 
-Strip `SR1-` invite codes, tokens, and personal file paths from logs and screenshots before sending.
+Strip room codes, `SR1-` invite codes, tokens, and personal file paths from logs and screenshots before sending.
 
 ## Protocol and invite security
 
@@ -27,7 +27,7 @@ Strip `SR1-` invite codes, tokens, and personal file paths from logs and screens
   - Per-peer ban for the room session after 3 failed room-secret proofs.
   - Global anti-Sybil circuit breaker that pauses new unauthenticated joins for 120 seconds after 8 failed handshakes from unknown peers in a 60-second window, without disturbing connected peers.
   - 1-click **Lock room** drops all new incoming handshakes immediately.
-  - **Knock to join** isolates valid-code callers in a `pending` queue (capped at 10, 60 s timeout) and sends zero playlist, chat, file offer, or playback data until accepted.
+  - **Approve before joining** (off by default) isolates valid-code callers in a `pending` queue (capped at 10, 60 s timeout) and sends zero playlist, chat, file offer, or playback data until accepted.
   - **Rotate code** generates a fresh 12-char code and room secret, updates the DHT record, and keeps existing sessions connected.
 - **File and subtitle transfer (`siderow/files/1`):** Uses a separate encrypted QUIC connection with ephemeral peer IDs pinned over `siderow/1`. Relay fallback is disabled unless both peers agree to allow it. Every 4 MiB chunk and every completed file is verified with SHA-256.
 - **`SR1-` invite codes:** Full JSON `SR1-` invites (up to 2048 chars) and compact binary `SR1-` invites (up to 128 chars, used in Discord `secrets.join`) carry room keys. Share them only with people you intend to admit, and redact the entire token from screenshots, issues, or recordings.
@@ -51,4 +51,9 @@ shasum -a 256 SideRow-1.0.0-macos-arm64.dmg
 shasum -a 256 SideRow-1.0.0-macos-arm64.zip
 ```
 
-Do not run any file whose digest does not match `SHA256SUMS`. Microsoft Store MSIX installs are signed and verified by Microsoft Store.
+```sh
+# Linux
+sha256sum SideRow-1.0.0-linux-x64.AppImage
+```
+
+Do not run any file whose digest does not match `SHA256SUMS`.

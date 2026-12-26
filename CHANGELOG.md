@@ -14,7 +14,7 @@ Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon m
 
 ### Rooms and sync (`siderow/1`)
 
-- Peer-to-peer playback sync over Iroh for up to 8 people by default (configurable up to 16), with individual host approval, optional host-only control, and session kick blocking.
+- Peer-to-peer playback sync over Iroh for up to 8 people by default (configurable up to 16), with optional host approval for each guest, optional host-only control, and session kick blocking.
 - Soft `±3%` drift catch-up before falling back to a seek, manual per-user offset in 0.1 s steps, and 160 px JPEG frame comparison.
 - Room chat with quick pings (`Wait`, `Ready`, `Haha`, `Nice`), host-initiated ready checks (35 s timeout), and direct subtitle sharing (`.srt`, `.ass`, `.ssa`, `.vtt` up to 25 MiB).
 - `SR1-` invite codes: full JSON up to 2048 chars and compact binary up to 128 chars for Discord `secrets.join`.
@@ -30,7 +30,7 @@ Initial SideRow release for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon m
 
 - Bundled `subbs-core` Track & Mux Editor for inspecting streams, adding audio or subtitle tracks, editing chapters and delays, batch-embedding season subtitles, and replacing originals with backup recovery.
 - Optional in-app FFmpeg/ffprobe download in **Preferences → Tools** (nothing downloaded at startup).
-- Distributed via GitHub Releases (`SideRow-1.0.0-win-x64-Setup.exe`, `SideRow-1.0.0-win-x64.zip`, `SideRow-1.0.0-macos-arm64.dmg`, `SideRow-1.0.0-macos-arm64.zip`, `SideRow-1.0.0-linux-x64.AppImage`, with `SHA256SUMS`) and the Microsoft Store (MSIX package; Store builds skip GitHub update checks and show that updates are managed by Microsoft Store).
+- Distributed via GitHub Releases (`SideRow-1.0.0-win-x64-Setup.exe`, `SideRow-1.0.0-win-x64.zip`, `SideRow-1.0.0-macos-arm64.dmg`, `SideRow-1.0.0-macos-arm64.zip`, `SideRow-1.0.0-linux-x64.AppImage`, with `SHA256SUMS`) and Homebrew. winget and Microsoft Store (MSIX) versions are in review and not available yet.
 - Added optional on-demand URL playback (`Ctrl+U` / `⌘U`) for direct `.mp4`/`.m3u8` links and public video pages using SHA-256-verified `yt-dlp` stored in the user tools directory, synced across rooms by canonical URL.
 - Added `winget` manifest generation (`packaging/Update-Winget.ps1`), Homebrew cask template (`packaging/homebrew/siderow.rb.template`), and gated release workflow automation.
 - Added Linux XDG paths, `xdg-open` reveal, AppImage update support, and actionable diagnostics when system `libvlc` is missing.

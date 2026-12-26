@@ -1,6 +1,6 @@
 # SideRow architecture
 
-SideRow `1.0.0` is a desktop application for Windows x64 (`SideRow.Desktop.exe`) and Apple Silicon macOS (`SideRow.app`, bundle ID `com.efella.siderow`).
+SideRow `1.0.0` is a desktop application for Windows x64 (`SideRow.Desktop.exe`), Apple Silicon macOS (`SideRow.app`, bundle ID `com.efella.siderow`), and Linux x64 (AppImage).
 
 ## Repository layout
 
@@ -14,9 +14,9 @@ SideRow `1.0.0` is a desktop application for Windows x64 (`SideRow.Desktop.exe`)
 
 ## Process boundaries and runtime paths
 
-- **Desktop process (`src/SideRow.Desktop`):** .NET 10, Avalonia UI, LibVLCSharp.Avalonia 3.10.2, and dynamically loaded LibVLC 3.0.24. Owns UI state, local playback, media fingerprinting, library indexing, room coordination, and Discord IPC.
+- **Desktop process (`src/SideRow.Desktop`):** .NET 10, Avalonia UI, LibVLCSharp.Avalonia 3.10.2, and dynamically loaded LibVLC (3.0.24 is bundled on Windows and macOS; Linux uses the system `libvlc`). Owns UI state, local playback, media fingerprinting, library indexing, room coordination, and Discord IPC.
 - **Peer sidecar (`native/peer`):** Bundled Node.js 24 child process loading `@number0/iroh` 1.2.0. Communicates with the desktop process over private inherited stdin/stdout pipes using newline-delimited JSON. Writes diagnostics to stderr, never receives invite secrets in process arguments, and never sends media bytes across the UI pipe.
-- **Track & Mux Editor helper (`subbs-core`):** Bundled Rust binary (`subbs-core.exe` on Windows, `subbs-core` on macOS) derived from `efella/Subbs`, invoked for stream inspection, subtitle encoding detection, and mux planning. FFmpeg and ffprobe are external, optional CLI tools configured or downloaded explicitly under **Preferences → Tools**.
+- **Track & Mux Editor helper (`subbs-core`):** Bundled Rust binary (`subbs-core.exe` on Windows, `subbs-core` on macOS and Linux) derived from `efella/Subbs`, invoked for stream inspection, subtitle encoding detection, and mux planning. FFmpeg and ffprobe are external, optional CLI tools configured or downloaded explicitly under **Preferences → Tools**.
 
 Local state paths:
 
@@ -24,17 +24,21 @@ Local state paths:
 - Windows data, playback history, logs, and caches: `%LOCALAPPDATA%\SideRow`
 - macOS preferences and app data: `~/Library/Application Support/SideRow`
 - macOS caches: `~/Library/Caches/SideRow`
+- Linux preferences: `$XDG_CONFIG_HOME/SideRow` or `~/.config/SideRow`
+- Linux data: `$XDG_DATA_HOME/SideRow` or `~/.local/share/SideRow`
+- Linux caches: `$XDG_CACHE_HOME/SideRow` or `~/.cache/SideRow`
 - Snapshots: `Pictures/SideRow`
 - Managed downloads: `SideRow/` subfolder indexed by `.siderow-library.json`
 
 ## Pairing and authorization (`siderow/1`)
 
 - Control traffic uses the ALPN protocol identifier `siderow/1` over encrypted, authenticated Iroh QUIC streams with a 4-byte big-endian length prefix (up to 8192 UTF-8 bytes per frame).
-- Creating a room generates an ephemeral Iroh endpoint key, a room ID, and a random invite secret. Invites expire after 10 minutes (hosts can call `renewInvite` before expiry without disconnecting existing guests).
+- **Room codes:** Online rooms use a 12-character code (`XXXX-XXXX-XXXX`). The host derives hourly keys from it with scrypt and publishes its encrypted endpoint record as a signed BEP 44 item on Mainline DHT (`native/peer/short-code.cjs`). See [SECURITY.md](SECURITY.md) for the parameters. `SR1-` invites are the direct fallback and are also used for Discord.
+- Creating a room generates an ephemeral Iroh endpoint key, a room ID, and a random invite secret. `SR1-` invites expire after 10 minutes (hosts can call `renewInvite` before expiry without disconnecting existing guests).
 - **Invite formats:** Both formats use the `SR1-` prefix.
   - Full JSON invite (up to 2048 chars): base64url-encoded JSON containing room ID, host endpoint ID, expiry, invite secret, and optional relay hint.
   - Compact binary invite (up to 128 chars): compact binary encoding designed to fit Discord `secrets.join` limits (default relays or a short custom relay URL).
-- Guests pin the invited host key in QUIC/TLS and prove possession of the invite secret with an HMAC challenge. The host approves guests FIFO individually, compares joining IDs out of band, and can kick a peer to block its endpoint for the session.
+- Guests pin the invited host key in QUIC/TLS and prove possession of the invite secret with an HMAC challenge. Guests with a valid secret join directly by default. When **Approve before joining** is on, they wait in a queue until the host accepts them, optionally after comparing joining IDs out of band. The host can also lock the room, rotate the code, or kick a peer to block its endpoint for the session.
 - Control uses the managed n0 relay preset by default, or an explicit HTTPS custom relay URL configured identically on all devices (plus optional fixed Host UDP port and UPnP/NAT-PMP).
 
 ## Multi-peer room sync
@@ -72,8 +76,9 @@ Local state paths:
 
 ## Distribution and updates
 
-- **GitHub Releases:** Windows x64 Inno Setup installer (`SideRow-1.0.0-win-x64-Setup.exe`), Windows x64 portable ZIP (`SideRow-1.0.0-win-x64.zip`), macOS arm64 DMG (`SideRow-1.0.0-macos-arm64.dmg`), and macOS arm64 ZIP (`SideRow-1.0.0-macos-arm64.zip`), plus `SHA256SUMS`. Non-Store builds check GitHub Releases at most once every 12 hours unless disabled.
-- **Microsoft Store:** Packaged as MSIX. Store builds skip GitHub update checks and display that updates are managed by Microsoft Store.
+- **GitHub Releases:** Windows x64 Inno Setup installer (`SideRow-1.0.0-win-x64-Setup.exe`), Windows x64 portable ZIP (`SideRow-1.0.0-win-x64.zip`), macOS arm64 DMG (`SideRow-1.0.0-macos-arm64.dmg`), macOS arm64 ZIP (`SideRow-1.0.0-macos-arm64.zip`), and Linux x64 AppImage (`SideRow-1.0.0-linux-x64.AppImage`), plus `SHA256SUMS`. Non-Store builds check GitHub Releases at most once every 12 hours unless disabled.
+- **Homebrew:** `brew install --cask efella/tap/siderow` installs the macOS DMG.
+- **winget and Microsoft Store:** In review, not available yet. The Store package is an MSIX. Store builds skip GitHub update checks and display that updates are managed by Microsoft Store.
 - **Licensing:** SideRow's own code is MIT licensed. LibVLC and LibVLCSharp are dynamically loaded under LGPL 2.1+. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for component notices and replacement details.
 
 ## Primary references

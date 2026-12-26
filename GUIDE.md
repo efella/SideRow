@@ -4,7 +4,7 @@ See [README.md](README.md) for downloads, first-launch notes, and build instruct
 
 ## Local muxing tools
 
-Open **Tools → Track & Mux Editor** (`Ctrl+M` on Windows, `⇧⌘M` on macOS) to pick streams, add audio or subtitle tracks, edit metadata and chapters, and save a new copy or replace the original file. Drop subtitle or audio files anywhere in the editor, click a row to edit its properties, and click **?** for the compatibility preview. **Keep original** keeps MKV, MP4, M4V, or MOV containers as they are, while other input formats default to MKV. Use MKV to keep ASS styling or bitmap subtitles.
+Open **Tools → Track & Mux Editor** (`Ctrl+M` on Windows and Linux, `⇧⌘M` on macOS) to pick streams, add audio or subtitle tracks, edit metadata and chapters, and save a new copy or replace the original file. Drop subtitle or audio files anywhere in the editor, click a row to edit its properties, and click **?** for the compatibility preview. **Keep original** keeps MKV, MP4, M4V, or MOV containers as they are, while other input formats default to MKV. Use MKV to keep ASS styling or bitmap subtitles.
 
 **Batch Embed Season Subtitles** matches sidecar files by episode number or filename and writes separate MKV copies. Check the matched list before saving; if you cancel partway through, files that already finished stay on disk.
 
@@ -22,15 +22,15 @@ Under **Preferences → Tools**, point SideRow to an existing FFmpeg and ffprobe
 
 ## Watching together
 
-Click **Create or join room** on the landing screen or toggle **SideRow** in the title bar. Under **Preferences → Transfer & SideRow**, you can change your display name (it defaults to your OS account name, so check it before joining), the room size (8 people including the host by default, up to 16), playback permissions, simultaneous upload slots (default 3), room chat overlay visibility, and Discord Rich Presence settings.
+Click **Create or join room** on the landing screen or **Watch Together** in the title bar. Under **Preferences → Transfer & SideRow**, you can change your display name (it defaults to your OS account name, so check it before joining), the room size (8 people including the host by default, up to 16), playback permissions, simultaneous upload slots (default 3), room chat overlay visibility, and Discord Rich Presence settings.
 
-Everyone in a room uses the same `SR1-` invite code, and the host approves each guest individually. Expand **Participants** to see display names, file match status, and transfer progress, switch playback control to **Host only**, or kick a guest (kicking blocks that peer for the rest of the session). New guests catch up to the host automatically. In multi-person rooms, the host sends files directly to guests, and **Send to missing** in the Episodes list sends an episode only to guests who do not have it yet. Upload slots are shared across guests. Each guest needs to accept or decline a season offer so the queue can move on; if a grouped or temporary upload disconnects, send it again to resume from verified chunks.
+Everyone joins with the same 12-character room code. Anyone who has it can join by default. To accept each guest yourself, turn on **Approve before joining**. **Lock room** stops new people from joining, and **Rotate code** replaces the code without disconnecting anyone. A guest who drops out while the room is locked cannot return until you unlock it, and one who drops out after a rotation needs to leave and join again with the new code. Expand **Participants** to see display names, file match status, and transfer progress, switch playback control to **Host only**, or kick a guest (kicking blocks that peer for the rest of the session). New guests catch up to the host automatically. In multi-person rooms, the host sends files directly to guests, and **Send to missing** in the Episodes list sends an episode only to guests who do not have it yet. Upload slots are shared across guests. Each guest needs to accept or decline a season offer so the queue can move on; if a grouped or temporary upload disconnects, send it again to resume from verified chunks.
 
 1. Open a movie on one computer and optionally select or drop external subtitles alongside it (you can also add subtitles later). For a quick local test, launch SideRow twice and mute one window.
-2. Open **SideRow**, click **Create room**, then use **Copy invite** and share the `SR1-` code privately. Full JSON `SR1-` invites run up to 2048 characters and expire in 10 minutes (auto-renewed while hosting with Discord invites enabled). Do not paste invites into issues or screenshots.
-3. On the other computer, open **SideRow**, paste the invite code, and click **Join room**. Compare the displayed joining ID over your private chat; only the host clicks **Accept**.
+2. Click **Watch Together**, then **Create room**, then **Copy code**, and share the code privately. If SideRow reports that DHT is unavailable, open **Direct code (fallback)** and share the longer `SR1-` code instead. Direct codes expire after 10 minutes. Do not paste either kind of code into issues or screenshots.
+3. On the other computer, click **Watch Together**, paste the code, and click **Join room**. If the host turned on **Approve before joining**, compare the joining ID over your private chat before the host clicks **Accept**.
 4. Open your own copy of the video, or transfer it as described below. **Exact Match** checks the transfer manifest or a SHA-256 hash of the file size plus the first and last 64 KiB as a quick check (file transfers still verify every chunk and the full file). **Compatible** allows sync within 1.5 s duration and 0.05 fps. Because different cuts can share a duration, viewers can click **Compare frame** to exchange a 160 px JPEG, and a guest can adjust **Offset** in 0.1 s steps relative to the host (on 1-on-1 Exact Match, click **Manual sync offset…** to reveal it). **Mismatch** blocks sync until you switch files or agree to **Play anyway**. By default, anyone can play, pause, seek, or change speed while volume, subtitles, and track selection stay local. Click **Sync now** to realign players to the host.
-5. If the last guest drops, playback pauses; keep the windows open to reconnect, then press `Space` once verification finishes. Open **SideRow** and select **Leave** to return to solo playback. Closing the host window ends the room, so create a new invite after restarting.
+5. If the last guest drops, playback pauses; keep the windows open to reconnect, then press `Space` once verification finishes. Open the room panel and select **Leave** to return to solo playback. Closing the host window ends the room, so create a new room after restarting.
 
 In **Preferences → Network**, leave **Custom relay** empty to use the default public n0 relays. For a custom Iroh relay, enter the same HTTPS URL (or `http://localhost:…` for local testing) on all devices before pairing. You can also set a fixed **Host UDP port** (for router or VPN port forwarding) and toggle **Automatic router port mapping (UPnP / NAT-PMP)**. Room status shows the control path (`siderow/1`), round-trip time, and readiness, while file transfers use a separate connection (`siderow/files/1`).
 
@@ -51,7 +51,7 @@ In **Preferences → Network**, leave **Custom relay** empty to use the default 
 
 ## Series and shared queues
 
-Open a folder with `Ctrl+Shift+O` (Windows) or `⇧⌘O` (macOS). If a standalone movie is already open, loading an episode reveals the season selector, episode drawer, and Series preferences. Episode numbers such as `S01E02`, `1x02`, and `E02` sort naturally. The library remembers playback progress on your computer for Continue Watching, while in a room both players start paused on the shared timeline.
+Open a folder with `Ctrl+Shift+O` (Windows and Linux) or `⇧⌘O` (macOS). If a standalone movie is already open, loading an episode reveals the season selector, episode drawer, and Series preferences. Episode numbers such as `S01E02`, `1x02`, and `E02` sort naturally. The library remembers playback progress on your computer for Continue Watching, while in a room both players start paused on the shared timeline.
 
 - Place external captions alongside the video as `Show.S01E02.tr.srt`, under `Subs/S01E02.en.forced.ass`, or inside `Subtitles/Show.S01E02/2_English.srt`. SSA and VTT files also work.
 - In **Preferences → Playback & Subtitles**, set language priorities such as `tr, en, off`. Track choices saved for a specific file take precedence when you reopen it, and series episodes also share saved audio, subtitle, and crop choices across the show via `series-tracks.json`. Automatic detection for legacy Turkish and Western text encodings is approximate, so if text looks wrong, pick an encoding override and reopen the file; SideRow converts a temporary copy and leaves the original file intact.
@@ -59,7 +59,7 @@ Open a folder with `Ctrl+Shift+O` (Windows) or `⇧⌘O` (macOS). If a standalon
 - On the receiver, choose a trusted destination folder. SideRow scans subfolders there for reusable local media by size and SHA-256. Transfers send selected external subtitles first, followed by the starting episode, later episodes, and finally any earlier episodes. A transfer package supports up to 128 episodes, 32 external tracks per video, 1,024 files, and 512 GiB total.
 - Up Next detects `Credits`, `Ending`, and `Outro` chapters in the final 15% of the video, or uses the configured remaining time (90 seconds for videos over 20 minutes, 45 seconds otherwise). The countdown requires Up Next enabled and everyone in the room ready; for videos shorter than the threshold, it waits until the end. Clicking Cancel dismisses it for the room.
 - Hosts can choose **Next episode** before a transfer finishes; the episode opens paused and shows transfer progress. For an unsent episode, pick **Send this episode** or **Choose episodes...**. The receiver opens the host's matching episode once it is playable. Background downloads never advance playback on their own; if you are still watching an episode, finish it or press `Space` to join the host.
-- On Windows, **Preferences → Storage** previews matching app-created files before permanent removal. Files count as watched at 95% or the end, and cleanup skips reused local files, changed files, active playback, and partial downloads kept for resume.
+- **Preferences → Storage** previews matching app-created files before permanent removal. Files count as watched at 90% or the end, and cleanup skips reused local files, changed files, active playback, and partial downloads kept for resume.
 
 ## Early Start
 
@@ -92,6 +92,9 @@ SideRow stores local settings and state in these directories:
 - **Windows data, playback history, logs, and caches:** `%LOCALAPPDATA%\SideRow` (`playback`, `series-tracks.json`, `library-index.json`)
 - **macOS preferences and app data:** `~/Library/Application Support/SideRow`
 - **macOS caches:** `~/Library/Caches/SideRow`
+- **Linux preferences:** `~/.config/SideRow` (or `$XDG_CONFIG_HOME/SideRow`)
+- **Linux data and playback history:** `~/.local/share/SideRow` (or `$XDG_DATA_HOME/SideRow`)
+- **Linux caches:** `~/.cache/SideRow` (or `$XDG_CACHE_HOME/SideRow`)
 - **Snapshots:** `Pictures/SideRow`
 - **Managed downloads:** `SideRow/` with `.siderow-library.json`
 
@@ -99,7 +102,7 @@ Managed download folders registered for cleanup are scanned automatically by the
 
 Per-file positions, track IDs, and delays are stored locally under `playback`, identified by file path, size, and modification time. Positions near the beginning and end are discarded, position restore only runs in solo playback, and partial downloads are excluded.
 
-Microsoft Store installs skip GitHub update checks and show that updates are managed by Microsoft Store. GitHub Releases builds check for updates at most once every 12 hours unless turned off in **Preferences → Playback & Subtitles**.
+GitHub Releases builds check for updates at most once every 12 hours unless turned off in **Preferences → Playback & Subtitles**.
 
 Play, pause, and seek briefly show an icon over the video. Each player shows who paused using the local subtitle font, color, and scaled text size, even when subtitles are turned off. Buffering, stalled playback, and reconnecting each have their own status message; after reconnecting, wait for both players to be ready and press `Space`.
 
