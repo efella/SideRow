@@ -454,3 +454,32 @@ fn timeline_only_keeps_links_out() {
     assert!(!host.has("message", |m| m["type"] == "url_load"));
     assert_eq!(guest.count("roomUrl", |_| true), 0);
 }
+
+/// The app plays on for five seconds after a drop, so the network layer has to be back by then.
+#[test]
+#[cfg(feature = "test-hooks")]
+fn a_short_cut_is_repaired_within_the_grace_time() {
+    let (host, guest) = pair(json!({}));
+    let first = guest.epoch();
+    guest.send(json!({"op": "testBlock", "ms": 2000}));
+    guest.wait("lost");
+    let dropped = std::time::Instant::now();
+    let connected = guest.wait_for("connected", |e| e != first.as_str());
+    assert_eq!(host.wait_for("connected", |e| e != first.as_str()), connected);
+    let took = dropped.elapsed();
+    assert!((MS(1500)..MS(4500)).contains(&took), "{took:?}");
+}
+
+#[test]
+#[cfg(feature = "test-hooks")]
+fn a_silent_connection_is_noticed_and_replaced() {
+    let (host, guest) = pair(json!({}));
+    let first = guest.epoch();
+    guest.send(json!({"op": "testStall", "ms": 8000}));
+    let quiet = std::time::Instant::now();
+    guest.wait("lost");
+    let took = quiet.elapsed();
+    assert!((MS(5000)..MS(9000)).contains(&took), "{took:?}");
+    guest.wait_for("connected", |e| e != first.as_str());
+    host.wait_for("connected", |e| e != first.as_str());
+}
