@@ -2,6 +2,32 @@
 
 All notable changes to SideRow are documented in this file.
 
+## [1.1.0] (draft)
+
+### Rooms
+
+- Rooms and transfers now run inside SideRow. The separate Node.js process is gone, and SideRow no longer ships Node.js.
+- When a connection drops for less than 5 seconds, playback continues and both players stay in step. After 5 seconds SideRow pauses and shows a warning.
+- The **Direct** and **Relay** badge now follows the connection. It used to stay on **Relay** after a direct connection was found.
+- When the host opens a movie with a saved position, they can choose **Resume from** that time **for everyone** or **Start from 00:00**. Before, opening it in a room always started from the beginning.
+- The next episode opens for guests who opened the first one with **Open File** and have no library folder. SideRow looks in that file's folder and in the season folders next to it.
+- Added links to the docs in the room panel.
+
+### Languages
+
+- The new text is available in all 20 languages.
+- Fixed the Arabic and Urdu layout. The video covered the side panel, and the controls over the video did not show.
+
+### Compatibility
+
+- 1.1.0 and 1.0.0 can be in the same room and send each other files. A guest on 1.0.0 has to join with the direct `SR1-` code.
+
+### For developers
+
+- Building SideRow no longer needs Node.js. The room engine is a Rust library in `native/peer-core`.
+- Added `dotnet test tests/unit`, which includes a check that all 20 languages have the same keys and placeholders.
+- Added `tests/cross-machine`, which drives SideRow on a Windows PC and a Mac through the room scenarios.
+
 ## [Unreleased]
 
 - Fixed guests being blocked from the room when their connection dropped after the host used **Rotate code**. They now reconnect on their own.

@@ -1,4 +1,4 @@
-# SideRow 1.0.0 third-party licenses
+# SideRow 1.1.0 third-party licenses
 
 The [MIT license](LICENSE) covers SideRow's own code. The components below retain their respective licenses. Additional notices are in `packaging/licenses/` in the repository and `licenses/` beside this file in distributions. Only the native assets matching the target platform ship in each package.
 
@@ -16,7 +16,7 @@ The desktop project records dependencies in `src/SideRow.Desktop/packages.lock.j
 
 | Component | License and attribution |
 | --- | --- |
-| [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) (Windows x64) | © Microsoft Corporation. Unmodified `vcruntime140.dll` from the Visual Studio redistributable files, distributed under the Microsoft Visual Studio license terms alongside the native Iroh addon and subbs-core. |
+| [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files) (Windows x64) | © Microsoft Corporation. Unmodified `vcruntime140.dll` from the Visual Studio redistributable files, distributed under the Microsoft Visual Studio license terms alongside subbs-core. |
 | [.NET 10 runtime](https://github.com/dotnet/runtime) | MIT, .NET Foundation and Contributors. See `Dotnet-LICENSE.txt` and `Dotnet-NOTICES.txt` in the licenses directory. |
 | [Avalonia UI](https://github.com/AvaloniaUI/Avalonia) 11.3.13, including Desktop, Themes.Fluent, FreeDesktop, Native, Remote.Protocol, Skia, Win32 and X11 | MIT, © 2013–2026 The AvaloniaUI Project. BuildServices 11.3.2 is a build dependency, MIT, © 2023–2025 The AvaloniaUI Project. |
 | Avalonia.Angle.Windows.Natives 2.1.25547.20250602 | BSD 3-Clause, The ANGLE Project Authors. See the notice below. |
@@ -26,8 +26,13 @@ The desktop project records dependencies in `src/SideRow.Desktop/packages.lock.j
 
 ## Networking
 
-- [Node.js 24](https://github.com/nodejs/node/tree/v24.x) — MIT, copyright Node.js contributors. See `licenses/Node-LICENSE.txt` for the runtime and its bundled components.
-- [Iroh FFI](https://github.com/n0-computer/iroh-ffi) — `@number0/iroh` 1.2.0 offers MIT or Apache-2.0. SideRow uses the MIT option. The matching `@number0/iroh-darwin-arm64` or `@number0/iroh-win32-x64-msvc` package is MIT. Copyright 2025 N0, INC. See `licenses/Iroh-MIT.txt` and the package versions in `native/peer/package-lock.json`.
+The room library (`native/peer-core`) is written in Rust and links its dependencies statically. The largest are:
+
+- [Iroh](https://github.com/n0-computer/iroh) 1.2.0 offers MIT or Apache-2.0. SideRow uses the MIT option. Copyright 2025 N0, INC. See `licenses/Iroh-MIT.txt`.
+- [mainline](https://github.com/pubky/mainline) 8.0.1, MIT.
+- [attohttpc](https://crates.io/crates/attohttpc/0.30.1) 0.30.1, MPL-2.0. It is used unmodified for router port mapping, and its source is available at that link.
+
+`licenses/PeerCore-LICENSES.txt` lists every crate in the library with its version, license and notice. `packaging/peer-licenses.py` generates it from `native/peer-core/Cargo.lock`.
 
 ## Track & Mux Editor
 

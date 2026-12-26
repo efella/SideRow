@@ -111,10 +111,10 @@ Start with [troubleshooting](https://github.com/efella/SideRow/wiki/Networking-a
 
 ## Building from source
 
-You need Git, the .NET 10 SDK, Node.js 24 and stable Rust. This builds the Windows app from the repository root. On a Mac use `osx-arm64` in place of `win-x64`, and on Linux use `linux-x64`.
+You need Git, the .NET 10 SDK and stable Rust. This builds the Windows app from the repository root. On a Mac use `osx-arm64` in place of `win-x64`, on Linux use `linux-x64`, and on both run `./packaging/build-peer-core.sh` first instead of the PowerShell script.
 
 ```sh
-npm ci --prefix native/peer --ignore-scripts
+./packaging/Build-PeerCore.ps1
 dotnet restore SideRow.slnx -r win-x64 -p:SelfContained=true --locked-mode
 dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --no-restore
 ```
@@ -122,7 +122,7 @@ dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --n
 | Folder | What's in it |
 | --- | --- |
 | [`src/SideRow.Desktop`](src/SideRow.Desktop) | The app: .NET and Avalonia, with LibVLC for playback |
-| [`native/peer`](native/peer) | Rooms and file transfers: Node.js and Iroh |
+| [`native/peer-core`](native/peer-core) | Rooms and file transfers: Rust and Iroh |
 | [`subbs-core`](subbs-core) | Reading and editing media tracks: Rust |
 | [`packaging`](packaging) | Installers and packages for each system |
 | [`tests`](tests) | Playback, room and transfer tests |

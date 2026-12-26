@@ -18,7 +18,7 @@ Under **Preferences → Tools**, point SideRow to an existing FFmpeg and ffprobe
 
 - Container mode can be **Keep original**, **Always MKV**, or **Always MP4 faststart**. **Keep original** switches to MKV when embedding into AVI, TS, or WebM. MP4 can drop ASS formatting, so stick to MKV for styled text or image-based subtitles.
 - After a successful local replacement, **Keep** leaves sidecar files where they are and hides matching embedded duplicates during playback. The other cleanup choices send newly embedded sidecars to the Recycle Bin or Trash, or move them into `_original_subs/`. Shared sidecar files are left untouched.
-- Run SideRow `1.0.0` on every device for season transfers. The sender prepares one video at a time, starting with the selected episode, so the total byte count is an estimate until each merged file is ready. Cancelling leaves already-completed local replacements and verified downloads in place.
+- Run SideRow `1.0.0` or later on every device for season transfers. The sender prepares one video at a time, starting with the selected episode, so the total byte count is an estimate until each merged file is ready. Cancelling leaves already-completed local replacements and verified downloads in place.
 
 ## Watching together
 
@@ -30,9 +30,31 @@ Everyone joins with the same 12-character room code. Anyone who has it can join 
 2. Click **Watch Together**, then **Create room**, then **Copy code**, and share the code privately. If SideRow reports that DHT is unavailable, open **Direct code (fallback)** and share the longer `SR1-` code instead. Direct codes expire after 10 minutes. Do not paste either kind of code into issues or screenshots.
 3. On the other computer, click **Watch Together**, paste the code, and click **Join room**. If the host turned on **Approve before joining**, compare the joining ID over your private chat before the host clicks **Accept**.
 4. Open your own copy of the video, or transfer it as described below. **Exact Match** checks the transfer manifest or a SHA-256 hash of the file size plus the first and last 64 KiB as a quick check (file transfers still verify every chunk and the full file). **Compatible** allows sync within 1.5 s duration and 0.05 fps. Because different cuts can share a duration, viewers can click **Compare frame** to exchange a 160 px JPEG, and a guest can adjust **Offset** in 0.1 s steps relative to the host (on 1-on-1 Exact Match, click **Manual sync offset…** to reveal it). **Mismatch** blocks sync until you switch files or agree to **Play anyway**. By default, anyone can play, pause, seek, or change speed while volume, subtitles, and track selection stay local. Click **Sync now** to realign players to the host.
-5. If the last guest drops, playback pauses; keep the windows open to reconnect, then press `Space` once verification finishes. Open the room panel and select **Leave** to return to solo playback. Closing the host window ends the room, so create a new room after restarting.
+5. If a connection drops, playback continues for up to 5 seconds while SideRow reconnects, and the room status reads **Reconnecting…**. If it takes longer, playback pauses and a warning appears. Keep the windows open to reconnect, then press `Space` once verification finishes. Open the room panel and select **Leave** to return to solo playback. Closing the host window ends the room, so create a new room after restarting.
 
 In **Preferences → Network**, leave **Custom relay** empty to use the default public n0 relays. For a custom Iroh relay, enter the same HTTPS URL (or `http://localhost:…` for local testing) on all devices before pairing. You can also set a fixed **Host UDP port** (for router or VPN port forwarding) and toggle **Automatic router port mapping (UPnP / NAT-PMP)**. Room status shows the control path (`siderow/1`), round-trip time, and readiness, while file transfers use a separate connection (`siderow/files/1`).
+
+### Continuing a movie together
+
+If the host opens a video they had already started, SideRow shows two buttons over the picture: **Resume from** with the saved time **for everyone**, and **Start from 00:00**. Everyone in the room follows the host's choice. Pressing play without choosing starts from the beginning. A guest's own saved position is not used in a room.
+
+### The next episode opens on its own
+
+When the host moves to the next episode, SideRow looks for it on each guest's computer: in their library and downloads, in the folder of the file they have open, and in the season folders next to it. A guest who opened Episode 1 with **Open File** doesn't need to add a library folder.
+
+SideRow first looks for the same file by its size and a hash of its beginning and end. If there isn't one, it goes by the show name and episode number, so a copy in another format or quality works too.
+
+### Direct and relay connections
+
+The badge in the title bar shows how you are connected:
+
+- **Direct:** you are connected without a relay in between.
+- **Relay:** the connection goes through a relay server. It stays encrypted, but it can be slower.
+- **Direct and relay:** the host sees this when some guests are direct and others are not.
+
+A connection often starts on a relay and changes to direct within a few seconds. If it stays on **Relay**, turn on **Automatic router port mapping (UPnP / NAT-PMP)** in **Preferences → Network**, or set a fixed **Host UDP port** and forward it in your router. Some networks, such as mobile data or a company VPN, may only allow a relay.
+
+**How rooms and codes work** and **Direct or relay?** in the room panel open the matching section of the docs in your browser.
 
 ### Room chat, ready check, subtitle sharing, and Discord
 
