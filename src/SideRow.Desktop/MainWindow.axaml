@@ -296,7 +296,7 @@
             </StackPanel>
         </Grid>
       </Border>
-      <StackPanel Grid.Row="1">
+      <StackPanel x:Name="Banners" Grid.Row="1">
         <Border x:Name="UpdateBanner" IsVisible="False" Background="#292620" BorderBrush="#403526" BorderThickness="0,0,0,1" Padding="14,7">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -706,6 +706,10 @@
                         </WrapPanel>
                         <TextBlock x:Name="RoomHelp" Classes="caption"/>
                     </StackPanel>
+                    <WrapPanel>
+                        <Button x:Name="RoomsHelpButton" Classes="flat" Content="{loc:T help.roomsAndCodes}" ToolTip.Tip="{loc:T help.roomsAndCodesTip}" FontSize="11" Foreground="#A0A5AE" Padding="2,2" Margin="0,0,10,0"/>
+                        <Button x:Name="RelayHelpButton" Classes="flat" Content="{loc:T help.directVsRelay}" ToolTip.Tip="{loc:T help.directVsRelayTip}" FontSize="11" Foreground="#A0A5AE" Padding="2,2" IsVisible="False"/>
+                    </WrapPanel>
                     <StackPanel x:Name="MatchTools" IsVisible="False" Spacing="7">
                         <TextBlock x:Name="Comparison" Classes="caption"/>
                         <Button x:Name="LocateButton" Content="Load matching file" IsVisible="False"/>

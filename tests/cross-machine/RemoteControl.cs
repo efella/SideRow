@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
@@ -115,9 +116,23 @@ public partial class MainWindow
                 break;
             case "language": Localization.Loc.Instance.SetLanguage(Text("code")); break;
             case "inspector": ShowInspector(0); break;
+            case "picture": TakePicture(Text("path")); break;
             case "reset": actions.Clear(); pills.Clear(); seenRoutes.Clear(); playedAt = longestStop = 0; break;
             case "quit": Dispatcher.UIThread.Post(Close); break;
             default: throw new ArgumentException(command.ToJsonString());
+        }
+    }
+
+    /// <summary>Without the video, which the operating system draws.</summary>
+    private void TakePicture(string path)
+    {
+        foreach (var (window, name) in new (Avalonia.Visual?, string)[] { (this, "window"), (GetTopLevel(ResumeCard), "overlay") })
+        {
+            if (window == null) continue;
+            var size = window.Bounds.Size;
+            using var picture = new RenderTargetBitmap(new((int)size.Width * 2, (int)size.Height * 2), new(192, 192));
+            picture.Render(window);
+            picture.Save($"{path}-{name}.png");
         }
     }
 
@@ -131,7 +146,7 @@ public partial class MainWindow
             ["time"] = player.Time, ["playing"] = player.IsPlaying, ["paused"] = player.State == VLCState.Paused,
             ["longestStop"] = longestStop, ["actions"] = JsonSerializer.SerializeToNode(actions),
             ["pills"] = JsonSerializer.SerializeToNode(pills), ["routes"] = JsonSerializer.SerializeToNode(seenRoutes),
-            ["peer"] = peer != null, ["host"] = host, ["epoch"] = epoch, ["ready"] = ready, ["running"] = running,
+            ["peer"] = peer != null, ["host"] = host, ["epoch"] = epoch, ["ready"] = ready, ["everyoneReady"] = ready && BothReady, ["running"] = running,
             ["revision"] = revision, ["drift"] = driftMs, ["rtt"] = clock.Ping, ["match"] = MatchKind,
             ["reconnecting"] = Reconnecting, ["route"] = route, ["pill"] = PillText.Text,
             ["pillTip"] = ToolTip.GetTip(RoomButton)?.ToString() ?? "",

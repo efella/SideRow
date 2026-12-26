@@ -98,7 +98,7 @@ internal static class V1UpgradesChecks
             AutoCropState: "Auto"));
 
         Require(rows.Length == 8, "8 telemetry rows");
-        Require(rows[0].Value == "Direct P2P · 3 peers", $"path row got '{rows[0].Value}'");
+        Require(rows[0].Value == "Direct · 3 peers", $"path row got '{rows[0].Value}'");
         Require(rows[1].Value == "28 ms", $"rtt row got '{rows[1].Value}'");
         Require(rows[2].Value == "-42 ms (0.97x)", $"drift row got '{rows[2].Value}'");
         Require(rows[3].Value == "+150 ms", $"offset row got '{rows[3].Value}'");

@@ -215,6 +215,11 @@ class Pair:
         self.guest("join", code=code, local=local)
         self.guest.until("joined", lambda s: s["epoch"], 60)
 
+    def press_play(self):
+        """The host ignores the key until it has heard that every guest is ready."""
+        self.host.until("everyone ready", lambda s: s["everyoneReady"], 10)
+        self.host("toggle")
+
     def open_both(self, name, source="early.mp4", guest_source=None):
         self.host("open", path=self.on_host.place(FIXTURES / source, name))
         self.guest("open", path=self.on_guest.place(FIXTURES / (guest_source or source), name))
@@ -313,7 +318,7 @@ def drops(options):
         room.host.until("paused with a warning", lambda s: not s["playing"] and any(LOST in a for a in s["actions"]), 3)
         room.both("reconnected", lambda s: s["epoch"] and s["ready"], 25)
         require(not room.host("state")["playing"], "the host started again by itself", room.host.state)
-        room.host("toggle")
+        room.press_play()
         room.both("playing again", lambda s: s["playing"], 10)
         room.in_sync()
         notes.append(f"cut 8000 ms: paused after {waited:.1f} s")
@@ -404,7 +409,7 @@ def episodes(options):
         room.host("open", path=room.on_host.path(*third.split("/")))
         room.guest.until("next season opened by itself",
                          lambda s: "S02E01" in s["movie"] and s["ready"] and s["match"] == "Exact Match", 15)
-        room.host("toggle")
+        room.press_play()
         room.both("playing", lambda s: s["playing"] and s["time"] > 1000)
         return "same folder by name, next season's folder by content"
 
@@ -424,7 +429,7 @@ def transfer(options):
         percent = room.guest.state["percent"]
         require(25 <= percent < 100, f"started at {percent:.0f} %")
         room.both("ready", lambda s: s["ready"] and s["revision"] > 0)
-        room.host("toggle")
+        room.press_play()
         room.guest.until("watching the partial file", lambda s: s["playing"] and s["time"] > 800)
         room.host("outage", kind="cut", ms=2000)
         room.guest.until("reconnecting", lambda s: s["reconnecting"], 5)

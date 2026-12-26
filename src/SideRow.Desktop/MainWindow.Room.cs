@@ -36,6 +36,7 @@ public partial class MainWindow
         SetupTransfers();
         SetupMatching();
         SetupRoomResume();
+        SetupHelpLinks();
         SetupRoomChat();
         SetupReadyCheck();
         SetupSubtitleSharing();

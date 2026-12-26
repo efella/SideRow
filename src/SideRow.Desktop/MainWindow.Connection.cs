@@ -22,6 +22,21 @@ public partial class MainWindow
     /// <summary>In a room, including during a short interruption.</summary>
     private bool InRoom => epoch != "" || Reconnecting;
 
+    private void SetupHelpLinks()
+    {
+        RoomsHelpButton.Click += (_, _) => _ = OpenDocs(DocsLinks.RoomsAndCodes);
+        RelayHelpButton.Click += (_, _) => _ = OpenDocs(DocsLinks.DirectVsRelay);
+    }
+
+    private async Task OpenDocs(string topic)
+    {
+        var url = DocsLinks.Url(topic, Loc.Instance.CurrentLanguage);
+        bool opened;
+        try { opened = await Launcher.LaunchUriAsync(url); }
+        catch (Exception) { opened = false; }
+        if (!opened && !closed) Notice(Loc.Instance.Format("help.openFailed", ("url", url)));
+    }
+
     private void WatchLinks(long now)
     {
         if (!host)
@@ -171,7 +186,8 @@ public partial class MainWindow
     {
         "Direct" => Loc.Instance["room.pathDirect"],
         "Relay" => Loc.Instance["room.pathRelay"],
-        "Mixed" => Loc.Instance["room.pathMixed"],
+        // The second is what a transfer calls it.
+        "Mixed" or "Direct + Relay" => Loc.Instance["room.pathMixed"],
         _ => Loc.Instance["room.connecting"]
     };
 

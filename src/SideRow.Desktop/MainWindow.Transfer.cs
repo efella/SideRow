@@ -462,7 +462,7 @@ public partial class MainWindow
         CancelTransferButton.Content=state switch {"received"=>"Done","incoming"=>"Decline",_=>"Cancel"};
         RelayButton.IsVisible=AlwaysRelayButton.IsVisible=next.CanRelay && !prefs.AutoAllowRelayTransfers;
         RouteBadge.IsVisible=!idle && state!="received" && next.Route is "Direct" or "Relay" or "Direct + Relay";
-        RouteLabel.Text=next.Route;
+        RouteLabel.Text=RouteName(next.Route);
         OpenTransferButton.IsVisible=state=="received" && next.Count==0 && preview?.Id!=next.Id;
         IncludeSubs.IsVisible=idle || (incoming && next.Subs>0);
         IncludeSubs.Content=incoming ? $"Receive subtitles ({next.Subs})" : "Include subtitles";

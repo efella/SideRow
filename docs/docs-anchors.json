@@ -1,0 +1,41 @@
+{
+  "$comment": "Help links shared by the app and the docs site. The app embeds this file and opens baseUrl#anchor. When the docs are translated, add the language to 'locales' with the path of its docs page, and to a topic's 'translations' with its heading and, if the anchor changes, its slug. The app uses a translated page only for topics listed there and falls back to English for the rest. Published anchors must keep working: list an old one in 'aliases' after a rename.",
+  "version": 1,
+  "baseUrl": "https://siderow.efella.dev/docs",
+  "defaultLocale": "en",
+  "locales": {
+    "en": { "path": "" }
+  },
+  "topics": {
+    "rooms-and-codes": {
+      "anchor": "rooms-and-codes",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.roomsAndCodes",
+      "tipKey": "help.roomsAndCodesTip",
+      "title": "Rooms and codes",
+      "covers": [
+        "12-character room codes that change every hour",
+        "SR1- direct codes for when the lookup fails",
+        "Host approval before someone joins",
+        "Resuming the host's saved position for everyone in the room",
+        "Opening the next episode from the folders around the file a guest opened"
+      ],
+      "translations": {}
+    },
+    "direct-vs-relay": {
+      "anchor": "direct-vs-relay",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.directVsRelay",
+      "tipKey": "help.directVsRelayTip",
+      "title": "Direct and relay connections",
+      "covers": [
+        "How a connection starts on a relay and moves to a direct path",
+        "Router and firewall settings that help a direct connection",
+        "The 5 seconds SideRow keeps playing while a dropped connection comes back"
+      ],
+      "translations": {}
+    }
+  }
+}

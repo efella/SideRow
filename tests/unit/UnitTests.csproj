@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app's own source files without its window, so these run anywhere in seconds. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <AppSource>../../src/SideRow.Desktop/</AppSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppFile Include="AppPreferences.cs;DocsLinks.cs;DownloadOrganizer.cs;Episode.cs;EpisodeFlow.cs;LibraryService.cs;MediaIdentity.cs;NearbyEpisodes.cs;PlaybackHistory.cs;ReconnectGrace.cs;SeasonScanner.cs;SeriesDetailLogic.cs;TimelineSync.cs;Localization/Loc.cs;Localization/LocaleInfo.cs;Tools/EmbeddedSubtitleRegistry.cs;Tools/EpisodeEmbedQueue.cs;Tools/MediaReplacement.cs;Tools/ReplacementJournal.cs" />
+    <Compile Include="@(AppFile->'$(AppSource)%(Identity)')" LinkBase="App" />
+    <Compile Include="$(AppSource)Tools/Dependency*.cs;$(AppSource)Tools/SubbsClient*.cs;$(AppSource)Tools/MuxCoordinator*.cs" Exclude="$(AppSource)Tools/DependencyPanel*.cs" LinkBase="App" />
+    <Compile Include="$(AppSource)Platform/*.cs" Exclude="$(AppSource)Platform/WindowsFocus.cs" LinkBase="App" />
+    <EmbeddedResource Include="$(AppSource)Localization/locales/*.json" LogicalName="SideRow.Desktop.Localization.locales.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/docs-anchors.json" LogicalName="docs-anchors.json" />
+    <PackageReference Include="Avalonia" Version="11.3.13" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

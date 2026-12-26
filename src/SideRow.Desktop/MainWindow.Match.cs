@@ -374,7 +374,7 @@ public partial class MainWindow
         }
         var state=MatchKind;
         var connected=InRoom;
-        PeerMetrics.IsVisible=HashStatus.IsVisible=connected;
+        PeerMetrics.IsVisible=HashStatus.IsVisible=RelayHelpButton.IsVisible=connected;
         PeerMetrics.Text=$"RTT {ping}  Drift {drift}";
         PeerMetrics.Foreground=correction?Brushes.Goldenrod:Brushes.LightGray;
         HashStatus.Text=state;

@@ -44,7 +44,7 @@ public partial class MainWindow
         if (offeredPosition > 0 && Duration > 0 && (offeredPosition >= Duration || running && player.Time > ResumeOfferMs))
             offeredPosition = 0;
         var show = offeredPosition > 0 && Duration > 0 && Video.IsVisible && !browser.IsVisible && !miniPlayer;
-        if (show && !ResumeCard.IsVisible)
+        if (show)
         {
             ResumeTitle.Text = Display(MediaName);
             ResumeForEveryone.Content = Loc.Instance.Format("room.resumeForEveryone",

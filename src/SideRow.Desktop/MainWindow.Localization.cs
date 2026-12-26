@@ -25,10 +25,11 @@ public partial class MainWindow
     private void ApplyFlowDirection()
     {
         var dir = Loc.Instance.FlowDirection;
-        FlowDirection = dir;
-        Overlay.FlowDirection = dir;
-        if (OverlayWindow is { } surface && surface != this)
-            surface.FlowDirection = dir;
+        // The window itself is never mirrored. The video is drawn by the operating system, which does
+        // not follow the mirroring: the video would cover the side panel and the overlay would open
+        // beside it. The parts around the video are mirrored one by one instead.
+        foreach (var part in new Control[] { Header, Banners, EmptyState, Inspector, Controls, Overlay })
+            part.FlowDirection = dir;
         // Explicitly lock LTR for timelines, timecodes, volume/EQ controls, invite codes, Mbps values, and telemetry numeric column.
         InviteBox.FlowDirection = FlowDirection.LeftToRight;
         DirectCodeBox.FlowDirection = FlowDirection.LeftToRight;

@@ -76,6 +76,8 @@ internal static class NearbyEpisodes
     private static bool HasToken(string file, string token) =>
         Episode.Parse(file).Token == token || Episode.Parse(Path.GetFileName(file)).Token == token;
 
-    private static string Show(string name) =>
-        name.Length == 0 ? "" : SeasonScanner.NormalizeStem(Episode.Parse(name).Series);
+    // Titles from the host read "Show — S01E02", so punctuation and spaces do not count.
+    private static string Show(string name) => name.Length == 0 ? "" :
+        string.Concat(SeasonScanner.NormalizeStem(Episode.Parse(name).Series)
+            .Where(c => !char.IsPunctuation(c) && !char.IsWhiteSpace(c)));
 }
