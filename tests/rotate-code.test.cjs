@@ -2,6 +2,8 @@
 // Real peers over loopback: rotating the room code must not lock out people who are already in.
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const os=require('node:os');
 const path=require('node:path');
 const readline=require('node:readline');
 const {spawn}=require('node:child_process');
@@ -15,6 +17,7 @@ const alpn=[...Buffer.from('siderow/1')];
 function peer(t,opts) {
   const child=spawn(process.execPath,[peerScript],{stdio:['pipe','pipe','inherit']});
   t.after(()=>child.kill());
+  child.stdin.on('error',()=>{}); // a keep-alive ping can race with the process closing
   const events=[];
   let epoch;
   const send=cmd=>child.stdin.writable && child.stdin.write(JSON.stringify(cmd)+'\n');
@@ -41,7 +44,7 @@ const parse=code=>JSON.parse(Buffer.from(code.slice(4),'base64url').toString());
 
 // A guest that never gives up, unlike the bundled peer, so the host has to enforce its own rules.
 async function rawGuest(t,code) {
-  const {room,key,addrs}=parse(code);
+  const {room,addrs}=parse(code);
   const builder=Endpoint.builder();
   builder.applyMinimal();
   builder.relayMode(RelayMode.disabled());
@@ -55,7 +58,8 @@ async function rawGuest(t,code) {
     return send.writeAll([...head,...data]);
   };
   const read=async recv=>JSON.parse(Buffer.from(await recv.readExact(Buffer.from(await recv.readExact(4)).readUInt32BE())).toString());
-  async function join() {
+  async function join(invite=code) {
+    const {key}=parse(invite);
     let conn;
     try {
       conn=await endpoint.connect(new EndpointAddr(EndpointId.fromString(room),null,addrs),alpn);
@@ -128,4 +132,48 @@ test('approval carries over a rotation but a kick still blocks',{timeout:60000},
   await host.wait('left');
   assert.equal(await guest.join(),null,'kicked guest stays out');
   assert(!host.events.some(e=>e.event==='joined'));
+});
+
+test('a kick sticks when the guest has already dropped out',{timeout:60000},async t=>{
+  const host=peer(t,{name:'Host',host:true,knockToJoin:false});
+  const oldCode=await host.wait('invite');
+  const guest=await rawGuest(t,oldCode),friend=await rawGuest(t,oldCode);
+  for(const g of [guest,friend]) {
+    assert(await g.join());
+    await host.wait('joined',v=>v.peerId===g.id);
+  }
+  await rotate(host,oldCode);
+  for(const g of [guest,friend]) {
+    host.send({op:'drop',peerId:g.id});
+    await host.wait('left',v=>v===g.id);
+  }
+  host.send({op:'kick',peerId:guest.id});
+  // Commands run in order, so a reply to this one means the kick has been handled.
+  host.send({op:'renewInvite'});
+  const code=await host.wait('invite');
+  assert.equal(await guest.join(),null,'kicked guest cannot reconnect');
+  assert.equal(await guest.join(code),null,'or use the current code');
+  assert(await friend.join(),'a guest who was not kicked still can');
+  assert.equal((await host.wait('joined')).peerId,friend.id);
+  assert(!host.events.some(e=>e.event==='joined'));
+});
+
+test('kicking a dropped guest also ends their paused transfer',{timeout:60000},async t=>{
+  const folder=await fs.mkdtemp(path.join(os.tmpdir(),'siderow-kick-'));
+  t.after(()=>fs.rm(folder,{recursive:true,force:true}));
+  const movie=path.join(folder,'movie.mkv');
+  await fs.writeFile(movie,randomBytes(200000));
+  const host=peer(t,{name:'Host',host:true,knockToJoin:false});
+  const guest=peer(t,{name:'Guest',code:await host.wait('invite')});
+  const {peerId}=await host.wait('joined');
+  host.send({op:'transfer',action:'offer',paths:[movie]});
+  await guest.wait('transfer',v=>v.state==='incoming');
+  host.send({op:'drop',peerId});
+  await host.wait('left',v=>v===peerId);
+  await host.wait('transfer',v=>v.state==='waiting');
+  host.send({op:'kick',peerId});
+  await host.wait('transfer',v=>v.state==='idle');
+  // The bundled guest retries on its own about once a second.
+  await sleep(4000);
+  assert(!host.events.some(e=>e.event==='joined'),'automatic retries stay blocked');
 });

@@ -5,6 +5,7 @@ All notable changes to SideRow are documented in this file.
 ## [Unreleased]
 
 - Fixed guests being blocked from the room when their connection dropped after the host used **Rotate code**. They now reconnect on their own.
+- Fixed **Kick** doing nothing when the guest's connection had just dropped. They are now blocked and can't reconnect.
 
 ## [1.0.0]
 

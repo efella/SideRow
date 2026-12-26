@@ -11,6 +11,7 @@ const children=[];
 function peer(name,code) {
   const child=spawn(process.execPath,['native/peer/peer.cjs'],{stdio:['pipe','pipe','inherit']});
   children.push(child);
+  child.stdin.on('error',()=>{}); // a keep-alive ping can race with the process closing
   const events=[];
   let epoch,id;
   const send=cmd=>child.stdin.writable && child.stdin.write(JSON.stringify(cmd)+'\n');

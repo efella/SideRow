@@ -646,10 +646,17 @@ if (require.main === module) {
     } else if(cmd.op==='drop') {
       for(const s of sessions.values()) if(!cmd.peerId || s.remote===cmd.peerId) close(s.conn);
     } else if(host && cmd.op==='kick') {
-      const s=sessions.get(cmd.peerId);
-      if(!s) return;
-      blocked.add(s.remote);approved.delete(s.remote);
-      links.get(s.remote)?.bulk.cancel();
+      const id=cmd.peerId;
+      if(typeof id!=='string' || !/^[0-9a-f]{64}$/.test(id) || id===room) return;
+      // Block first: the guest may have dropped out just before the kick and be about to reconnect.
+      blocked.add(id);approved.delete(id);
+      pending.get(id)?.resolve(false);
+      const s=sessions.get(id),link=links.get(id);
+      link?.bulk.cancel();
+      if(!s) {
+        if(!link?.bulk.busy) links.delete(id);
+        return;
+      }
       queue(s,{epoch:s.epoch,kicked:true});
       setTimeout(()=>close(s.conn),80);
     } else if(host && cmd.op==='permissions') {
