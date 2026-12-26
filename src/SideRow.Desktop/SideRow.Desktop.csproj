@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <DefineConstants Condition="'$(HostedMacTest)' == 'true'">$(DefineConstants);HOSTED_MAC_TEST</DefineConstants>
     <ApplicationIcon>Assets\SideRow.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
@@ -8,12 +8,25 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(RuntimeIdentifiers)' != '' And !$([System.String]::Copy('$(RuntimeIdentifiers)').Contains(';'))">$(RuntimeIdentifiers)</RuntimeIdentifier>
     <NuGetLockFilePath Condition="'$(RuntimeIdentifier)' != ''">packages.$(RuntimeIdentifier).lock.json</NuGetLockFilePath>
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
     <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- The room engine from packaging/Build-PeerCore.ps1 or build-peer-core.sh. PeerTestHooks picks the
+         build that can cut connections on command, which only the cross-machine tests use. -->
+    <PeerLibraryName Condition="$([MSBuild]::IsOSPlatform('Windows'))">siderow_peer.dll</PeerLibraryName>
+    <PeerLibraryName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libsiderow_peer.dylib</PeerLibraryName>
+    <PeerLibraryName Condition="$([MSBuild]::IsOSPlatform('Linux'))">libsiderow_peer.so</PeerLibraryName>
+    <PeerLibrary>$(MSBuildThisFileDirectory)../../bin/$(PeerLibraryName)</PeerLibrary>
+    <PeerLibrary Condition="'$(PeerTestHooks)' == 'true'">$(MSBuildThisFileDirectory)../../bin/test-hooks/$(PeerLibraryName)</PeerLibrary>
+  </PropertyGroup>
+  <Target Name="CheckPeerLibrary" BeforeTargets="Build;PrepareForPublish">
+    <Warning Condition="!Exists('$(PeerLibrary)')" Text="Rooms will not start in this build: $(PeerLibraryName) is missing. Run packaging/Build-PeerCore.ps1 on Windows or packaging/build-peer-core.sh on macOS and Linux." />
+  </Target>
   <PropertyGroup Condition="'$(MuxUiTest)' == 'true'">
     <StartupObject>SideRow.Desktop.MuxUiChecks</StartupObject>
     <OutputType>Exe</OutputType>
@@ -23,6 +36,7 @@
     <EmbeddedResource Include="Localization\locales\*.json" />
     <Compile Include="../../tests/WindowsIconCheck.cs;../../tests/MacIconCheck.cs" Condition="'$(SmokeTest)' == 'true' Or '$(MuxUiTest)' == 'true'" />
     <Compile Include="../../tests/mux/MuxUiChecks.cs" Condition="'$(MuxUiTest)' == 'true'" />
+    <None Include="$(PeerLibrary)" Condition="Exists('$(PeerLibrary)')" Link="$(PeerLibraryName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../bin/subbs-core" Condition="(!$([MSBuild]::IsOSPlatform('Windows'))) And Exists('../../bin/subbs-core')" Link="bin/subbs-core" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../bin/subbs-core.exe" Condition="Exists('../../bin/subbs-core.exe')" Link="bin/subbs-core.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="../../tests/HostedMacVideo.cs" Condition="'$(HostedMacTest)' == 'true'" />
@@ -31,6 +45,7 @@
     <Compile Include="../../tests/mux/EmbedTransferSmoke.cs" Condition="'$(EmbedTest)' == 'true'" />
     <Compile Include="../../tests/GroupSmoke.cs" Condition="'$(GroupTest)' == 'true'" />
     <Compile Include="../../tests/RoomSmoke.cs" Condition="'$(RoomTest)' == 'true'" />
+    <Compile Include="../../tests/cross-machine/RemoteControl.cs" Condition="'$(RemoteTest)' == 'true'" />
     <Compile Include="../../tests/SeasonSmoke.cs" Condition="'$(SeasonTest)' == 'true'" />
     <Compile Include="../../tests/EarlySmoke.cs" Condition="'$(EarlyTest)' == 'true'" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />

@@ -502,7 +502,7 @@ public partial class MainWindow : Window
             ?.FocusManager?.GetFocusedElement();
         if (PlaybackBlocked(e.Source, focus, PopupOpen || !IsEffectivelyEnabled)) return;
         if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter &&
-            loaded && Video.IsVisible && !browser.IsVisible && !miniPlayer && epoch != "" &&
+            loaded && Video.IsVisible && !browser.IsVisible && !miniPlayer && InRoom &&
             !InsideInteractiveControl(e.Source) && !InsideInteractiveControl(focus) &&
             !OwnedWindows.Any(w => w != OverlayWindow && w.IsVisible))
         {
@@ -778,6 +778,7 @@ public partial class MainWindow : Window
     private void Seek(long ms, bool recordHistory = true)
     {
         resumePosition=false;
+        offeredPosition=0;
         var target = Math.Clamp(ms, 0, Math.Max(0, Duration - 1));
         if (recordHistory && loaded && Duration > 0 && (peer == null || (ready && BothReady && CanControl)))
         {

@@ -229,7 +229,7 @@ public partial class MainWindow
     {
         if ((uint)i >= queue.Length) return "";
         if (peer == null) return queue[i].Available ? "" : "Unavailable";
-        if (epoch == "") return "Waiting";
+        if (!InRoom) return "Waiting";
         var flow = Flow(i);
         return flow.Stage switch
         {

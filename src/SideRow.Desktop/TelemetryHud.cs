@@ -32,13 +32,7 @@ internal static class TelemetryHudFormatter
         var inv = CultureInfo.InvariantCulture;
         var pathValue = !s.Connected
             ? "Offline"
-            : s.ConnectionPath switch
-            {
-                "Direct" => "Direct P2P",
-                "Relayed" or "Relay" => "Relay",
-                "Direct + Relay" => "Direct + Relay",
-                _ => string.IsNullOrWhiteSpace(s.ConnectionPath) ? "Connecting" : s.ConnectionPath
-            };
+            : s.ConnectionPath;
 
         var peersValue = s.Connected ? $"{Math.Max(1, s.PeerCount)} peers" : "1 (local)";
         var rttValue = s.Connected ? $"{s.RttMs.ToString(inv)} ms" : "—";

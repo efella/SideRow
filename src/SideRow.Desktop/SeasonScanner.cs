@@ -192,7 +192,7 @@ internal static class SeasonScanner
         !MediaReplacement.Staging(path) &&
         VideoExtensions.Contains(Path.GetExtension(path));
 
-    private static string[] EnumerateSubdirectories(string dir)
+    internal static string[] EnumerateSubdirectories(string dir)
     {
         try
         {
@@ -205,7 +205,7 @@ internal static class SeasonScanner
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    private static string[] EnumerateVideos(string dir)
+    internal static string[] EnumerateVideos(string dir)
     {
         try
         {

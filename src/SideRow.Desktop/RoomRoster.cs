@@ -13,7 +13,10 @@ public partial class MainWindow
     {
         public TimelineSync Clock=new();
         public Frame? Media;
-        public long Sequence, Heard=Now;
+        public long Sequence, Heard=Now, ClockFrom;
+        public readonly ReconnectGrace Link=new();
+        // Gone: the connection closed, but the guest may still come back.
+        public bool Gone, Kicked;
         // A late joiner participates in playback gating only after matching.
         public bool Admitted, Buffering;
         public int Offset;
@@ -37,6 +40,9 @@ public partial class MainWindow
     {
         var list=value.GetProperty("members").Deserialize<Member[]>(JsonSerializerOptions.Web);
         if(list is not {Length:>0 and <=16} || list.Any(m=>m?.PeerId is not {Length:64} || m.Name is not {Length:<=64} || m.Available==null)) return;
+        // During a short interruption the list stays as it was, so names and Kick remain in place.
+        if(!host && link.Waiting && list.Length<members.Length) return;
+        if(host) list=[..list,..members.Where(m=>guests.TryGetValue(m.PeerId,out var g) && g.Gone && list.All(x=>x.PeerId!=m.PeerId))];
         hostOnly=value.GetProperty("hostOnly").GetBoolean();
         if (value.TryGetProperty("timelineOnly", out var toEl))
             timelineOnly = toEl.GetBoolean();
@@ -65,12 +71,14 @@ public partial class MainWindow
             if(host && m.Role=="guest")
             {
                 var kick=new Button{Content="Kick",Focusable=false};
-                kick.Click+=(_,_)=>peer?.Send(new {op="kick",peerId=m.PeerId});
+                kick.Click+=(_,_)=>Kick(m.PeerId);
                 DockPanel.SetDock(kick,Dock.Right);
                 row.Children.Add(kick);
             }
             var readyBadge = ReadyBadgeForMember(m.PeerId);
-            row.Children.Add(new TextBlock{Text=$"{m.Name} · {(m.Role=="host"?"Host":m.MatchTier)}{(m.Ready?" ✓":"")}{readyBadge}\n{m.RttMs} ms RTT · {m.OffsetMs:+0;-0;0} ms"+(m.TransferProgress>0?$" · {m.TransferProgress}%":""),
+            var away = guests.TryGetValue(m.PeerId,out var guest) && guest.Gone;
+            var link = away ? Localization.Loc.Instance["room.reconnecting"] : $"{(routes.TryGetValue(m.PeerId,out var state)?RouteName(state)+" · ":"")}{m.RttMs} ms RTT · {m.OffsetMs:+0;-0;0} ms";
+            row.Children.Add(new TextBlock{Text=$"{m.Name} · {(m.Role=="host"?"Host":m.MatchTier)}{(m.Ready?" ✓":"")}{readyBadge}\n{link}"+(m.TransferProgress>0?$" · {m.TransferProgress}%":""),
                 TextTrimming=TextTrimming.CharacterEllipsis,FontSize=12});
             MemberRows.Children.Add(row);
         }
@@ -102,6 +110,7 @@ public partial class MainWindow
         stats[selfId]=new {ready=identity.Length==64 && Duration>0,matchTier="Host",available=string.Concat(queue.Take(128).Select(x=>x.Available?'1':'0'))};
         foreach(var (id,g) in guests)
         {
+            if(g.Gone) continue;
             var matched=Matched(g);
             if(matched) g.Admitted=true;
             stats[id]=new {ready=matched,matchTier=Tier(g),rttMs=g.Clock.Ping,offsetMs=g.Offset,
@@ -122,6 +131,7 @@ public partial class MainWindow
         reactionRateLimiter.Remove(id);
         bool primary=guests.Keys.FirstOrDefault()==id;
         if(!guests.Remove(id,out var g)) return;
+        if(members.Any(m=>m.PeerId==id)) { members=members.Where(m=>m.PeerId!=id).ToArray(); RenderMembers(); }
         OnGuestDepartedReadyCheck(id);
         UpdateReadyCheckUi();
         UpdateShareSubtitleUi();

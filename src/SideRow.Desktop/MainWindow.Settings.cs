@@ -132,7 +132,7 @@ public partial class MainWindow
             ? $"{prefs.UploadLimitMbps} Mbps"
             : prefs.Limit == 0 ? "Unlimited" : $"{prefs.Limit:0.##} MiB/s";
         OptionsSummary.Text=$"Subs {(prefs.IncludeSubs?"on":"off")} · {cap} · Early {(prefs.Early?prefs.Threshold+"%":"off")}";
-        UploadCapBadge.IsVisible = prefs.UploadLimitMbps > 0 && epoch != "";
+        UploadCapBadge.IsVisible = prefs.UploadLimitMbps > 0 && InRoom;
         UploadCapBadgeText.Text = prefs.UploadLimitMbps > 0 ? $"{prefs.UploadLimitMbps} Mbps" : "";
     }
 

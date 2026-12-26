@@ -179,7 +179,7 @@ public partial class MainWindow
 
     private void RefreshReactionStripVisibility()
     {
-        var show = loaded && epoch != "" && Video.IsVisible && !miniPlayer && !browser.IsVisible &&
+        var show = loaded && InRoom && Video.IsVisible && !miniPlayer && !browser.IsVisible &&
                    (FloatingBar.IsVisible || WindowState != WindowState.FullScreen && !minimal);
         QuickReactionStripHost.IsVisible = show;
     }

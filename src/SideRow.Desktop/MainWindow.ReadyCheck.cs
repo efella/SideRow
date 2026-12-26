@@ -235,9 +235,9 @@ public partial class MainWindow
 
     private void UpdateReadyCheckUi()
     {
-        var connected = epoch != "";
+        var connected = InRoom;
         ReadyCheckButton.IsVisible = host && connected;
-        ReadyCheckButton.IsEnabled = host && connected && guests.Count > 0;
+        ReadyCheckButton.IsEnabled = host && epoch != "" && guests.Count > 0;
         ReadyCheckButton.Content = readyCheck.Active
             ? Localization.Loc.Instance["room.cancelReadyCheck"]
             : Localization.Loc.Instance["room.readyCheck"];

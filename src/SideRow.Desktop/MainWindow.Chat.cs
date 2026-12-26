@@ -118,7 +118,7 @@ public partial class MainWindow
 
     private void OpenChatInput()
     {
-        if (closed || !loaded || !Video.IsVisible || browser.IsVisible || miniPlayer || epoch == "")
+        if (closed || !loaded || !Video.IsVisible || browser.IsVisible || miniPlayer || !InRoom)
             return;
         chatInputOpen = true;
         ChatInputBar.IsVisible = true;
@@ -145,7 +145,8 @@ public partial class MainWindow
 
     private void SendRoomChat(string rawText, bool isPing = false)
     {
-        if (epoch == "" || peer == null) return;
+        if (peer == null) return;
+        if (epoch == "") { if (Reconnecting) Notice(Localization.Loc.Instance["room.reconnecting"]); return; }
         var text = RoomChat.SanitizeText(rawText);
         if (text.Length == 0) return;
         var nowMono = Now;
@@ -236,7 +237,7 @@ public partial class MainWindow
         if (closed) return;
         PlaceChatOverlay();
 
-        var allowFeed = epoch != "" && loaded && Video.IsVisible && !miniPlayer && !browser.IsVisible && prefs.ShowRoomChatOverlay;
+        var allowFeed = InRoom && loaded && Video.IsVisible && !miniPlayer && !browser.IsVisible && prefs.ShowRoomChatOverlay;
         var recent = allowFeed ? chatLog.RecentForOverlay(Now) : [];
 
         if (!allowFeed)
@@ -245,7 +246,7 @@ public partial class MainWindow
                 ChatFeedPanel.Children.Clear();
             chatOverlayCount = 0;
             chatOverlaySignature = -1;
-            ChatOverlayHost.IsVisible = chatInputOpen && epoch != "" && loaded && Video.IsVisible && !miniPlayer && !browser.IsVisible;
+            ChatOverlayHost.IsVisible = chatInputOpen && InRoom && loaded && Video.IsVisible && !miniPlayer && !browser.IsVisible;
             return;
         }
 

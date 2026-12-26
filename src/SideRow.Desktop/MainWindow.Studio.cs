@@ -78,7 +78,7 @@ public partial class MainWindow
     {
         if(!Inspector.IsVisible) ToggleInspector();
         Pages.SelectedIndex=page;
-        if(page==0 && epoch!="")
+        if(page==0 && InRoom)
         {
             TransferPanel.IsVisible=true;
             ShowTransfer(transfer);
@@ -240,10 +240,10 @@ public partial class MainWindow
         if(FloatingBar.IsVisible) UpdateBar(Hud);
         if(miniPlayer) UpdateMiniBarControls();
         WindowCaption.Text=loaded ? Display(MediaName) : "";
-        bool connected=epoch!="";
-        PillText.Text=connected && Group ? ReadySummary : connected && Inspector.IsVisible && Pages.SelectedIndex==0 ? path : connected?$"{path} · {clock.Ping} ms":peer==null?Localization.Loc.Instance["room.watchTogether"]:Localization.Loc.Instance["room.connecting"];
-        LinkDot.Fill=connected?(holding || !ready ? Brushes.Goldenrod:Brushes.MediumSeaGreen):
-            peer==null?Brushes.Gray:Brushes.Goldenrod;
+        bool connected=InRoom;
+        PillText.Text=PillLabel();
+        LinkDot.Fill=LinkBrush();
+        ToolTip.SetTip(RoomButton,RouteTip is {Length:>0} tip?tip:null);
         string drift=driftMs is long d?$"{d:+0;-0;0} ms":"—";
         string ping=connected?$"{clock.Ping} ms":"—";
         UpdateMatchUi(ping,drift);

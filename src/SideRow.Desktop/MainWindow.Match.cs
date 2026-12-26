@@ -123,10 +123,10 @@ public partial class MainWindow
             var item=await StorageProvider.TryGetFileFromPathAsync(file);
             var queued = QueueIndexForFile(file);
             if (automatic && (host || running || scheduled != null || finishingEpisode || player.IsPlaying ||
-                operations.Busy || browser.IsVisible || remoteToken != Episode.Parse(file).Token ||
-                !EpisodeFlow.CanAutoOpenLocated(ActiveSeasonTransfer, queued >= 0))) return;
+                operations.Busy || browser.IsVisible || !IsNearby(file) && remoteToken != Episode.Parse(file).Token ||
+                !CanAutoOpen(file))) return;
             if (!closed && generation == operations.Generation && session == epoch && item != null &&
-                key == remoteQuick && episodeLookup.Matches(file, key) && MatchKind != "Exact Match")
+                key == remoteQuick && (IsNearby(file) || episodeLookup.Matches(file, key)) && MatchKind != "Exact Match")
             {
                 if (queued >= 0) SwitchHere(queued, false);
                 else OpenFiles([item]);
@@ -202,17 +202,66 @@ public partial class MainWindow
             return;
         }
         if (matchingFile != "" && (prefs.AutoFollow || !loaded || !ready || player.State == LibVLCSharp.Shared.VLCState.Ended)
-            && EpisodeFlow.CanAutoOpenLocated(ActiveSeasonTransfer, QueueIndexForFile(matchingFile) >= 0)
-            && episodeLookup.Matches(matchingFile, remoteQuick)
-            && Matches(matchingFile, remoteQuick, remoteQuick, true))
+            && CanAutoOpen(matchingFile)
+            && (IsNearby(matchingFile) ? !active && CanOpenNearby() : episodeLookup.Matches(matchingFile, remoteQuick)
+            && Matches(matchingFile, remoteQuick, remoteQuick, true)))
             _ = LoadLocated(matchingFile, automatic: true);
+    }
+
+    // A file next to one this viewer opened in the room: its host title, and the last search and result.
+    private string matchedFile="",matchedTitle="",nearbyKey="";
+    private NearbyEpisode? nearby;
+
+    private bool IsNearby(string file) => nearby?.Path == file;
+    // Without identical content the name decides, so never replace the same episode the viewer opened.
+    private bool CanOpenNearby() => nearby!.Identical || !loaded || Episode.Parse(MediaName).Token != remoteToken;
+
+    // Opening one file queues its whole folder, so a nearby episode is often in the queue already.
+    // LoadLocated then switches to it there and keeps the queue.
+    private bool CanAutoOpen(string file) =>
+        EpisodeFlow.CanAutoOpenLocated(ActiveSeasonTransfer, !IsNearby(file) && QueueIndexForFile(file) >= 0);
+
+    private void RememberMatchedFile()
+    {
+        if (movie != "") (matchedFile, matchedTitle) = (movie, remoteTitle);
+    }
+
+    private void ForgetNearby()
+    {
+        matchedFile = matchedTitle = nearbyKey = "";
+        nearby = null;
+    }
+
+    /// <summary>Returns the finished search for this episode, or starts it. Folders can be on a slow
+    /// or sleeping drive, so the disk is never touched on the UI thread.</summary>
+    private string? FindNearby(LocalEpisodeQuery query)
+    {
+        var opened = movie != "" ? movie : matchedFile;
+        if (host || opened == "" || query.EpisodeToken == "") return null;
+        var key = $"{query.Fingerprint}|{query.EpisodeToken}|{opened}";
+        if (key == nearbyKey) return nearby != null && CanOpenNearby() ? nearby.Path : null;
+        nearbyKey = key;
+        nearby = null;
+        _ = Search(opened == matchedFile ? matchedTitle : "");
+        return null;
+
+        async Task Search(string title)
+        {
+            NearbyEpisode? found = null;
+            try { found = await Task.Run(() => NearbyEpisodes.FindAsync(query, opened, title, indexCancel.Token)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { }
+            if (closed || key != nearbyKey || found == null) return;
+            nearby = found;
+            Locate();
+        }
     }
 
     private void Locate()
     {
         matchingFile="";
         if (timelineOnly || IsUrlPlayback || remoteQuick.Length != 64 || MatchKind == "Exact Match") return;
-        var found = episodeLookup.Find(new LocalEpisodeQuery(remoteQuick, remoteToken, remoteTitle));
+        var query = new LocalEpisodeQuery(remoteQuick, remoteToken, remoteTitle);
+        var found = episodeLookup.Find(query) ?? FindNearby(query);
         if(found==null || found==movie) return;
         matchingFile=found;
         if(lastLocated==remoteQuick) return;
@@ -324,7 +373,7 @@ public partial class MainWindow
             else Send(new("offset",Hash:identity,Target:remoteHash,Offset:offsetMs));
         }
         var state=MatchKind;
-        var connected=epoch!="";
+        var connected=InRoom;
         PeerMetrics.IsVisible=HashStatus.IsVisible=connected;
         PeerMetrics.Text=$"RTT {ping}  Drift {drift}";
         PeerMetrics.Foreground=correction?Brushes.Goldenrod:Brushes.LightGray;

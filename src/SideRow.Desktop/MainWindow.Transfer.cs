@@ -30,7 +30,7 @@ public partial class MainWindow
 
     private void UpdateShareSubtitleUi()
     {
-        var connected = epoch != "";
+        var connected = InRoom;
         var allowed = CanShareSubtitle;
         ShareSubtitleButton.IsVisible = connected;
         ShareSubtitleButton.IsEnabled = allowed;
@@ -363,7 +363,7 @@ public partial class MainWindow
             if (closed || transfer!=current) return;
             OpenFiles(files);
             ShowTransfer(new());
-            TransferPanel.IsVisible = epoch!="";
+            TransferPanel.IsVisible = InRoom;
         }
         catch (Exception) { TransferInfo.Text = "Could not open the saved files. Check the download folder."; }
     }

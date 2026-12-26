@@ -382,6 +382,15 @@
                     <Border x:Name="OsdBox" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,20" Padding="12,6" Background="#DE1E1E1E" CornerRadius="3" IsHitTestVisible="False">
                         <TextBlock x:Name="OsdText"/>
                     </Border>
+                    <Border x:Name="ResumeCard" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="14,42,14,14" Padding="12,10" Background="#F01E1E1E" BorderBrush="#383838" BorderThickness="1" CornerRadius="6" MaxWidth="420">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="ResumeTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <WrapPanel>
+                                <Button x:Name="ResumeForEveryone" Classes="primary" Focusable="False" Margin="0,0,6,4"/>
+                                <Button x:Name="StartFromBeginning" Content="{loc:T room.startFromBeginning}" Classes="ghost" Focusable="False" Margin="0,0,0,4"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                     <Border x:Name="DiscordToast" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="14,42,14,14" Padding="12,8" Background="#F0232634" BorderBrush="#485175" BorderThickness="1" CornerRadius="6" MaxWidth="380">
                         <StackPanel Spacing="8">
                             <TextBlock x:Name="DiscordToastMessage" FontWeight="SemiBold" TextWrapping="Wrap"/>

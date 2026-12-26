@@ -1,35 +1,24 @@
-using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Avalonia.Threading;
 
 namespace SideRow.Desktop;
 
+/// <summary>One room. Commands go to the engine as JSON; its events come back on the UI thread.</summary>
 internal sealed class RoomPeer : IDisposable
 {
-    private readonly Process process;
-    private readonly Channel<string> output = Channel.CreateBounded<string>(128);
+    private readonly PeerEngine engine;
+    // Large enough for several minutes of events, so it only fills up if the UI thread is stuck.
+    private readonly Channel<(string Name, JsonElement Value)> events =
+        Channel.CreateBounded<(string, JsonElement)>(new BoundedChannelOptions(4096) { SingleReader = true });
     private bool disposed;
     private readonly Action<string, JsonElement> callback;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public RoomPeer(bool host, string code, string relay, bool local, AppPreferences prefs, Action<string, JsonElement> receive, bool overrideAutoPort = false)
     {
         callback = receive;
-        string dir = Path.Combine(AppContext.BaseDirectory, "peer");
-        var start = new ProcessStartInfo(Path.Combine(dir, OperatingSystem.IsWindows() ? "node.exe" : "node"))
-        {
-            WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true,
-            StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8
-        };
-        start.Environment.Remove("NODE_OPTIONS");
-        start.Environment.Remove("NODE_PATH");
-        start.Environment.Remove("NAPI_RS_NATIVE_LIBRARY_PATH");
-        start.ArgumentList.Add("peer.cjs");
-        process = Process.Start(start) ?? throw new IOException("Cannot start the room service.");
+        engine = new PeerEngine(Queue);
         _ = Pump();
-        _ = WriteLoop();
         Send(new
         {
             op = "start",
@@ -61,55 +50,33 @@ internal sealed class RoomPeer : IDisposable
 
     public void Send(object message)
     {
-        if (!disposed && !output.Writer.TryWrite(JsonSerializer.Serialize(message, Json)))
-            Fail();
+        if (!disposed && !engine.Send(JsonSerializer.SerializeToUtf8Bytes(message, Json))) Fail();
     }
 
-    private async Task WriteLoop()
+    /// <summary>Runs on an engine thread. It only copies and queues, so the engine never waits for the UI.</summary>
+    private void Queue(ReadOnlySpan<byte> json)
     {
-        try
-        {
-            await foreach (var line in output.Reader.ReadAllAsync().ConfigureAwait(false))
-                await process.StandardInput.WriteLineAsync(line).ConfigureAwait(false);
-        }
-        catch (Exception) { Fail(); }
+        var message = JsonSerializer.Deserialize<JsonElement>(json);
+        var name = message.GetProperty("event").GetString()!;
+        if (name == "stopped" || !events.Writer.TryWrite((name, message.GetProperty("value")))) Fail();
     }
 
     private async Task Pump()
     {
-        try
-        {
-            while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is string line)
-            {
-                var msg = JsonSerializer.Deserialize<JsonElement>(line);
-                var name = msg.GetProperty("event").GetString()!;
-                var value = msg.GetProperty("value");
-                await Dispatcher.UIThread.InvokeAsync(() => { if (!disposed) callback(name, value); });
-            }
-        }
-        catch (Exception) { }
-        finally { Fail(); }
+        await foreach (var (name, value) in events.Reader.ReadAllAsync().ConfigureAwait(false))
+            await Dispatcher.UIThread.InvokeAsync(() => { if (!disposed) callback(name, value); });
     }
 
     private void Fail() => Dispatcher.UIThread.Post(() =>
     {
-        if (!disposed) callback("error", JsonSerializer.SerializeToElement("Room service stopped. Please reconnect."));
+        if (!disposed) callback("error", JsonSerializer.SerializeToElement(Localization.Loc.Instance["room.serviceStopped"]));
     });
 
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
-        output.Writer.TryComplete();
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(1500);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        process.Dispose();
+        engine.Dispose();
+        events.Writer.TryComplete();
     }
 }

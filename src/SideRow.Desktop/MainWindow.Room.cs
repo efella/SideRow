@@ -12,7 +12,7 @@ public partial class MainWindow
     private TimelineSync clock = new();
     private readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private bool host, ready, running, correction, hashFailed, roomLocal, roomLocked, timelineOnly, syncingRoomOptions;
-    private string epoch = "", identity = "", remoteHash = "", path = "", movie = "";
+    private string epoch = "", identity = "", remoteHash = "", movie = "";
     private string activeShortCode = "", directInviteCode = "", dhtStatus = "";
     private string securityAlertKind = "";
     private int securityAlertSeconds;
@@ -35,6 +35,7 @@ public partial class MainWindow
         RoomHelp.Text="";
         SetupTransfers();
         SetupMatching();
+        SetupRoomResume();
         SetupRoomChat();
         SetupReadyCheck();
         SetupSubtitleSharing();
@@ -206,7 +207,7 @@ public partial class MainWindow
         securityAlertSeconds = 0;
         DirectCodeBox.Text = "";
         try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
-        catch (Exception) { roomLocal = false; RoomHelp.Text = "Unable to start networking. Keep the peer folder beside the app."; return; }
+        catch (Exception) { roomLocal = false; RoomHelp.Text = Localization.Loc.Instance["room.engineMissing"]; return; }
         ClearDiscordRoomState();
         if (!hosting && parsedInvite != null)
             SetDiscordGuestRoom(parsedInvite.RoomId);
@@ -241,6 +242,7 @@ public partial class MainWindow
         securityAlertSeconds = 0;
         DirectCodeBox.Text = "";
         ClearDiscordRoomState();
+        link.Recover(); resync=false; route=""; routes=[];
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
         SyncRoomPromptActions();
@@ -249,6 +251,7 @@ public partial class MainWindow
         SyncRoomOptionsUi();
         OptionsLabel();
         ResetMatch();
+        ForgetNearby();
         ResetNext(preserveDismissal:true);
         if(queueId!="") { queue=[]; queueId=""; currentIndex=-1; customPlaylist=false; }
         ClearTransfers();
@@ -409,18 +412,12 @@ public partial class MainWindow
                 ApplyRemoteRoomUrl(value);
                 break;
             case "kicked": LeaveRoom("The host removed you from the room.");break;
-            case "left": Depart(text);break;
+            case "left": GuestDropped(text);break;
             case "quiesced": drained?.TrySetResult(true);break;
             case "consumers": embedQueue?.SetConsumers(value.Deserialize<string[]>()!);break;
             case "releaseConsumer": embedQueue?.ReleaseConsumer(text);break;
             case "joined":
-                if(host)
-                {
-                    var id=value.GetProperty("peerId").GetString()!;
-                    guests[id]=new Guest{Clock=guests.Count==0?clock:new(),Admitted=!ready};
-                    SendSnapshot(id);
-                    nextBeat=nextPing=0;
-                }
+                if(host) GuestJoined(value.GetProperty("peerId").GetString()!);
                 break;
             case "request":
                 ShowInspector(0);
@@ -429,7 +426,12 @@ public partial class MainWindow
                 RoomHelp.Text = Localization.Loc.Instance.Format("room.confirmJoiningId", ("name", approvalName), ("id", text));
                 break;
             case "dismiss": approvalId=""; DeclineButton.IsVisible=AcceptButton.IsVisible=false; SyncRoomPromptActions(); RoomPanel.IsVisible=epoch==""; break;
+            case "connected" when ready && Reconnecting:
+                ResumeSession(text);
+                break;
             case "connected":
+                foreach(var id in guests.Keys.ToArray()) Depart(id);
+                link.Recover();
                 AutoPortButton.IsVisible = false;
                 SyncRoomPromptActions();
                 TransferButton.IsVisible = true;
@@ -440,9 +442,9 @@ public partial class MainWindow
                 ForgetRemote();
                 inSeq = outSeq = revision = nextBeat = nextPing = 0;
                 remoteHash = "";
-                path = "Connected";
                 clock = new();
-                lastHeard = Now;
+                lastHeard = clockFrom = Now;
+                resync = false;
                 CopyInviteButton.IsVisible=host;
                 RoomChatPanel.IsVisible = true;
                 UpdateReadyCheckUi();
@@ -480,24 +482,8 @@ public partial class MainWindow
             case "transfer":
                 ShowTransfer(value.Deserialize<TransferStatus>(JsonSerializerOptions.Web)!);
                 break;
-            case "path": path = text; break;
-            case "lost":
-                resumeReplacement="";
-                pauseAck?.TrySetResult(false);
-                startAfter=remoteNext="";
-                if (loaded) ShowAction("lost");
-                PauseRoom();
-                epoch = "";
-                CloseChatInput(restoreFocus: false);
-                ResetReadyCheckState(broadcastCancel: false);
-                subtitleTransferActive = false;
-                UpdateShareSubtitleUi();
-                RefreshChatOverlay();
-                RoomStatus.IsVisible=true;
-                RoomStatus.Text = "Reconnecting…";
-                Banner("Paused while reconnecting.");
-                NotifyDiscordPresence();
-                break;
+            case "path": ShowRoute(value); break;
+            case "lost": ConnectionClosed(); break;
             case "message":
                 try
                 {
@@ -513,7 +499,7 @@ public partial class MainWindow
         if (epoch.Length == 0) return;
         if(host && frame.Type=="media" && to==null && guests.Count>0)
         {
-            foreach(var id in guests.Keys) Send(frame,id);
+            foreach(var (id,g) in guests) if(!g.Gone) Send(frame,id);
             return;
         }
         if(host && frame.Type=="media" && to!=null && guests.TryGetValue(to,out var guest))
@@ -560,7 +546,8 @@ public partial class MainWindow
         if (peer == null || closed) return;
         var now = Now;
         if (!ready && loaded && player.IsPlaying && !finishingEpisode) player.SetPause(true);
-        if (epoch == "") return;
+        WatchLinks(now);
+        if (epoch == "" && !(ready && Reconnecting)) return;
         if(operations.Busy)
         {
             if(now>=nextPing) {Send(new("ping",T0:now));nextPing=now+750;}
@@ -571,28 +558,15 @@ public partial class MainWindow
         TryOpenTarget();
         if (loaded) Sample(now);
         CheckBuffer(now);
-        if (ready && running && !holding && !holdRequested && scheduled == null && now > settle && now - lastProgress > 1500 && !stalled)
+        if (ready && running && !holding && !holdRequested && scheduled == null && now > settle && now - lastProgress > 1500 && !stalled && !link.Waiting)
         {
             stalled = true;
             Intent("stall");
         }
-        if(host)
-            foreach(var (id,g) in guests)
-                if(now-g.Heard>5000) {peer.Send(new {op="drop",peerId=id});g.Heard=now;}
-        if (!host && now - lastHeard > 3500)
-        {
-            ShowAction("lost");
-            PauseRoom();
-            epoch = "";
-            RoomStatus.IsVisible=true;
-            RoomStatus.Text = "Reconnecting…";
-            peer.Send(new {op="drop"});
-            return;
-        }
         if (now >= nextPing)
         {
             Send(new("ping", T0:now));
-            nextPing = now + (outSeq < 12 ? 250 : 2500);
+            nextPing = now + (outSeq < 12 || link.Waiting || guests.Values.Any(g => g.Link.Waiting) ? 250 : 2500);
         }
         if (now >= nextBeat)
         {
@@ -610,6 +584,7 @@ public partial class MainWindow
         if (BothReady && !ready && !finishingEpisode)
         {
             ready = SyncButton.IsVisible = true;
+            RememberMatchedFile();
             EnableTransport();
             Send(MediaFrame());
             if (host) Commit("sync", Role);
@@ -632,7 +607,8 @@ public partial class MainWindow
             settle = now + 1000;
             NotifyDiscordPresence();
         }
-        RoomStatus.IsVisible=false;
+        RoomStatus.IsVisible=Reconnecting;
+        if (Reconnecting) RoomStatus.Text = Localization.Loc.Instance["room.reconnecting"];
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
             !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
@@ -659,10 +635,9 @@ public partial class MainWindow
         {
             if(!guests.TryGetValue(f.FromId,out sender) || f.Seq<=sender.Sequence) return;
             sender.Sequence=f.Seq;
-            sender.Heard=Now;
         }
         inSeq = f.Seq;
-        lastHeard = Now;
+        Heard(sender);
         switch (f.Type)
         {
             case "replacepause":
@@ -670,12 +645,12 @@ public partial class MainWindow
                 return;
             case "replaceack": if(f.Target==pauseToken) Ack(f.FromId); return;
             case "ping": Send(new("pong", T0:f.T0, T1:lastHeard, At:Now),f.FromId); return;
-            case "pong": (sender?.Clock??clock).Observe(f.T0,f.T1,f.At,lastHeard); return;
+            case "pong": if(f.T0>=(sender?.ClockFrom??clockFrom)) (sender?.Clock??clock).Observe(f.T0,f.T1,f.At,lastHeard); return;
         }
         // Deduplicate on receipt. Never feed deferred frames through the sequence gate twice.
         if(operations.Busy)
         {
-            if(!operations.Defer(f)) {PauseRoom();epoch="";peer?.Send(new {op="drop"});}
+            if(!operations.Defer(f)) LoseRoom();
             return;
         }
         DispatchFrame(f);
@@ -739,17 +714,29 @@ public partial class MainWindow
         else if (f.Type == "state" && (f.Rev > revision || f.Rev==revision && f.Action=="snapshot"))
         {
             revision = f.Rev;
-            ApplyState(f);
+            var inStep = resync && f.Action == "snapshot" && InStep(f);
+            resync = false;
+            if (inStep) Correct(f);
+            else ApplyState(f);
         }
-        else if (f.Type == "beat" && f.Rev == revision) Correct(f);
+        else if (f.Type == "beat" && (f.Rev == revision || resync && InStep(f)))
+        {
+            // The first beat after a reconnect can arrive ahead of the host's state.
+            revision = f.Rev;
+            Correct(f);
+        }
         else if (f.Type == "beat" && f.Rev > revision) Send(new("sync",Hash:identity));
     }
+
+    private bool InStep(Frame state) =>
+        ReconnectGrace.AlreadyInStep(state, running, baseRate, holding || holdRequested || scheduled != null);
 
     private void Intent(string action, long position = 0, double rate = 1)
     {
         if (finishingEpisode && action == "play") { PauseRoom(); return; }
         if (!ready || !BothReady) return;
         if(!CanControl && action is not ("sync" or "hold" or "refill" or "stall")) {Notice("Only the host can control playback.");return;}
+        if(link.Waiting && action is not ("sync" or "hold" or "refill" or "stall")) {Notice(Localization.Loc.Instance["room.reconnecting"]);return;}
         position = Math.Clamp(position, 0, Duration - 1);
         if(host && action=="refill" && guests.Values.Any(g=>g.Buffering)) return;
         if (host) Commit(action, Role, position, rate);

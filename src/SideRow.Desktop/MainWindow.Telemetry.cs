@@ -47,14 +47,14 @@ public partial class MainWindow
             return;
         }
 
-        var connected = epoch != "";
+        var connected = InRoom;
         var transferActive = transfer.State is "moving" or "paused" or "checking";
         var transferPct = transfer.Total > 0 ? Math.Clamp(100.0 * transfer.Done / transfer.Total, 0, 100) : 0;
         var cropState = !string.IsNullOrEmpty(cropLabel) ? cropLabel : (!string.IsNullOrEmpty(crop) ? crop : "Off");
 
         var snapshot = new TelemetrySnapshot(
             Connected: connected,
-            ConnectionPath: path,
+            ConnectionPath: Reconnecting ? Localization.Loc.Instance["room.reconnecting"] : RouteName(route),
             PeerCount: Math.Max(1, members.Length),
             RttMs: clock.Ping,
             DriftMs: driftMs,

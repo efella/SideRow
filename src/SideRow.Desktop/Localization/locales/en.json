@@ -801,6 +801,18 @@
     "proxy.cacheSectionTitle": "Proxy transcode cache",
     "proxy.cacheSummary": "{count} proxy file(s) · {size}",
     "proxy.clearCache": "Clear proxy cache",
-    "proxy.cacheCleared": "Removed {count} cached proxy file(s)."
+    "proxy.cacheCleared": "Removed {count} cached proxy file(s).",
+    "room.serviceStopped": "Rooms stopped working. Create the room or join again.",
+    "room.engineMissing": "Rooms can't start because a SideRow file is missing or damaged. Reinstall SideRow.",
+    "room.guestLostConnection": "{name} lost the connection.",
+    "room.reconnectingTip": "Trying to reconnect. The video keeps playing for up to 5 seconds.",
+    "room.pathDirect": "Direct",
+    "room.pathDirectTip": "You are connected directly, without a relay in between.",
+    "room.pathRelay": "Relay",
+    "room.pathRelayTip": "You are connected through an encrypted relay. SideRow keeps trying to connect directly.",
+    "room.pathMixed": "Direct and relay",
+    "room.pathMixedTip": "Some guests are connected directly and others through a relay.",
+    "room.resumeForEveryone": "Resume from {time} for everyone",
+    "room.startFromBeginning": "Start from 00:00"
   }
 }

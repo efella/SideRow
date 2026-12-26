@@ -394,7 +394,7 @@ public partial class MainWindow
     private void RefreshPlaylistUi()
     {
         if (closed) return;
-        var show = HasPlaylist || epoch != "";
+        var show = HasPlaylist || InRoom;
         PlaylistPanel.IsVisible = show;
         if (!show) return;
 

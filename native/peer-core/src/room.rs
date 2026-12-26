@@ -89,6 +89,7 @@ pub struct StartCommand {
     port_mapping: bool,
     room_locked: bool,
     #[cfg(feature = "test-hooks")]
+    #[serde(default = "TestHooks::from_env")]
     test: TestHooks,
 }
 
@@ -103,6 +104,17 @@ pub struct TestHooks {
     relay_only: bool,
     /// Dial through the relay first, so a direct path has to be found while connected.
     hide_addresses: bool,
+}
+
+#[cfg(feature = "test-hooks")]
+impl TestHooks {
+    /// For tests that drive the whole app, which has no way to pass these itself.
+    fn from_env() -> Self {
+        std::env::var("SIDEROW_TEST_HOOKS")
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
 }
 
 impl StartCommand {

@@ -58,6 +58,7 @@ public partial class MainWindow
         watched=false;
         resumeAttempt=0;
         lastResumeSeek=0;
+        OfferSavedPosition(null);
         memoryFile=null;
         saveAt=Now+15000;
         if(early || !useHistory) return;
@@ -88,6 +89,7 @@ public partial class MainWindow
                 watched|=existing.Watched;
             }
             resumePosition=pending!=null && pending.Position>0 && peer==null;
+            OfferSavedPosition(pending);
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException) { pending=null; }
     }
@@ -122,7 +124,7 @@ public partial class MainWindow
 
     private void SavePlayback()
     {
-        if(!loaded || string.IsNullOrEmpty(movie) || !useHistory || !prefs.Remember || memoryFile==null || pending!=null || Duration<=0 || player.State==VLCState.Error) return;
+        if(!loaded || string.IsNullOrEmpty(movie) || !useHistory || !prefs.Remember || memoryFile==null || pending!=null || offeredPosition>0 || Duration<=0 || player.State==VLCState.Error) return;
         var time=player.Time;
         var completedNow=PlaybackHistory.ShouldAutoMarkWatched(time,Duration,player.State==VLCState.Ended);
         var wasWatched=watched;
@@ -140,6 +142,7 @@ public partial class MainWindow
     private bool watched;
     private void RememberTick()
     {
+        RoomResumeTick();
         if(pending is {} saved && Duration>0 &&
             (player.State==VLCState.Paused || player.IsPlaying && (!resumePosition || peer!=null)))
         {

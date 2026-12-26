@@ -110,7 +110,7 @@ public partial class MainWindow
             "end" => ("StopIcon",IsSeries?"End of episode":"End of movie"),
             "hold" => ("PauseIcon","Buffering…"),
             "refill" when playing => ("PlayIcon","Resuming together"),
-            "lost" => ("PauseIcon","Connection lost · Reconnecting…"),
+            "lost" => ("PauseIcon",Localization.Loc.Instance["player.connectionLost"]),
             "offline" => ("PauseIcon","Room closed · Rejoin to continue"),
             "waiting" => ("PauseIcon","Paused · Waiting for room"),
             "stall" => ("PauseIcon","Paused · Playback stalled"),
