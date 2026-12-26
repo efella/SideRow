@@ -40,10 +40,12 @@ $peer = Add-Type -Name Peer -Namespace RuntimeTest -PassThru -MemberDefinition @
 if ($peer::siderow_peer_abi_version() -ne 1) { throw 'Unexpected room library version' }
 Assert-Loaded (Get-Process -Id $PID) 'siderow_peer.dll'
 
-# With UTF-8 input, Windows PowerShell would send a byte order mark first.
-[Console]::InputEncoding = [Text.Encoding]::ASCII
 $helper = Start-PackagedProcess 'bin\subbs-core.exe' ''
 try {
+    # Windows PowerShell may send a byte order mark first. An empty line takes it, and gets an error back.
+    $helper.StandardInput.WriteLine()
+    $reply = $helper.StandardOutput.ReadLineAsync()
+    if (!$reply.Wait(15000)) { throw 'No reply from subbs-core' }
     $reply = $helper.StandardOutput.ReadLineAsync()
     $helper.StandardInput.WriteLine('{"version":1,"command":"hello","jobId":"runtime"}')
     $helper.StandardInput.Flush()
