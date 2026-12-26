@@ -76,7 +76,7 @@ public partial class MainWindow
 
     private string EpisodeChoiceLabel(int i) =>
         $"{episodeLabels[i]}   ·   {Bytes(episodeSizes[i])}" +
-        (PartnerHas(i) ? "   ✓ Ready" : choices[i].IsEnabled ? "" : "   Unavailable");
+        (PartnerHas(i) ? $"   ✓ {T("room.ready")}" : choices[i].IsEnabled ? "" : $"   {T("playlist.unavailable")}");
 
     private void SelectCount(int count)
     {
@@ -99,9 +99,9 @@ public partial class MainWindow
         MoreEpisodes.IsEnabled = count < Math.Min(128, queue.Length - currentIndex);
         var span = selection.Contiguous && count > 1
             ? $"{episodeLabels[indices[0]]}–{episodeLabels[indices[^1]]} · " : "";
-        SelectionSummary.Text = count == 0 ? "Choose at least one episode" :
-            !selection.CanSend ? "Choose up to 128 episodes and 512 GiB" :
-            $"{count} selected {(count == 1 ? "episode" : "episodes")} ({span}{Bytes(selection.Bytes)})";
+        SelectionSummary.Text = count == 0 ? T("transfer.chooseAtLeastOne") :
+            !selection.CanSend ? T("transfer.limitSelection") :
+            T("transfer.selectedCount", ("count", count), ("details", span + Bytes(selection.Bytes)));
         ScopeLabel();
     }
 
@@ -115,12 +115,12 @@ public partial class MainWindow
         if (EpisodePicker.IsVisible)
         {
             int count = selection.Indices.Length;
-            OfferButton.Content = $"Send {count} {(count == 1 ? "episode" : "episodes")} · {Bytes(selection.Bytes)}";
+            OfferButton.Content = count == 1 ? T("transfer.sendOneSelected", ("size", Bytes(selection.Bytes))) : T("transfer.sendSelectedCount", ("count", count), ("size", Bytes(selection.Bytes)));
             OfferButton.IsEnabled = loaded && movie != "" && selection.CanSend;
             return;
         }
         var (a,b)=SelectedRange();
-        OfferButton.Content=whole?$"Send season ({Math.Max(0,b-a+1)} eps)":IsSeries?"Send episode":"Send movie";
+        OfferButton.Content=whole?T("transfer.sendSeasonCount", ("count", Math.Max(0,b-a+1))):IsSeries?T("transfer.sendEpisode"):T("transfer.sendMovie");
         OfferButton.IsEnabled=loaded && movie!="" && (!IsSeries || whole || Flow(currentIndex).CanSend) && (!whole || a>=0 && b>=a && b<queue.Length && b-a<128 && queue[a..(b+1)].All(i=>i.Files!=null));
     }
 
@@ -136,7 +136,7 @@ public partial class MainWindow
             {
                 var ep=Episode.Parse(Following.Name);
                 var status=EpisodeStatus(currentIndex+1);
-                ToolTip.SetTip(bar.NextEpisodeButton,$"Next · {ep.Token} · {ep.Series}  {(status=="Send"?"Not sent":status)}");
+                ToolTip.SetTip(bar.NextEpisodeButton,$"{T("player.nextEpisode")} · {ep.Token} · {ep.Series}  {status}");
             }
         }
         if(EpisodeDrawer.IsVisible) RefreshDrawer();
@@ -163,9 +163,9 @@ public partial class MainWindow
                 }).ToArray();
                 episodeSizes = sizes;
                 episodeLabels = labels;
-                Scope.ItemsSource=new[]{$"This episode ({labels[currentIndex]} · {Bytes(sizes[currentIndex])})",
-                    "Choose episodes…",
-                    $"Whole season ({queue.Length} eps · {(sizes.Contains(0)?"partial":Bytes(sizes.Sum()))})"};
+                Scope.ItemsSource=new[]{T("transfer.scopeEpisode", ("details", $"{labels[currentIndex]} · {Bytes(sizes[currentIndex])}")),
+                    T("playlist.chooseEpisodes"),
+                    T("transfer.scopeSeason", ("count", queue.Length), ("size", sizes.Contains(0)?"…":Bytes(sizes.Sum())))};
                 Scope.SelectedIndex=0;
                 FirstEpisode.ItemsSource=LastEpisode.ItemsSource=labels;
                 FirstEpisode.SelectedIndex=0;
@@ -228,20 +228,24 @@ public partial class MainWindow
     private string EpisodeStatus(int i)
     {
         if ((uint)i >= queue.Length) return "";
-        if (peer == null) return queue[i].Available ? "" : "Unavailable";
-        if (!InRoom) return "Waiting";
+        if (peer == null) return queue[i].Available ? "" : T("playlist.unavailable");
+        if (!InRoom) return T("room.waiting");
         var flow = Flow(i);
         return flow.Stage switch
         {
-            EpisodeStage.Verified => Group ? "Everyone ready ✓" : "Ready in room ✓",
-            EpisodeStage.Completed => "Sent · Waiting for room",
-            EpisodeStage.EarlyStartReady => "Early Start ready",
-            EpisodeStage.Transferring => $"{(transfer.State=="paused"?"Paused":transfer.Sender?"Sending":"Receiving")}… {flow.Percent}%",
-            EpisodeStage.Queued => "Queued",
-            _ when Group => $"{members.Count(m => m.PeerId != selfId && HasEpisode(m, i))}/{members.Length-1} ready",
-            _ => queue[i].Files != null ? "Send" : "Not sent"
+            EpisodeStage.Verified => Group ? T("playlist.everyoneReadyCheck") : T("playlist.readyInRoom"),
+            EpisodeStage.Completed => T("playlist.sentWaiting"),
+            EpisodeStage.EarlyStartReady => T("playlist.earlyStartReady"),
+            EpisodeStage.Transferring => T(transfer.State=="paused"?"playlist.pausedPercent":transfer.Sender?"playlist.sendingPercent":"playlist.receivingPercent",("percent",flow.Percent)),
+            EpisodeStage.Queued => T("playlist.queued"),
+            _ when Group => T("playlist.peersReadyCount", ("ready", members.Count(m => m.PeerId != selfId && HasEpisode(m, i))), ("total", members.Length-1)),
+            _ => T("playlist.notSent")
         };
     }
+
+    /// <summary>The other person does not have this episode, and it can be sent from here.</summary>
+    private bool OffersEpisode(int i) => (uint)i < queue.Length && InRoom && !Group && queue[i].Files != null &&
+        Flow(i).Stage is not (EpisodeStage.Verified or EpisodeStage.Completed or EpisodeStage.EarlyStartReady or EpisodeStage.Transferring or EpisodeStage.Queued);
 
     private void NavigateEpisode(int delta)
     {
@@ -269,7 +273,7 @@ public partial class MainWindow
         if(i==currentIndex)
         {
             HideDrawer();
-            if(EpisodeStatus(i)=="Send") {ShowInspector(0);OfferMovie();}
+            if(OffersEpisode(i)) {ShowInspector(0);OfferMovie();}
             return;
         }
         var item=queue[i];
@@ -282,7 +286,7 @@ public partial class MainWindow
         }
         if(!PartnerHas(i))
         {
-            if(EpisodeStatus(i)!="Send" || item.Files==null || transfer.State is not ("idle" or "sent" or "received"))
+            if(!OffersEpisode(i) || item.Files==null || transfer.State is not ("idle" or "sent" or "received"))
             { Notice(EpisodeStatus(i));return; }
             if(transfer.State=="received") ShowTransfer(new());
             SwitchHere(i,false);
@@ -291,7 +295,7 @@ public partial class MainWindow
             if((uint)i<queue.Length && queue[i]==item && currentIndex==i && movie==item.Files[0]) OfferMovie();
             return;
         }
-        if(!ready || !BothReady || item.Hash.Length!=64) {Notice("Wait for everyone to be ready.");return;}
+        if(!ready || !BothReady || item.Hash.Length!=64) {Notice(T("room.waitingForEveryone"));return;}
         if (!host) requestedEpisode = (item.Hash, Now + 5000);
         Send(new(host?"switch":"select",Hash:identity,NextKey:item.Hash,Current:i));
         if(host) SwitchHere(i,true);

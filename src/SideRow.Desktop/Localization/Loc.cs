@@ -69,7 +69,7 @@ public sealed class Loc : INotifyPropertyChanged
         get
         {
             if (string.IsNullOrEmpty(key)) return "";
-            if (_active.TryGetValue(key, out var val)) return val;
+            if (_active.TryGetValue(key, out var val)) return Mark(val);
             if (_english.TryGetValue(key, out var fallback)) return fallback;
             return key;
         }
@@ -84,12 +84,16 @@ public sealed class Loc : INotifyPropertyChanged
         foreach (var (name, value) in args)
             map[name] = value?.ToString() ?? "";
 
-        return PlaceholderRegex.Replace(template, m =>
+        var text = PlaceholderRegex.Replace(template, m =>
         {
             var name = m.Groups[1].Value;
             return map.TryGetValue(name, out var replacement) ? replacement : m.Value;
         });
+        return Mark(text);
     }
+
+    /// <summary>Prepares text that is put together outside <see cref="Format"/>, such as "Audio · +50 ms".</summary>
+    public string Mark(string text) => IsRightToLeft ? Bidi.Mark(text) : text;
 
     public static string ResolveSystemLanguage(CultureInfo? culture = null)
     {

@@ -23,6 +23,7 @@ The desktop project records dependencies in `src/SideRow.Desktop/packages.lock.j
 | [SkiaSharp 2.88.9 and HarfBuzzSharp 8.3.1.1](https://github.com/mono/SkiaSharp), including NativeAssets | MIT, © Microsoft Corporation. All rights reserved. See `licenses/SkiaSharp-NOTICES.txt` for additional native library terms. |
 | [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) 0.21.3 | MIT, © Tom Deseyn |
 | MicroCom.Runtime 0.11.0 | MIT, © 2021 Nikita Tsukanov |
+| [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (the six reaction icons, 3D style, resized) | MIT, © Microsoft Corporation. See `licenses/FluentEmoji-MIT.txt`. |
 
 ## Networking
 

@@ -36,7 +36,7 @@ public partial class MainWindow
         SetupTransfers();
         SetupMatching();
         SetupRoomResume();
-        SetupHelpLinks();
+        SetupDisplayName();
         SetupRoomChat();
         SetupReadyCheck();
         SetupSubtitleSharing();
@@ -50,7 +50,7 @@ public partial class MainWindow
         AcceptButton.Click += (_, _) => Decide("accept");
         DeclineButton.Click+=(_,_)=>Decide("decline");
         Permissions.Click+=(_,_)=>{
-            if(host && peer!=null) peer.Send(new {op="permissions",hostOnly=Permissions.IsChecked==true});
+            if(host && peer!=null) peer.Send(new {op="permissions",hostOnly=Permissions.IsChecked!=true});
         };
         KnockToJoinToggle.Click += (_, _) =>
         {
@@ -92,7 +92,7 @@ public partial class MainWindow
                 await Clipboard.SetTextAsync(directInviteCode);
                 RoomHelp.Text = Localization.Loc.Instance["room.directCodeCopied"];
             }
-            catch { RoomHelp.Text = "Select the code and copy it manually."; }
+            catch { RoomHelp.Text = T("room.inviteManualCopy"); }
         };
         SyncRoomOptionsUi();
         SyncRoomPromptActions();
@@ -103,9 +103,9 @@ public partial class MainWindow
             try
             {
                 await Clipboard.SetTextAsync(InviteBox.Text);
-                RoomHelp.Text = "Invite copied · share privately";
+                RoomHelp.Text = T("room.inviteCopied");
             }
-            catch { RoomHelp.Text = "Select the code and copy it manually."; }
+            catch { RoomHelp.Text = T("room.inviteManualCopy"); }
         };
         pulse.Tick += (_, _) => Pulse();
     }
@@ -176,6 +176,7 @@ public partial class MainWindow
     private void StartRoom(bool hosting, bool local = false, bool overrideAutoPort = false, string? overrideCode = null)
     {
         if (peer != null) return;
+        CommitRoomName();
         AutoPortButton.IsVisible = false;
         SyncRoomPromptActions();
         var code = (overrideCode ?? InviteBox.Text)?.Trim() ?? "";
@@ -199,7 +200,7 @@ public partial class MainWindow
         if (!NetworkConfig.TryNormalizeRelayUrl(prefs.Relay, out var relay, out var relayError))
         { RoomHelp.Text = relayError; return; }
         if (hosting && !overrideAutoPort && !NetworkConfig.IsValidHostPort(prefs.HostUdpPort))
-        { RoomHelp.Text = "Host UDP port must be 0 (automatic) or between 1024 and 65535."; return; }
+        { RoomHelp.Text = T("errors.invalidHostPort"); return; }
         host = hosting;
         roomLocal = local;
         roomLocked = false;
@@ -216,11 +217,11 @@ public partial class MainWindow
         RoomHelp.Text = Localization.Loc.Instance["room.connectingSecurely"];
         InviteBox.Text = "";
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible = true;
-        JoinRoomButton.IsVisible = HostSection.IsVisible = false;
+        JoinRoomButton.IsVisible = HostSection.IsVisible = NameSection.IsVisible = false;
         RefreshDhtStatusText();
         RefreshSecurityControlsUi();
         SyncRoomOptionsUi();
-        UpdateLibraryButtonVisibility();
+        closedInRoom = "";
         PauseRoom();
         Identify();
         pulse.Start();
@@ -278,8 +279,8 @@ public partial class MainWindow
         InviteBox.IsReadOnly = LeaveRoomButton.IsVisible =
             CopyInviteButton.IsVisible = AcceptButton.IsVisible = false;
         SyncRoomPromptActions();
-        JoinRoomButton.IsVisible = HostSection.IsVisible = true;
-        UpdateLibraryButtonVisibility();
+        JoinRoomButton.IsVisible = HostSection.IsVisible = NameSection.IsVisible = true;
+        closedInRoom = "";
         RoomHelp.Text = message;
         RoomPanel.IsVisible = true;
         ShowInspector(0);
@@ -342,7 +343,7 @@ public partial class MainWindow
         {
             case "error":
                 ShowAction("offline");
-                LeaveRoom(text);
+                LeaveRoom(EngineText.Translate(text));
                 break;
             case "portInUse":
                 AutoPortButton.IsVisible = true;
@@ -360,7 +361,7 @@ public partial class MainWindow
                 if (epoch == "")
                 {
                     RoomStatus.Text = Localization.Loc.Instance["room.waitingForGuests"];
-                    RoomHelp.Text = roomLocal ? "Private invite · expires in 10 min" : Localization.Loc.Instance["room.shortCodeShareHint"];
+                    RoomHelp.Text = roomLocal ? T("room.inviteExpires") : Localization.Loc.Instance["room.shortCodeShareHint"];
                 }
                 OnDiscordRoomInvite(text);
                 break;
@@ -398,7 +399,7 @@ public partial class MainWindow
                     RefreshSecurityControlsUi();
                 }
                 break;
-            case "offline": RoomHelp.Text = "Relay unavailable. Direct connections may still work. Check your network."; break;
+            case "offline": RoomHelp.Text = T("room.relayUnavailable"); break;
             case "waiting": RoomHelp.Text = Localization.Loc.Instance.Format("room.waitingApproval", ("id", text)); break;
             case "self": selfId=text;break;
             case "approval":
@@ -412,7 +413,7 @@ public partial class MainWindow
             case "roomUrl":
                 ApplyRemoteRoomUrl(value);
                 break;
-            case "kicked": LeaveRoom("The host removed you from the room.");break;
+            case "kicked": LeaveRoom(T("room.hostRemovedYou"));break;
             case "left": GuestDropped(text);break;
             case "quiesced": drained?.TrySetResult(true);break;
             case "consumers": embedQueue?.SetConsumers(value.Deserialize<string[]>()!);break;
@@ -435,8 +436,7 @@ public partial class MainWindow
                 link.Recover();
                 AutoPortButton.IsVisible = false;
                 SyncRoomPromptActions();
-                TransferButton.IsVisible = true;
-                TransferPanel.IsVisible=true;
+                TransferCard.IsVisible = true;
                 ShowTransfer(transfer);
                 PauseRoom();
                 epoch = text;
@@ -466,7 +466,7 @@ public partial class MainWindow
                 if(settingsEnabled && PlatformFiles.Supported)
                 {
                     try {storage.Register(value.GetProperty("files")[0].GetString()!,value.GetProperty("created").Deserialize<ReceivedStorage.Created[]>(JsonSerializerOptions.Web)!);}
-                    catch(Exception) {Notice("Saved files could not be registered for cleanup.");}
+                    catch(Exception) {Notice(T("errors.cleanupRegister"));}
                 }
                 if (useHistory) RefreshLibrary();
                 break;
@@ -490,7 +490,7 @@ public partial class MainWindow
                 {
                     if (value.Deserialize<Frame>(JsonSerializerOptions.Web) is Frame f) Handle(f);
                 }
-                catch (JsonException) { if(!host) LeaveRoom("Invalid room message."); }
+                catch (JsonException) { if(!host) LeaveRoom(T("room.serviceStopped")); }
                 break;
         }
     }
@@ -611,13 +611,13 @@ public partial class MainWindow
         RoomStatus.IsVisible=Reconnecting;
         if (Reconnecting) RoomStatus.Text = Localization.Loc.Instance["room.reconnecting"];
         if (now<noticeUntil && !holding) return;
-        Banner(finishingEpisode ? "Your host moved on. Finish this episode or press Space to join." :
-            !loaded ? "Open your copy or use Transfer." : hashFailed ? "File verification failed. Reopen the movie." :
-            identity == "" ? "Verifying movie…" : remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? "Waiting for room…" : "Waiting for room · Use Transfer to send the movie.") :
-            !ready ? (timelineOnly ? Localization.Loc.Instance["room.timelineOnlyWaiting"] : (Inspector.IsVisible?"":"Check the media match in SideRow.")) :
-            holding ? (running ? "Buffering · Space cancels auto-resume" : "Paused · Buffering") :
-            preview!=null && !previewComplete ? $"Early Start · {bufferSeconds:0} s buffered (est.)" :
-            correction ? "Adjusting sync…" : "");
+        Banner(finishingEpisode ? T("room.hostMovedOn") :
+            !loaded ? T("room.openCopyOrTransfer") : hashFailed ? T("errors.fileVerificationFailed") :
+            identity == "" ? T("room.verifyingMovie") : remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? T("player.pausedWaiting") : T("room.waitingForRoomTransfer")) :
+            !ready ? (timelineOnly ? Localization.Loc.Instance["room.timelineOnlyWaiting"] : (Inspector.IsVisible?"":T("room.checkMediaMatch"))) :
+            holding ? (running ? T("player.bufferingCancelHint") : T("player.pausedBuffering")) :
+            preview!=null && !previewComplete ? T("player.earlyBuffer",("seconds",$"{bufferSeconds:0}")) :
+            correction ? T("player.adjustingSync") : "");
     }
 
     private void EnableTransport()
@@ -678,7 +678,7 @@ public partial class MainWindow
             {
                 sender!.Offset=f.Offset; SendSnapshot(f.FromId);return;
             }
-            if(f.Type=="request") { ShowInspector(0); Notice($"{members.FirstOrDefault(x=>x.PeerId==f.FromId)?.Name} requested this file.");return; }
+            if(f.Type=="request") { ShowInspector(0); Notice(T("room.namedViewerRequestedFile",("name",members.FirstOrDefault(x=>x.PeerId==f.FromId)?.Name??T("room.guest"))));return; }
         }
         if(f.Type=="chat") { HandleChatFrame(f); return; }
         if(f.Type=="reaction") { HandleReactionFrame(f); return; }
@@ -736,7 +736,7 @@ public partial class MainWindow
     {
         if (finishingEpisode && action == "play") { PauseRoom(); return; }
         if (!ready || !BothReady) return;
-        if(!CanControl && action is not ("sync" or "hold" or "refill" or "stall")) {Notice("Only the host can control playback.");return;}
+        if(!CanControl && action is not ("sync" or "hold" or "refill" or "stall")) {Notice(T("room.hostOnlyNotice"));return;}
         if(link.Waiting && action is not ("sync" or "hold" or "refill" or "stall")) {Notice(Localization.Loc.Instance["room.reconnecting"]);return;}
         position = Math.Clamp(position, 0, Duration - 1);
         if(host && action=="refill" && guests.Values.Any(g=>g.Buffering)) return;

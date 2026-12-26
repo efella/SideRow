@@ -50,7 +50,7 @@ public partial class MainWindow
             if(matchingFile!="") await LoadLocated(matchingFile);
             else await Pick(false);
         };
-        RequestMedia.Click+=(_,_)=>{Send(new("request",Hash:identity,Target:remoteHash));Notice("Requested this file via P2P.");};
+        RequestMedia.Click+=(_,_)=>{Send(new("request",Hash:identity,Target:remoteHash));Notice(T("room.requestedViaP2p"));};
         OverrideMatch.Click+=(_,_)=>{
             localOverride=!localOverride;
             if(!localOverride) PauseRoom();
@@ -126,13 +126,13 @@ public partial class MainWindow
                 operations.Busy || browser.IsVisible || !IsNearby(file) && remoteToken != Episode.Parse(file).Token ||
                 !CanAutoOpen(file))) return;
             if (!closed && generation == operations.Generation && session == epoch && item != null &&
-                key == remoteQuick && (IsNearby(file) || episodeLookup.Matches(file, key)) && MatchKind != "Exact Match")
+                (!automatic || closedInRoom != remoteHash) && key == remoteQuick && (IsNearby(file) || episodeLookup.Matches(file, key)) && MatchKind != "Exact Match")
             {
                 if (queued >= 0) SwitchHere(queued, false);
                 else OpenFiles([item]);
             }
         }
-        catch(Exception) { Notice("Matching file unavailable."); }
+        catch(Exception) { Notice(T("errors.matchingFileUnavailable")); }
     }
 
     private readonly LibraryEpisodeLookup episodeLookup = new();
@@ -140,7 +140,7 @@ public partial class MainWindow
     private void TryOpenTarget()
     {
         if (TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly)) return;
-        if (host || closed || epoch == "" || remoteHash.Length != 64 || operations.Busy ||
+        if (host || closed || epoch == "" || remoteHash.Length != 64 || closedInRoom == remoteHash || operations.Busy ||
             browser.IsVisible || replacing || hashing != null || finishingEpisode ||
             loaded && MatchKind == "Exact Match") return;
         var active = loaded && (player.IsPlaying || running || scheduled != null);
@@ -192,13 +192,12 @@ public partial class MainWindow
                 ReleasePreview();
                 var subs = paths.Skip(1).Where(p => SubtitleExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToArray();
                 var audios = paths.Skip(1).Where(p => Sidecar.IsAudio(p)).ToArray();
-                openedFromLibrary = false;
                 LoadVideo(paths[0], subs, audios: audios);
                 SetLocalQueue([], paths[0]);
                 singleManifest = transfer.VideoHash;
                 OpenTransferButton.IsVisible = false;
             }
-            catch (Exception) { Notice("Unable to open the saved episode."); }
+            catch (Exception) { Notice(T("errors.episodeUnavailable")); }
             return;
         }
         if (matchingFile != "" && (prefs.AutoFollow || !loaded || !ready || player.State == LibVLCSharp.Shared.VLCState.Ended)
@@ -352,7 +351,8 @@ public partial class MainWindow
         {
             ShowInspector(0);
             var requester = members.FirstOrDefault(m => m.PeerId == f.FromId)?.Name;
-            Notice(string.IsNullOrEmpty(requester) ? "A viewer requested this file. Choose Send to share it." : $"{requester} requested this file. Choose Send to share it.");
+            Notice(string.IsNullOrEmpty(requester) ? T("room.viewerRequestedFile") : T("room.namedViewerRequestedFile",("name",requester)));
+            OpenTransferSection();
         }
         else if(f.Type=="still" && ready) ReceiveStill(f);
         else if(f.Type=="offset" && host && ready && f.Offset is >=-30000 and <=30000)
@@ -374,15 +374,15 @@ public partial class MainWindow
         }
         var state=MatchKind;
         var connected=InRoom;
-        PeerMetrics.IsVisible=HashStatus.IsVisible=RelayHelpButton.IsVisible=connected;
-        PeerMetrics.Text=$"RTT {ping}  Drift {drift}";
+        ConnectionRow.IsVisible=connected;
+        PeerMetrics.Text=T("room.metrics",("ping",ping),("drift",drift));
         PeerMetrics.Foreground=correction?Brushes.Goldenrod:Brushes.LightGray;
-        HashStatus.Text=state;
+        HashStatus.Text=TierName(state);
         ToolTip.SetTip(HashStatus,state switch {
-            "Exact Match"=>"Quick fingerprint or verified transfer identity matches.",
-            "Compatible"=>"Close duration and frame rate. Compare frames to check the cut.",
-            "Mismatch"=>"Use matching files or agree to play with a manual offset.",
-            _=>"Waiting for videos to load."
+            "Exact Match"=>T("room.exactMatchTip"),
+            "Compatible"=>T("room.compatibleTip"),
+            "Mismatch"=>T("room.mismatchTip"),
+            _=>T("room.waitingVideosTip")
         });
         HashStatus.Foreground=state switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,
             "Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
@@ -391,11 +391,11 @@ public partial class MainWindow
         Comparison.IsVisible=state!="Exact Match" && !timelineOnly;
         var suppressMatch = TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly);
         LocateButton.IsVisible=!suppressMatch && !IsUrlPlayback && (matchingFile!="" || state=="Mismatch" || !loaded);
-        LocateButton.Content=matchingFile!=""?"Load matching file":"Switch to matching local file…";
+        LocateButton.Content=T(matchingFile!=""?"room.loadMatchingFile":"room.switchMatchingLocal");
         MismatchActions.IsVisible=!suppressMatch && !IsUrlPlayback && (state=="Mismatch" || !loaded);
         OverrideMatch.IsVisible=!suppressMatch && state=="Mismatch";
-        OverrideMatch.Content=!localOverride?"Play anyway":ready?"Stop override":remoteOverride?"Play anyway":"Waiting · Cancel";
-        if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content="Accept play anyway";
+        OverrideMatch.Content=T(!localOverride?"room.playAnyway":ready?"room.stopOverride":remoteOverride?"room.playAnyway":"room.waitingCancel");
+        if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content=T("room.acceptPlayAnyway");
         OffsetDisclosure.IsVisible=TimelineSync.ShouldShowOffsetDisclosure(host && Group,Group,state,offsetMs,manualOffsetExpanded);
         OffsetRow.IsVisible=TimelineSync.ShouldShowOffsetControls(host && Group,Group,state,offsetMs,manualOffsetExpanded);
         ResetOffset.IsEnabled=offsetMs!=0;
@@ -413,7 +413,7 @@ public partial class MainWindow
             image.Source=null;
             old?.Dispose();
         }
-        CompareButton.Content="Compare frame";
+        CompareButton.Content=T("room.compareFrame");
         Stills.IsVisible=false;
     }
 
@@ -431,14 +431,14 @@ public partial class MainWindow
             RemoteStill.Source=bitmap;
             Stills.IsVisible=true;
             ShowInspector(0);
-            CompareButton.Content=LocalStill.Source==null?"Share my frame":"Compare again";
+            CompareButton.Content=T(LocalStill.Source==null?"room.shareMyFrame":"room.compareAgain");
         }
-        catch(Exception) { Notice("Frame unavailable."); }
+        catch(Exception) { Notice(T("errors.frameUnavailable")); }
     }
 
     private async Task ShareFrame()
     {
-        if(!ready || capturing || player.VoutCount==0) {Notice("Play a frame before comparing.");return;}
+        if(!ready || capturing || player.VoutCount==0) {Notice(T("errors.playFrameFirst"));return;}
         capturing=true;
         var local=identity;
         var remote=remoteHash;
@@ -462,9 +462,9 @@ public partial class MainWindow
                 Send(new("still",Hash:local,Target:remote,Jpeg:Convert.ToBase64String(data)));
                 return;
             }
-            Notice("Frame too large to share.");
+            Notice(T("errors.frameUnavailable"));
         }
-        catch(Exception) { Notice("Snapshot unavailable."); }
+        catch(Exception) { Notice(T("errors.snapshotUnavailable")); }
         finally { capturing=false;try {File.Delete(file);} catch(IOException) {} }
     }
 }

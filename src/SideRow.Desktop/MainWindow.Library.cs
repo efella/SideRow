@@ -14,7 +14,6 @@ public partial class MainWindow
 {
     private ThumbnailService thumbnails = null!;
     private LibrarySnapshot librarySnapshot = new([], [], [], []);
-    private bool openedFromLibrary;
     private string libraryFilter = "All";
     private string librarySearch = "";
     private string[] libraryKnownPaths = [];
@@ -64,6 +63,7 @@ public partial class MainWindow
         LibRefreshButton.Click += (_, _) => RefreshLibrary();
         LibFoldersButton.Click += (_, _) => ShowLibraryFoldersFlyout();
         LibraryHeaderButton.Click += (_, _) => ReturnToLibrary();
+        LibraryMenu.Click += (_, _) => ReturnToLibrary();
         LibrarySearchBox.TextChanged += (_, _) =>
         {
             librarySearch = LibrarySearchBox.Text?.Trim() ?? "";
@@ -110,7 +110,7 @@ public partial class MainWindow
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new()
             {
-                Title = "Add library folder",
+                Title = T("app.addLibraryFolder").TrimStart('+', ' '),
                 AllowMultiple = false
             });
             if (closed || folders.FirstOrDefault()?.TryGetLocalPath() is not string dir) return;
@@ -118,7 +118,7 @@ public partial class MainWindow
             SaveSettings(prefs with { LibraryFolders = updated });
             RefreshLibrary();
         }
-        catch (Exception) { Notice("Could not open the folder picker."); }
+        catch (Exception) { Notice(T("errors.folderPickerFailed")); }
     }
 
     private void RemoveLibraryFolder(string folder)
@@ -132,14 +132,14 @@ public partial class MainWindow
     private void ShowLibraryFoldersFlyout()
     {
         var panel = new StackPanel { Spacing = 8, Width = 340, Margin = new Thickness(4) };
-        panel.Children.Add(new TextBlock { Text = "Library folders", FontWeight = FontWeight.SemiBold, FontSize = 14 });
+        panel.Children.Add(new TextBlock { Text = T("library.foldersTitle"), FontWeight = FontWeight.SemiBold, FontSize = 14 });
 
         var userFolders = prefs.LibraryFolders ?? [];
         if (userFolders.Length == 0)
         {
             panel.Children.Add(new TextBlock
             {
-                Text = "No custom folders added yet.",
+                Text = T("library.noFolders"),
                 FontSize = 12,
                 Foreground = mutedTextBrush
             });
@@ -157,7 +157,7 @@ public partial class MainWindow
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
                 ToolTip.SetTip(text, folder);
-                var remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(8, 3) };
+                var remove = new Button { Content = T("library.remove"), FontSize = 11, Padding = new Thickness(8, 3) };
                 remove.Classes.Add("flat");
                 remove.Click += (_, _) =>
                 {
@@ -175,7 +175,7 @@ public partial class MainWindow
         if (downloads.Length > 0)
         {
             panel.Children.Add(new Separator());
-            panel.Children.Add(new TextBlock { Text = "Managed downloads", FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = mutedTextBrush });
+            panel.Children.Add(new TextBlock { Text = T("library.downloadFolders"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = mutedTextBrush });
             foreach (var dl in downloads)
             {
                 var text = new TextBlock
@@ -191,14 +191,14 @@ public partial class MainWindow
         }
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
-        var addBtn = new Button { Content = "+ Add folder", Padding = new Thickness(10, 4) };
+        var addBtn = new Button { Content = T("library.addFolder"), Padding = new Thickness(10, 4) };
         addBtn.Classes.Add("primary");
         addBtn.Click += async (_, _) =>
         {
             (LibFoldersButton.Flyout as Flyout)?.Hide();
             await AddLibraryFolderAsync();
         };
-        var refreshBtn = new Button { Content = "Refresh", Padding = new Thickness(10, 4) };
+        var refreshBtn = new Button { Content = T("app.refresh"), Padding = new Thickness(10, 4) };
         refreshBtn.Click += (_, _) =>
         {
             (LibFoldersButton.Flyout as Flyout)?.Hide();
@@ -304,14 +304,14 @@ public partial class MainWindow
         var items = new List<MenuItem>();
         if (seriesCard != null)
         {
-            var view = new MenuItem { Header = "View series" };
+            var view = new MenuItem { Header = T("library.viewSeries") };
             view.Click += (_, _) => OpenSeriesDetail(seriesCard);
             items.Add(view);
         }
 
         var primaryLabel = seriesCard != null && !allowRemoveContinue
             ? SeriesPlayActionLabel(seriesCard)
-            : (hasResume ? "Resume" : "Play");
+            : T(hasResume ? "library.resume" : "player.play");
         var primary = new MenuItem { Header = primaryLabel };
         primary.Click += async (_, _) => await OpenLibraryPathAsync(
             path,
@@ -322,7 +322,7 @@ public partial class MainWindow
 
         if (hasResume)
         {
-            var restart = new MenuItem { Header = "Start from beginning" };
+            var restart = new MenuItem { Header = T("library.startOver") };
             restart.Click += async (_, _) => await OpenLibraryPathAsync(
                 path,
                 knownPaths ?? seriesCard?.AllVideoPaths,
@@ -336,31 +336,31 @@ public partial class MainWindow
         {
             if (canMarkWatched)
             {
-                var markAll = new MenuItem { Header = "Mark as watched" };
+                var markAll = new MenuItem { Header = T("library.markWatched") };
                 markAll.Click += (_, _) => SetWatchedStatus(targets, true);
                 items.Add(markAll);
             }
             if (canMarkUnwatched)
             {
-                var unmarkAll = new MenuItem { Header = "Mark as unwatched" };
+                var unmarkAll = new MenuItem { Header = T("library.markUnwatched") };
                 unmarkAll.Click += (_, _) => SetWatchedStatus(targets, false);
                 items.Add(unmarkAll);
             }
         }
         else
         {
-            var toggle = new MenuItem { Header = isWatched ? "Mark as unwatched" : "Mark as watched" };
+            var toggle = new MenuItem { Header = T(isWatched ? "library.markUnwatched" : "library.markWatched") };
             toggle.Click += (_, _) => SetWatchedStatus(targets, !isWatched);
             items.Add(toggle);
         }
 
-        var reveal = new MenuItem { Header = OperatingSystem.IsMacOS() ? "Reveal in Finder" : "Open folder" };
+        var reveal = new MenuItem { Header = T("mediaInfo.showInFolder") };
         reveal.Click += (_, _) => PlatformFiles.RevealInFileManager(path);
         items.Add(reveal);
 
         if (allowRemoveContinue)
         {
-            var remove = new MenuItem { Header = "Remove from Continue Watching" };
+            var remove = new MenuItem { Header = T("library.removeContinue") };
             remove.Click += (_, _) => ClearResumeProgress(path);
             items.Add(remove);
         }
@@ -381,7 +381,7 @@ public partial class MainWindow
         }
         catch (Exception)
         {
-            return "Play";
+            return T("player.play");
         }
     }
 
@@ -413,6 +413,7 @@ public partial class MainWindow
         var playGlyph = new Avalonia.Controls.Shapes.Path
         {
             Data = (Geometry)this.FindResource("PlayIcon")!,
+            FlowDirection = Avalonia.Media.FlowDirection.LeftToRight,
             Fill = amberBrush,
             Width = 20,
             Height = 22,
@@ -449,6 +450,7 @@ public partial class MainWindow
             Child = new Avalonia.Controls.Shapes.Path
             {
                 Data = (Geometry)this.FindResource("PlayIcon")!,
+                FlowDirection = Avalonia.Media.FlowDirection.LeftToRight,
                 Fill = amberBrush,
                 Width = 14,
                 Height = 16,
@@ -566,7 +568,7 @@ public partial class MainWindow
             Opacity = 0.65,
             Cursor = new Cursor(StandardCursorType.Hand)
         };
-        ToolTip.SetTip(moreBtn, "More actions");
+        ToolTip.SetTip(moreBtn, T("library.moreActions"));
         moreBtn.PointerEntered += (_, _) =>
         {
             moreBtn.Background = moreHoverBrush;
@@ -685,12 +687,12 @@ public partial class MainWindow
 
         LibraryEmptyFilter.IsVisible = filtered.Length == 0;
         LibraryEmptyFilter.Text = query.Length > 0
-            ? $"No items match “{query}”."
+            ? T("library.noMatch", ("query", query))
             : libraryFilter == "Downloads"
-                ? "No downloaded movies or series yet."
+                ? T("library.noDownloads")
                 : librarySnapshot.Cards.Length == 0
-                    ? "No supported videos found in your library folders."
-                    : $"No {libraryFilter.ToLowerInvariant()} in your library.";
+                    ? T("library.noVideos")
+                    : T(libraryFilter == "Series" ? "library.noSeries" : "library.noMovies");
 
         var token = libraryThumbCts?.Token ?? CancellationToken.None;
         foreach (var item in filtered)
@@ -704,7 +706,7 @@ public partial class MainWindow
                 primaryPath: item.PrimaryPath,
                 knownPaths: item.AllVideoPaths,
                 showRoot: item.ArtworkRoot,
-                badgeText: item.IsDownload ? "Downloaded" : null,
+                badgeText: item.IsDownload ? T("app.downloaded") : null,
                 badgeAlign: HorizontalAlignment.Right,
                 resumePosition: item.ResumePosition,
                 resumeDuration: item.ResumeDuration,
@@ -743,7 +745,7 @@ public partial class MainWindow
     {
         if (closed || !File.Exists(path))
         {
-            Notice("This file is no longer available.");
+            Notice(T("errors.fileGone"));
             RefreshLibrary();
             return;
         }
@@ -754,7 +756,7 @@ public partial class MainWindow
             if (closed || file == null) return;
             libraryKnownPaths = knownPaths ?? librarySnapshot.AllEntries.Select(e => e.Path).ToArray();
             if (startFromBeginning) skipNextResume = true;
-            OpenFiles([file], fromLibrary: true);
+            OpenFiles([file]);
             if (loaded && movie == path)
             {
                 if (knownPaths is { Length: > 0 })
@@ -763,7 +765,7 @@ public partial class MainWindow
                     playOnLoad = true;
             }
         }
-        catch (Exception) { Notice("Unable to open this file."); }
+        catch (Exception) { Notice(T("errors.openFailed")); }
     }
 
     private void FocusLibrarySearch()
@@ -775,15 +777,71 @@ public partial class MainWindow
 
     private void UpdateLibraryButtonVisibility()
     {
-        LibraryHeaderButton.IsVisible = loaded && openedFromLibrary && peer == null &&
-            !miniPlayer && !inFullscreen && WindowState != WindowState.FullScreen;
+        LibraryHeaderButton.IsVisible = LibraryReturn.ButtonVisible(loaded, miniPlayer);
+        LibraryMenu.IsEnabled = loaded;
     }
 
     private void ReturnToLibrary()
     {
-        if (closed || peer != null) return;
+        if (closed || replacing) return;
+        switch (LibraryReturn.Next(loaded, InRoom))
+        {
+            case LibraryReturn.Step.Ask: AskBeforeLibrary(); break;
+            case LibraryReturn.Step.CloseVideo: CloseToLibrary(); break;
+        }
+    }
+
+    /// <summary>Closing a video in a room stops it for the others too, so say so before doing it.</summary>
+    private void AskBeforeLibrary()
+    {
         if (miniPlayer) ExitMiniPlayer();
-        openedFromLibrary = false;
+        var stay = new Button { Content = T("app.closeVideo"), Classes = { "primary" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        var leave = new Button { Content = T("app.leaveRoomToo"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        var panel = new StackPanel
+        {
+            Width = 280,
+            Spacing = 8,
+            FlowDirection = Localization.Loc.Instance.FlowDirection,
+            Children =
+            {
+                new TextBlock { Text = T("app.libraryInRoomTitle"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = T(TransferSection.Running(transfer.State) ? "app.libraryInRoomTransfer" : "app.libraryInRoomBody"), TextWrapping = TextWrapping.Wrap, FontSize = 12 },
+                stay,
+                leave
+            }
+        };
+        var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        stay.Click += (_, _) => { flyout.Hide(); CloseToLibrary(); };
+        leave.Click += (_, _) =>
+        {
+            flyout.Hide();
+            LeaveRoom(T("room.roomClosed"));
+            CloseToLibrary();
+        };
+        // In the minimal interface the button is hidden together with the header.
+        flyout.ShowAt(LibraryHeaderButton.IsEffectivelyVisible ? LibraryHeaderButton : PlayerFocus);
+    }
+
+    /// <summary>The host's video that this viewer closed on purpose. It is not opened again by itself.</summary>
+    private string closedInRoom = "";
+
+    private void CloseToLibrary()
+    {
+        if (closed || !loaded) return;
+        if (miniPlayer) ExitMiniPlayer();
+        operations.ChangeMedia();
+        browser.Cancel();
+        if (peer != null)
+        {
+            closedInRoom = remoteHash;
+            hashing?.Cancel();
+            PauseRoom();
+            if (preview != null) ReleasePreview();
+            requestedThreshold = 0;
+            identity = "";
+            Send(new("media"));
+            nextBeat = 0;
+        }
         CancelAutoCrop();
         seekHistory.Clear();
         parsedChapters = [];
@@ -801,8 +859,9 @@ public partial class MainWindow
         player.Stop();
         ReleasePlaybackMedia(player);
         movie = "";
-        ClearActiveUrl(broadcastIfHost: false);
-        queue = [];
+        ClearActiveUrl(broadcastIfHost: peer != null);
+        // The room playlist and a season being sent belong to everyone.
+        if (peer == null || !customPlaylist && queueId == "") queue = [];
         currentIndex = -1;
         detectedSeasons = [];
         activeSeasonIndex = -1;
@@ -815,6 +874,8 @@ public partial class MainWindow
         UpdateLibraryButtonVisibility();
         Title = "SideRow";
         UpdateSeriesUi();
+        RefreshPlaylistUi();
+        ShowTransfer(transfer);
         discordLastKnownDuration = 0;
         NotifyDiscordPresence();
         if (useHistory) RefreshLibrary();

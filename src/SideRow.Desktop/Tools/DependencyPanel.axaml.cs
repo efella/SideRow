@@ -25,7 +25,7 @@ public partial class DependencyPanel : UserControl
             try
             {
                 var selection = await TopLevel.GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new()
-                { Title = "Choose the folder containing ffmpeg and ffprobe" });
+                { Title = T("tools.pickToolFolder") });
                 if (selection.FirstOrDefault()?.TryGetLocalPath() is { } dir) await Resolve(dir, false);
             }
             catch (Exception ex) { Status.Text = ex.Message; }
@@ -42,8 +42,8 @@ public partial class DependencyPanel : UserControl
         catch (Exception ex) { if (current == revision) Status.Text = ex.Message; }
     }
 
-    void Describe(ToolPair? pair) => Status.Text = pair == null ? "No compatible pair found." :
-        $"Ready   ·   {pair.Version}\n{Path.GetDirectoryName(pair.Ffmpeg)}\nStream copy   ·   Soft subtitles   ·   Burn-in {(pair.BurnIn ? "available" : "unavailable (requires libx264 and libass)")}";
+    void Describe(ToolPair? pair) => Status.Text = pair == null ? T("tools.notFound") :
+        $"{T("room.ready")} · {pair.Version}\n{Path.GetDirectoryName(pair.Ffmpeg)}" + (pair.BurnIn ? "" : "\n" + T("tools.noBurnIn"));
 
     async Task Resolve(string? folder, bool download)
     {
@@ -53,7 +53,7 @@ public partial class DependencyPanel : UserControl
         Actions.IsEnabled = Reset.IsEnabled = false;
         CancelWork.IsVisible = Bar.IsVisible = true;
         Bar.Value = 0;
-        Status.Text = "Checking tools…";
+        Status.Text = T("tools.checkingTools");
         ToolPair? pair = null;
         try
         {
@@ -69,8 +69,8 @@ public partial class DependencyPanel : UserControl
             Folder = folder;
             Describe(pair);
         }
-        catch (OperationCanceledException) { Status.Text = cts.IsCancellationRequested ? "Cancelled." : "Operation timed out. Try again."; }
-        catch (Exception ex) { Status.Text = "Setup failed. " + ex.Message; }
+        catch (OperationCanceledException) { Status.Text = T(cts.IsCancellationRequested ? "tools.cancelled" : "tools.timedOut"); }
+        catch (Exception ex) { Status.Text = T("tools.setupFailed", ("error", ex.Message)); }
         finally
         {
             work = null;

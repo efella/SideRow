@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:SideRow.Desktop"
+             xmlns:loc="using:SideRow.Desktop.Localization"
+             x:Class="SideRow.Desktop.MediaInfoPanel">
+    <Panel>
+        <TextBlock x:Name="Empty" Classes="caption" Text="{loc:T player.openVideoToInspect}" Margin="4"/>
+        <StackPanel x:Name="Cards" Spacing="10" IsVisible="False">
+            <Border Classes="card">
+                <StackPanel Spacing="8">
+                    <SelectableTextBlock x:Name="FileTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="FolderText" Classes="caption" FlowDirection="LeftToRight" TextTrimming="PrefixCharacterEllipsis" TextWrapping="NoWrap"/>
+                    <StackPanel x:Name="FileRows" Spacing="5"/>
+                    <Button x:Name="RevealButton" Content="{loc:T mediaInfo.showInFolder}" ToolTip.Tip="{loc:T mediaInfo.showInFolderTip}" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+            <Border x:Name="VideoCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="cardtitle" Text="{loc:T mediaInfo.video}"/>
+                    <StackPanel x:Name="VideoRows" Spacing="5"/>
+                </StackPanel>
+            </Border>
+            <Border x:Name="AudioCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="cardtitle" Text="{loc:T player.audioLabel}"/>
+                    <StackPanel x:Name="AudioRows" Spacing="9"/>
+                </StackPanel>
+            </Border>
+            <Border x:Name="SubtitleCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="cardtitle" Text="{loc:T mediaInfo.subtitles}"/>
+                    <StackPanel x:Name="SubtitleRows" Spacing="9"/>
+                </StackPanel>
+            </Border>
+            <Border x:Name="FingerprintCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="cardtitle" Text="{loc:T mediaInfo.fingerprint}"/>
+                        <local:HelpLink Grid.Column="1" Topic="quick-fingerprint"/>
+                    </Grid>
+                    <TextBlock Classes="caption" Text="{loc:T mediaInfo.fingerprintHint}"/>
+                    <Border Background="#19191D" BorderBrush="#2E2E35" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                        <SelectableTextBlock x:Name="FingerprintText" Classes="code" FlowDirection="LeftToRight" TextWrapping="Wrap"/>
+                    </Border>
+                    <Button x:Name="CopyFingerprint" Content="{loc:T mediaInfo.copy}" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Panel>
+</UserControl>

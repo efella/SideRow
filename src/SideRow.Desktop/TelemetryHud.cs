@@ -31,20 +31,20 @@ internal static class TelemetryHudFormatter
     {
         var inv = CultureInfo.InvariantCulture;
         var pathValue = !s.Connected
-            ? "Offline"
+            ? T("hud.offline")
             : s.ConnectionPath;
 
-        var peersValue = s.Connected ? $"{Math.Max(1, s.PeerCount)} peers" : "1 (local)";
+        var peersValue = s.Connected ? T("hud.people", ("count", Math.Max(1, s.PeerCount))) : "1";
         var rttValue = s.Connected ? $"{s.RttMs.ToString(inv)} ms" : "—";
         var driftValue = s.Connected && s.DriftMs is long d ? $"{d.ToString("+0;-0;0", inv)} ms" : "—";
         var rateValue = $"{s.CatchUpRate.ToString("0.00", inv)}x";
         var offsetValue = $"{s.ManualOffsetMs.ToString("+0;-0;0", inv)} ms";
 
         var bufferValue = s.EarlyStartActive
-            ? $"{s.TransferPercent.ToString("0.0", inv)}% · {s.EarlyBufferSeconds.ToString("0", inv)} s ({(s.EarlyRangeBlocked ? "waiting" : "active")})"
+            ? $"{s.TransferPercent.ToString("0.0", inv)}% · {s.EarlyBufferSeconds.ToString("0", inv)} s ({(T(s.EarlyRangeBlocked ? "room.waiting" : "app.on"))})"
             : s.TransferActive
                 ? $"{s.TransferPercent.ToString("0.0", inv)}%"
-                : "100% local";
+                : "100%";
 
         var resolutionValue = s.Width > 0 && s.Height > 0
             ? $"{s.Width.ToString(inv)}×{s.Height.ToString(inv)}{(s.Fps > 0 ? $" @ {s.Fps.ToString("0.###", inv)} fps" : "")}"
@@ -53,7 +53,7 @@ internal static class TelemetryHudFormatter
         var vCodec = string.IsNullOrWhiteSpace(s.VideoCodec) ? "—" : s.VideoCodec;
         var aCodec = string.IsNullOrWhiteSpace(s.AudioCodec) ? "—" : s.AudioCodec;
         var codecsValue = $"{vCodec} / {aCodec}";
-        var cropValue = string.IsNullOrWhiteSpace(s.AutoCropState) ? "Off" : s.AutoCropState;
+        var cropValue = string.IsNullOrWhiteSpace(s.AutoCropState) ? T("app.off") : s.AutoCropState;
 
         var rows = new List<TelemetryRow>(9)
         {

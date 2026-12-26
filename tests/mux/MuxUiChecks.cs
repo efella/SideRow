@@ -83,7 +83,7 @@ public partial class TrackEditor
             Rows.SelectedIndex=audio;
             if(Forced.IsVisible || !LanguageField.IsVisible || !Mode.IsVisible) throw new Exception("Audio inspector");
             Mode.SelectedIndex=1;
-            if(ModeHint.Text!="Re-encoding audio") throw new Exception("Audio mode");
+            if(ModeHint.Text!=T("tools.reencodingAudio")) throw new Exception("Audio mode");
             Mode.SelectedIndex=0;
         }
         await AddFiles([sub,dub],default);
@@ -100,7 +100,7 @@ public partial class TrackEditor
         await Task.Delay(250);
         var view=(Control)Content!;
         view.UpdateLayout();
-        if(Rows.GetVisualDescendants().OfType<TextBlock>().Count(t=>t.Text=="External")!=2)
+        if(Rows.GetVisualDescendants().OfType<TextBlock>().Count(t=>t.Text==T("tools.external"))!=2)
             throw new Exception("External badges missing");
         using var bitmap=new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)view.Bounds.Width,(int)view.Bounds.Height));
         bitmap.Render(view);

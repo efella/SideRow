@@ -136,7 +136,7 @@ public partial class MainWindow
             PlaybackHistory.SavePlayback(HistoryRoot,movie,data);
             if(!wasWatched && watched) drawerHistoryAt=0;
         }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { memoryFile=null; Notice("Could not save playback history."); }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { memoryFile=null; Notice(T("errors.saveHistoryFailed")); }
     }
 
     private bool watched;
@@ -169,9 +169,9 @@ public partial class MainWindow
                         }
                         return;
                     }
-                    Notice("Saved position unavailable for this file.");
+                    Notice(T("errors.noSavedPosition"));
                 }
-                else Notice("Resumed at "+Clock(player.Time,true));
+                else Notice(T("player.resumedAt",("time",Clock(player.Time,true))));
             }
             resumePosition=false;
             player.SetAudioDelay(saved.AudioUs);
@@ -239,16 +239,16 @@ public partial class MainWindow
         if (!loaded || Duration <= 0) return;
         if (peer != null && (!ready || !BothReady || !CanControl))
         {
-            Notice("Only the host can control playback.");
+            Notice(T("room.hostOnlyNotice"));
             return;
         }
         if (!seekHistory.TryPop(out var pos))
         {
-            Notice("Nothing to undo");
+            Notice(T("player.nothingToUndo"));
             return;
         }
         Seek(pos, recordHistory: false);
-        Notice($"Returned to {Clock(pos, Duration >= 3600000)}");
+        Notice(T("player.returnedTo", ("time", Clock(pos, Duration >= 3600000))));
     }
 
     private void JumpChapter(int delta)
@@ -265,17 +265,17 @@ public partial class MainWindow
         }
         else
         {
-            Notice(delta < 0 ? "Already at first chapter" : "No next chapter");
+            Notice(delta < 0 ? T("player.alreadyFirstChapter") : T("player.noNextChapter"));
         }
     }
 
     private void Align(Key key)
     {
-        if(key==Key.H) {heard=player.Time;Notice(DesktopKeys.Label("Sound marked · Shift+J marks the subtitle"));return;}
-        if(key==Key.J) {seen=player.Time;Notice(DesktopKeys.Label("Subtitle marked · Shift+K applies the offset"));return;}
-        if(heard==null || seen==null) { Notice(DesktopKeys.Label("Mark sound with Shift+H and subtitle with Shift+J first."));return; }
+        if(key==Key.H) {heard=player.Time;Notice(DesktopKeys.Label(T("player.soundMarked")));return;}
+        if(key==Key.J) {seen=player.Time;Notice(DesktopKeys.Label(T("player.subtitleMarked")));return;}
+        if(heard==null || seen==null) { Notice(DesktopKeys.Label(T("player.alignHintFirst")));return; }
         var ms=Math.Clamp(player.SpuDelay/1000+heard.Value-seen.Value,-600000,600000);
-        Notice(player.SetSpuDelay(ms*1000)?$"Subtitle delay {ms:+0;-0;0} ms":"Subtitle timing unavailable");
+        Notice(player.SetSpuDelay(ms*1000)?T("player.subtitleDelayValue",("ms",$"{ms:+0;-0;0}")):T("errors.delayUnavailable"));
         heard=seen=null;
     }
 
@@ -287,10 +287,10 @@ public partial class MainWindow
         {
             if(!ready) return;
             if(fps<=0) ReadMedia();
-            if(fps<=0) {Notice("Frame rate unavailable for a shared step.");return;}
+            if(fps<=0) {Notice(T("errors.noFrameRate"));return;}
             Intent("step",Math.Max(0,player.Time)+(long)Math.Round(1000/fps));
         }
-        Notice("Frame step");
+        Notice(T("player.frameStep"));
     }
 
     private void ToggleStats()
@@ -300,29 +300,29 @@ public partial class MainWindow
 
     private void Loop()
     {
-        if(loopA==null) {loopA=Math.Max(0,player.Time);Notice("Loop A · "+Clock(loopA.Value,true));}
-        else if(loopB==null && player.Time>loopA+250) {loopB=player.Time;Notice("A–B loop active · L clears");}
-        else {loopA=loopB=null;Notice("Loop cleared");}
+        if(loopA==null) {loopA=Math.Max(0,player.Time);Notice(T("player.loopA",("time",Clock(loopA.Value,true))));}
+        else if(loopB==null && player.Time>loopA+250) {loopB=player.Time;Notice(T("player.loopActive"));}
+        else {loopA=loopB=null;Notice(T("player.loopCleared"));}
     }
 
     private void Pin()
     {
         Topmost=!Topmost;
-        TopMenu.Header=Topmost?"Disable always on top":"Always on top";
-        Notice(Topmost?"Always on top":"Window unpinned");
+        TopMenu.Header=Topmost?T("menu.disableAlwaysOnTop"):T("menu.alwaysOnTop");
+        Notice(Topmost?T("menu.alwaysOnTop"):T("player.windowUnpinned"));
     }
 
     private void Snapshot()
     {
-        if(!loaded || player.VoutCount==0) {Notice("Play a frame before taking a snapshot.");return;}
+        if(!loaded || player.VoutCount==0) {Notice(T("errors.playFrameFirst"));return;}
         try
         {
             var dir=Path.Combine(testStorage??Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"SideRow");
             Directory.CreateDirectory(dir);
             var file=Path.Combine(dir,$"Frame-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png");
-            Notice(player.TakeSnapshot(0,file,0,0)?"PNG snapshot · Pictures / SideRow":"Snapshot unavailable");
+            Notice(player.TakeSnapshot(0,file,0,0)?T("player.snapshotSaved"):T("errors.snapshotUnavailable"));
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Cannot save to Pictures.");}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice(T("errors.snapshotPicturesFailed"));}
     }
 
     private async Task Palette()
@@ -376,7 +376,7 @@ public partial class MainWindow
             (L["commands.nextEpisode"],"Shift+N",()=>NavigateEpisode(1)),
             (L["commands.prevEpisode"],"Shift+P",()=>NavigateEpisode(-1)),
             (L["commands.episodeDrawer"],"Shift+E",ToggleDrawer)]);
-        if(loaded && peer == null) commands.Add((L["commands.returnToLibrary"],"",ReturnToLibrary));
+        if(loaded) commands.Add((L["commands.returnToLibrary"],"",ReturnToLibrary));
         commands.Add((L["commands.toggleChatOverlay"],"",ToggleRoomChatOverlay));
         if(host && epoch != "" && guests.Count > 0)
             commands.Add((readyCheck.Active ? L["commands.cancelReadyCheck"] : L["commands.readyCheck"],"",()=> { if(readyCheck.Active) CancelReadyCheck(true); else StartReadyCheck(); }));

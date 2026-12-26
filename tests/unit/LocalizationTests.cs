@@ -28,6 +28,57 @@ public partial class LocalizationTests
         Assert.Empty(strings.Keys.Except(English.Keys));
     }
 
+    [Fact]
+    public void Every_text_the_app_asks_for_exists()
+    {
+        var used = AppSource.Matches(@"\{loc:T ([\w.]+)\}").Concat(AppSource.Matches(@"\bT\(""([\w.]+)""")).Concat(AppSource.Matches(@"\bL\[""([\w.]+)""\]"));
+        Assert.Empty(used.Except(English.Keys));
+    }
+
+    [Fact]
+    public void Latin_words_and_units_keep_their_order_in_right_to_left_text()
+    {
+        const string ltr = "\u200E", rtl = "\u200F";
+        Assert.Equal($"مباشر · {ltr}4 ms{rtl}", Bidi.Mark("مباشر · 4 ms"));
+        Assert.Equal($"الصوت · {ltr}+50 ms{rtl}", Bidi.Mark("الصوت · +50 ms"));
+        Assert.Equal($"{ltr}183.8 MiB{rtl} · {ltr}1.2 MiB/s{rtl}", Bidi.Mark("183.8 MiB · 1.2 MiB/s"));
+        Assert.Equal($"استخدم VPN.{rtl}", Bidi.Mark("استخدم VPN."));
+        Assert.Equal($"https://…{ltr} الخادم", Bidi.Mark("https://… الخادم"));
+        Assert.Equal("3 حلقات", Bidi.Mark("3 حلقات"));
+        // Marking a text twice changes nothing, since values are often marked before the whole line is.
+        Assert.Equal(Bidi.Mark("مباشر · 4 ms"), Bidi.Mark(Bidi.Mark("مباشر · 4 ms")));
+    }
+
+    [Fact]
+    public void Views_have_no_text_of_their_own()
+    {
+        // Names, units and key labels are the same in every language.
+        string[] shared = ["SideRow", "Mbps", "Ctrl+O", "Ctrl+Shift+O", "Ctrl+U", "en, off", "http://localhost:11434/v1", "llama3.1", "0 Opening", "AUD", "SUB"];
+        var own = AppSource.Matches(@"[ :.](?:Text|Content|Header|Title|Watermark|Label|Hint|ToolTip\.Tip|AutomationProperties\.Name)=""([^""{]*[A-Za-z]{3}[^""{]*)""", "*.axaml");
+        Assert.Empty(own.Except(shared));
+    }
+
+    [Theory, MemberData(nameof(Codes))]
+    public void Messages_from_the_room_engine_are_translated(string code)
+    {
+        Loc.Instance.SetLanguage(code);
+        try
+        {
+            foreach (var (text, key) in EngineText.Keys) Assert.Equal(Loc.Instance.Mark(Catalogs[code].Strings[key]), EngineText.Translate(text));
+            Assert.EndsWith(" 42%", EngineText.Translate("Preparing files… 42%"));
+            Assert.Equal("Something new", EngineText.Translate("Something new"));
+        }
+        finally { Loc.Instance.SetLanguage("en"); }
+    }
+
+    [Fact]
+    public void The_room_engine_says_nothing_the_app_cannot_translate()
+    {
+        var engine = Path.Combine(AppSource.Folder, "../../native/peer-core/src");
+        var said = string.Concat(new[] { "bulk.rs", "room.rs", "engine.rs" }.Select(file => File.ReadAllText(Path.Combine(engine, file))));
+        Assert.All(EngineText.Keys.Keys, text => Assert.Contains($"\"{text}\"", said));
+    }
+
     [Theory, MemberData(nameof(Codes))]
     public void No_key_appears_twice(string code)
     {
@@ -67,6 +118,7 @@ public partial class LocalizationTests
         Assert.Equal(2, Catalogs.Values.Count(c => c.Meta.IsRtl));
         Loc.Instance.SetLanguage(code);
         Assert.Equal(FlowDirection.RightToLeft, Loc.Instance.FlowDirection);
+        Loc.Instance.SetLanguage("en");
     }
 
     /// <summary>The strings added for 1.1, which must not have been left in English.</summary>

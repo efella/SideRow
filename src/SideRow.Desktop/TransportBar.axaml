@@ -50,29 +50,29 @@
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="20,Auto" Margin="10,2,10,5">
-    <local:SeekTrack Focusable="False" FlowDirection="LeftToRight" x:Name="Timeline" x:FieldModifier="internal" AutomationProperties.Name="Seek"/>
+    <local:SeekTrack Focusable="False" FlowDirection="LeftToRight" x:Name="Timeline" x:FieldModifier="internal" AutomationProperties.Name="{loc:T player.seek}"/>
     <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,4,2" VerticalAlignment="Center">
-        <Button Focusable="False" x:Name="PlayButton" x:FieldModifier="internal" Classes="transport" Width="36" ToolTip.Tip="Play or pause" AutomationProperties.Name="Play or pause">
+        <Button Focusable="False" x:Name="PlayButton" x:FieldModifier="internal" Classes="transport" Width="36" ToolTip.Tip="{loc:T player.playOrPause}" AutomationProperties.Name="{loc:T player.playOrPause}">
           <Viewbox Width="18" Height="18">
             <Canvas Width="24" Height="24">
               <Path x:Name="PlayGlyph" x:FieldModifier="internal" Data="{StaticResource PlayIcon}" Stretch="None" Fill="#E59A38"/>
             </Canvas>
           </Viewbox>
         </Button>
-        <Button Focusable="False" x:Name="BackButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Back 10 seconds" AutomationProperties.Name="Back 10 seconds">
+        <Button Focusable="False" x:Name="BackButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.back10}" AutomationProperties.Name="{loc:T player.back10}">
           <PathIcon Data="{StaticResource BackIcon}" Width="15" Height="15"/>
         </Button>
-        <Button Focusable="False" x:Name="ForwardButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Forward 10 seconds" AutomationProperties.Name="Forward 10 seconds">
+        <Button Focusable="False" x:Name="ForwardButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.forward10}" AutomationProperties.Name="{loc:T player.forward10}">
           <PathIcon Data="{StaticResource ForwardIcon}" Width="15" Height="15"/>
         </Button>
-        <Button Focusable="False" x:Name="StepButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Next frame" AutomationProperties.Name="Next frame">
+        <Button Focusable="False" x:Name="StepButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.nextFrame}" AutomationProperties.Name="{loc:T player.nextFrame}">
           <PathIcon Data="{StaticResource StepIcon}" Width="14" Height="14"/>
         </Button>
-        <Button Focusable="False" x:Name="NextEpisodeButton" x:FieldModifier="internal" Classes="transport" IsVisible="False" ToolTip.Tip="Next episode" AutomationProperties.Name="Next episode">
+        <Button Focusable="False" x:Name="NextEpisodeButton" x:FieldModifier="internal" Classes="transport" IsVisible="False" ToolTip.Tip="{loc:T player.nextEpisode}" AutomationProperties.Name="{loc:T player.nextEpisode}">
           <PathIcon Data="{StaticResource NextEpisodeIcon}" Width="15" Height="15"/>
         </Button>
-        <Button Focusable="False" FlowDirection="LeftToRight" x:Name="ClockButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.toggleTime}" AutomationProperties.Name="Toggle total or remaining time">
+        <Button Focusable="False" FlowDirection="LeftToRight" x:Name="ClockButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.toggleTime}" AutomationProperties.Name="{loc:T player.toggleTime}">
           <TextBlock x:Name="ClockText" x:FieldModifier="internal" Classes="numeric" Text="00:00:00 / 00:00:00"/>
         </Button>
       </StackPanel>
@@ -81,23 +81,23 @@
           <local:ScrubReadout Focusable="False" x:Name="RateText" x:FieldModifier="internal" Classes="numeric" Text="1.00×"
                              ToolTip.Tip="{loc:T player.rateTooltip}"/>
         </Border>
-        <Button Focusable="False" x:Name="AudioButton" x:FieldModifier="internal" Classes="transport" Content="AUD" ToolTip.Tip="Audio track" AutomationProperties.Name="Audio track"/>
-        <Button Focusable="False" x:Name="EpisodesButton" x:FieldModifier="internal" Classes="transport" IsVisible="False" ToolTip.Tip="Episodes" AutomationProperties.Name="Episodes">
+        <Button Focusable="False" x:Name="AudioButton" x:FieldModifier="internal" Classes="transport" Content="AUD" ToolTip.Tip="{loc:T menu.audioTrack}" AutomationProperties.Name="{loc:T menu.audioTrack}"/>
+        <Button Focusable="False" x:Name="EpisodesButton" x:FieldModifier="internal" Classes="transport" IsVisible="False" ToolTip.Tip="{loc:T player.episodes}" AutomationProperties.Name="{loc:T player.episodes}">
           <PathIcon Data="{StaticResource EpisodesIcon}" Width="15" Height="15"/>
         </Button>
-        <Button Focusable="False" x:Name="SubtitlesButton" x:FieldModifier="internal" Classes="transport" Content="CC" ToolTip.Tip="Subtitles" AutomationProperties.Name="Subtitles"/>
-        <Button Focusable="False" x:Name="MuteButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Mute or unmute" AutomationProperties.Name="Mute or unmute">
+        <Button Focusable="False" x:Name="SubtitlesButton" x:FieldModifier="internal" Classes="transport" Content="CC" ToolTip.Tip="{loc:T mediaInfo.subtitles}" AutomationProperties.Name="{loc:T mediaInfo.subtitles}"/>
+        <Button Focusable="False" x:Name="MuteButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.muteUnmute}" AutomationProperties.Name="{loc:T player.muteUnmute}">
           <PathIcon x:Name="VolumeGlyph" x:FieldModifier="internal" Data="{StaticResource VolumeIcon}" Width="15" Height="15"/>
         </Button>
-        <local:VolumeWedge Focusable="False" FlowDirection="LeftToRight" x:Name="Volume" x:FieldModifier="internal" Width="60" Value="100" AutomationProperties.Name="Volume"/>
+        <local:VolumeWedge Focusable="False" FlowDirection="LeftToRight" x:Name="Volume" x:FieldModifier="internal" Width="60" Value="100" AutomationProperties.Name="{loc:T player.volume}"/>
         <Border Classes="readout" Width="43" FlowDirection="LeftToRight">
           <local:ScrubReadout Focusable="False" x:Name="VolumePercent" x:FieldModifier="internal" Classes="numeric" Text="100%"
                              ToolTip.Tip="{loc:T player.volumeTooltip}"/>
         </Border>
-        <Button Focusable="False" x:Name="InspectorButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Inspector" AutomationProperties.Name="Inspector">
+        <Button Focusable="False" x:Name="InspectorButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T app.sidePanel}" AutomationProperties.Name="{loc:T app.sidePanel}">
           <PathIcon Data="M3,4 H21 V6 H3 Z M3,18 H21 V20 H3 Z M3,6 H5 V18 H3 Z M19,6 H21 V18 H19 Z M13,6 H15 V18 H13 Z" Width="15" Height="15"/>
         </Button>
-        <Button Focusable="False" x:Name="FullButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="Toggle fullscreen" AutomationProperties.Name="Toggle fullscreen">
+        <Button Focusable="False" x:Name="FullButton" x:FieldModifier="internal" Classes="transport" ToolTip.Tip="{loc:T player.toggleFullscreen}" AutomationProperties.Name="{loc:T player.toggleFullscreen}">
           <PathIcon Data="{StaticResource FullIcon}" Width="15" Height="15"/>
         </Button>
       </StackPanel>

@@ -41,7 +41,7 @@ public partial class MainWindow : Window
         SetupDiscordPresence();
         SetupTools();
         if(useHistory) EpisodeEmbedQueue.RecoverUploads();
-        if(useHistory && ReplacementJournal.Recover(ReplacementJournal.Root)>0) Notice("A backup needs recovery. Close other players and restart.");
+        if(useHistory && ReplacementJournal.Recover(ReplacementJournal.Root)>0) Notice(T("errors.backupRecovery"));
         CreateEngine();
         SetupFilters();
         SetupStudio();
@@ -184,9 +184,9 @@ public partial class MainWindow : Window
     {
         var items = await StorageProvider.OpenFilePickerAsync(new()
         {
-            Title = subtitles ? "Add subtitles" : "Choose one movie and optional subtitles",
+            Title = T(subtitles ? "menu.addSubtitleFile" : "app.openFile"),
             AllowMultiple = true,
-            FileTypeFilter = [new FilePickerFileType(subtitles ? "Subtitles" : "Movies and subtitles")
+            FileTypeFilter = [new FilePickerFileType(T(subtitles ? "mediaInfo.subtitles" : "mediaInfo.video"))
                 { Patterns = PickerPatterns(subtitles) }]
         });
         if (!closed && items.Count > 0) OpenFiles(items);
@@ -199,10 +199,10 @@ public partial class MainWindow : Window
         try
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new()
-                { Title="Open movie folder", AllowMultiple=false });
+                { Title=T("app.openFolder"), AllowMultiple=false });
             if (!closed && folders.Count>0) await OpenFolder(folders[0].TryGetLocalPath());
         }
-        catch (Exception) { Notice("Could not open the folder picker."); }
+        catch (Exception) { Notice(T("errors.folderPickerFailed")); }
     }
 
     private readonly MovieChooser browser=new();
@@ -231,7 +231,7 @@ public partial class MainWindow : Window
     }
     private async Task OpenFolder(string? directory)
     {
-        if (directory==null) { Notice("Choose a local folder."); return; }
+        if (directory==null) { Notice(T("errors.localFolder")); return; }
         int scan=++folderScan;
         browser.Cancel();
         try
@@ -249,7 +249,7 @@ public partial class MainWindow : Window
                 .Where(IsMovie).OrderBy(path=>Path.GetRelativePath(directory,path),comparer).ToArray());
             if (closed || scan!=folderScan) return;
             IndexLibrary(movies);
-            if (movies.Length==0) { Notice("No supported videos in this folder."); return; }
+            if (movies.Length==0) { Notice(T("errors.noSupportedVideos")); return; }
             var selected = movies.Length==1 ? movies[0] : await BrowseMovies(directory,movies);
             if (closed || scan!=folderScan || selected==null) return;
             // Let any cancelled folder parse finish before switching the VLC decoder.
@@ -257,7 +257,7 @@ public partial class MainWindow : Window
             if (closed || scan != folderScan || replacing) return;
             var file=await StorageProvider.TryGetFileFromPathAsync(selected);
             if (closed || scan!=folderScan) return;
-            if (file==null || !File.Exists(selected)) { Notice("This movie is no longer available."); return; }
+            if (file==null || !File.Exists(selected)) { Notice(T("errors.fileGone")); return; }
             OpenFiles([file]);
             if (!loaded || movie!=selected || movies.Length==1) return;
             SetLocalQueue(browser.LibraryOrder,selected);
@@ -273,18 +273,18 @@ public partial class MainWindow : Window
                 if (epoch!="" && transfer.State is "idle" or "sent")
                 {
                     ShowTransfer(transfer);
-                    TransferPanel.IsVisible=true;
+                    OpenTransferSection();
                     OfferMovie();
                 }
-                else Notice("Connect to a room and finish any active transfer before sending.");
+                else Notice(T("transfer.finishFirst"));
             }
             else if (browser.PlaySelected)
             {
                 if (peer==null) playOnLoad=true;
-                else Notice("Press Play when everyone is ready.");
+                else Notice(T("player.pressPlay"));
             }
         }
-        catch (Exception) { Notice("Could not read this folder. Check access and try again."); }
+        catch (Exception) { Notice(T("errors.folderReadFailed")); }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -303,14 +303,14 @@ public partial class MainWindow : Window
         else OpenFiles(items);
     }
 
-    private void OpenFiles(IEnumerable<IStorageItem> items, bool fromLibrary = false)
+    private void OpenFiles(IEnumerable<IStorageItem> items)
     {
         var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().Where(File.Exists).Distinct().ToList();
         var movies = paths.Where(IsMovie).ToList();
         var subs = paths.Where(p => SubtitleExtensions.Contains(Path.GetExtension(p),StringComparer.OrdinalIgnoreCase)).ToList();
         if (movies.Count > 1 || (movies.Count == 0 && (!loaded || subs.Count == 0)))
         {
-            Banner("Choose one video with optional SRT, ASS, SSA or VTT subtitles.");
+            Banner(T("errors.oneVideo"));
             return;
         }
         try
@@ -329,7 +329,6 @@ public partial class MainWindow : Window
             else
             {
                 ReleasePreview();
-                openedFromLibrary = fromLibrary;
                 var match=Sidecar.Find(movies[0]).Select(s=>s.Path);
                 LoadVideo(movies[0],subs.Concat(match).Where(s=>!EmbeddedSubtitleRegistry.Suppressed(movies[0],s)).Distinct(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal).ToArray());
                 SetLocalQueue([],movies[0]);
@@ -355,6 +354,7 @@ public partial class MainWindow : Window
     {
         if(replacing && !reloading) throw new IOException("Replacement in progress.");
         reloadAt=0;
+        closedInRoom="";
         if(!reloading) {resumeReplacement="";operations.ChangeMedia();ResetMatch();HideDrawer();discordLastKnownDuration=0;}
         if(!reloading)
         {
@@ -762,7 +762,7 @@ public partial class MainWindow : Window
     private void ApplyRate()
     {
         if (player.SetRate((float)baseRate) != 0)
-            Banner("VLC could not change speed for this file.");
+            Banner(T("errors.speedUnavailable"));
     }
 
     private void Toggle()
@@ -805,7 +805,7 @@ public partial class MainWindow : Window
             menu.Items.Clear();
             foreach (var choice in choices)
             {
-                var item = new MenuItem { Header = choice.Id < 0 ? "Off" : choice.Label, Tag = choice,
+                var item = new MenuItem { Header = choice.Id < 0 ? T("app.off") : choice.Label, Tag = choice,
                     ToggleType = MenuItemToggleType.Radio, GroupName = menu.Name };
                 item.Click += (_, _) =>
                 {
@@ -855,7 +855,7 @@ public partial class MainWindow : Window
                 NotifyDiscordPresence();
             }
             wasPlaying=player.IsPlaying;
-            if (player.State == VLCState.Error) Banner("Playback failed. Try opening another file.");
+            if (player.State == VLCState.Error) Banner(T("errors.playbackFailed"));
             if (ticks++ % 5 == 0)
             {
                 Tracks(AudioTracks, player.AudioTrackDescription, player.AudioTrack);

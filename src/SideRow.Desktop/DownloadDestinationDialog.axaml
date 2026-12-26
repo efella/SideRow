@@ -5,9 +5,6 @@
         Title="{loc:T transfer.saveDownloadTitle}" Width="540" Height="290" MinWidth="440" MinHeight="260"
         WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
         Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
-    <Window.Resources>
-        <Color x:Key="SystemAccentColor">#E59A38</Color>
-    </Window.Resources>
     <Window.Styles>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#E59A38"/>
@@ -42,7 +39,7 @@
         </StackPanel>
         <StackPanel Grid.Row="1" Spacing="8" VerticalAlignment="Center">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox x:Name="PathBox" Watermark="Choose a folder (e.g. D:\Media)" AutomationProperties.Name="Download destination directory"/>
+                <TextBox x:Name="PathBox" Watermark="{loc:T transfer.chooseDownloadDir}" AutomationProperties.Name="{loc:T transfer.chooseDownloadDir}"/>
                 <Button Grid.Column="1" x:Name="BrowseButton" Content="{loc:T app.browse}"/>
             </Grid>
             <Border x:Name="PreviewBox" Background="#141416" BorderBrush="#2E2E34" BorderThickness="1" CornerRadius="4" Padding="10,8">

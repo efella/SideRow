@@ -112,10 +112,11 @@ public sealed class ReceivedStorage
         return roots.ToArray();
     }
 
-    public string Summary()
+    /// <summary>What the Storage page shows, and whether there is anything to remove.</summary>
+    public (string Text, bool Any) Summary()
     {
         if (!PlatformFiles.Supported)
-            return "Received-file disk usage is unavailable on this platform.";
+            return (T("prefs.storageUnavailable"), false);
 
         var count = 0;
         long bytes = 0;
@@ -136,14 +137,14 @@ public sealed class ReceivedStorage
             folders[folder]=folders.GetValueOrDefault(folder)+candidate.Owned.File.Size;
         }
 
-        return $"{count} registered received file{(count == 1 ? "" : "s")} · {FormatSize(bytes)}"+string.Concat(folders.Select(f=>$"\n{f.Key} · {FormatSize(f.Value)}"));
+        return (T("prefs.fileCount",("count",count),("size",FormatSize(bytes)))+string.Concat(folders.Select(f=>$"\n{f.Key} · {FormatSize(f.Value)}")), count>0);
     }
 
     public async Task<string> RemoveWatchedAsync(
         Window owner, Func<string, bool> watched, Func<string, bool> protectedFile, bool all=false)
     {
         if (!PlatformFiles.Supported)
-            return "Safe received-file removal is unavailable on this platform.";
+            return T("prefs.cleanupFailed");
 
         var candidates = Snapshot().Where(candidate =>
             watched(candidate.Episode.Video) && !protectedFile(candidate.Owned.File.Path)).ToArray();
@@ -161,10 +162,10 @@ public sealed class ReceivedStorage
         });
 
         if (preview.Count == 0)
-            return all?"No received files are eligible for removal.":"No watched received files are eligible for removal.";
+            return T(all?"prefs.nothingToRemove":"prefs.nothingWatched");
 
         if (!await ConfirmAsync(owner, preview, all))
-            return "Received-file removal canceled.";
+            return "";
 
         var removed = 0;
         long bytes = 0;
@@ -208,8 +209,8 @@ public sealed class ReceivedStorage
         }
 
         var skipped = preview.Count - removed;
-        return $"Removed {removed} received file{(removed == 1 ? "" : "s")} ({FormatSize(bytes)})." +
-            (skipped == 0 ? "" : $" Skipped {skipped} file{(skipped == 1 ? "" : "s")}.");
+        return T("prefs.filesRemoved", ("count", removed), ("size", FormatSize(bytes))) +
+            (skipped == 0 ? "" : " · " + T("prefs.filesSkipped", ("count", skipped)));
     }
 
     private Candidate[] Snapshot()
@@ -339,7 +340,7 @@ public sealed class ReceivedStorage
     {
         var dialog = new Window
         {
-            Title = all?"Clear received media, including unwatched files":"Remove watched received files",
+            Title = T(all?"prefs.clearReceivedCache":"prefs.removeWatchedFiles").TrimEnd('…'),
             Width = 580,
             Height = 350,
             MinWidth = 440,
@@ -347,8 +348,8 @@ public sealed class ReceivedStorage
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             RequestedThemeVariant = ThemeVariant.Dark
         };
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-        var remove = new Button { Content = $"Remove {files.Count} file{(files.Count == 1 ? "" : "s")}" };
+        var cancel = new Button { Content = T("app.cancel"), IsCancel = true };
+        var remove = new Button { Content = T("prefs.removeFiles", ("count", files.Count)) };
         cancel.Click += (_, _) => dialog.Close(false);
         remove.Click += (_, _) => dialog.Close(true);
 
@@ -377,7 +378,7 @@ public sealed class ReceivedStorage
         };
         var header = new TextBlock
         {
-            Text = $"Permanently remove {FormatSize(files.Sum(candidate => candidate.Owned.File.Size))}?",
+            Text = T("prefs.removeQuestion", ("size", FormatSize(files.Sum(candidate => candidate.Owned.File.Size)))),
             Margin = new Thickness(0, 0, 0, 12)
         };
         var grid = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("Auto,*,Auto") };

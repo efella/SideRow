@@ -23,16 +23,16 @@ public partial class BatchEmbed : Window
     {
         this.mux = mux;
         Workspace.IsEnabled = true;
-        Browse.Click += async (_, _) => await work.Run("Scanning season…", Scan);
-        SaveCopies.Click += async (_, _) => await work.Run("Choose an output folder…", Save);
+        Browse.Click += async (_, _) => await work.Run(T("tools.scanningSeason"), Scan);
+        SaveCopies.Click += async (_, _) => await work.Run(T("tools.saveCopies"), Save);
     }
 
     async Task<string?> Pick(string title) => (await StorageProvider.OpenFolderPickerAsync(new() { Title = title })).FirstOrDefault()?.TryGetLocalPath();
 
     async Task Scan(CancellationToken token)
     {
-        var folder = await Pick("Choose a season folder");
-        if (folder == null) { work.Update("No folder selected."); return; }
+        var folder = await Pick(T("tools.openSeasonFolder"));
+        if (folder == null) { work.Update(""); return; }
         var rows = await mux.Scan(folder, token);
         FolderName.Text = new DirectoryInfo(folder).Name;
         ToolTip.SetTip(FolderName, folder);
@@ -62,11 +62,11 @@ public partial class BatchEmbed : Window
                 Matches.Children.Add(line);
             }
         }
-        Matched.Header = $"Matched  {rows.Length - Skipped.Children.Count}";
-        Missing.Header = $"Unmatched  {Skipped.Children.Count}";
+        Matched.Header = $"{T("tools.tabMatched")} · {rows.Length - Skipped.Children.Count}";
+        Missing.Header = $"{T("tools.tabUnmatched")} · {Skipped.Children.Count}";
         NoMissing.IsVisible = Skipped.Children.Count == 0;
         Empty.IsVisible = choices.Count == 0;
-        Empty.Text = "No matching subtitles found.";
+        Empty.Text = T("tools.noneMatched");
         UpdateCount();
         work.Update("");
     }
@@ -81,11 +81,11 @@ public partial class BatchEmbed : Window
     async Task Save(CancellationToken token)
     {
         var groups = choices.Where(c => c.Choice.IsChecked == true).GroupBy(c => c.Source).ToArray();
-        if (groups.Length == 0) { work.Update("Select at least one subtitle."); return; }
-        var folder = await Pick("Save MKV copies to folder");
-        if (folder == null) { work.Update("Save As cancelled."); return; }
+        if (groups.Length == 0) { work.Update(T("tools.selectSubtitle")); return; }
+        var folder = await Pick(T("tools.saveCopies"));
+        if (folder == null) { work.Update(T("tools.cancelled")); return; }
         var outputs = groups.Select(g => Path.Combine(folder, Path.GetFileName(g.Key) + ".embedded.mkv")).ToArray();
-        if (outputs.FirstOrDefault(Path.Exists) is { } conflict) throw new IOException("Choose another folder. Already exists — " + conflict);
+        if (outputs.FirstOrDefault(Path.Exists) is { } conflict) throw new IOException(T("tools.errorExists", ("path", conflict)));
         work.StartMux();
         for (int i = 0; i < groups.Length; i++)
         {
@@ -98,6 +98,6 @@ public partial class BatchEmbed : Window
             await mux.SaveAs(job, token, (p, s) => work.Update($"{label}   ·   {p:F1}%   {s}", (100 * i + p) / groups.Length));
             foreach (var entry in group) entry.Choice.IsChecked = false;
         }
-        work.Update($"Saved {groups.Length} copies in {folder}", 100);
+        work.Update(T("tools.savedCopies", ("count", groups.Length), ("path", folder)), 100);
     }
 }

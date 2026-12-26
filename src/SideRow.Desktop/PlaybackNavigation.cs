@@ -56,7 +56,7 @@ internal static class ChapterNavigation
             var end = i + 1 < ordered.Length
                 ? ordered[i + 1].Time
                 : Math.Max(start, durationMs);
-            var name = ordered[i].Name.Length > 0 ? ordered[i].Name : $"Chapter {i + 1}";
+            var name = ordered[i].Name.Length > 0 ? ordered[i].Name : T("player.chapterNumber", ("number", i + 1));
             result[i] = new ChapterInfo(start, end, name);
         }
         return result;

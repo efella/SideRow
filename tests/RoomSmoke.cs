@@ -117,7 +117,6 @@ public partial class MainWindow
                 }
                 else await Task.Delay(300);
                 if(running || player.IsPlaying) throw new Exception("compatible copies must load paused");
-                TransferPanel.IsVisible = true;
                 if (owner)
                 {
                     IncludeSubs.IsChecked = true;
@@ -136,7 +135,7 @@ public partial class MainWindow
                     await Wait(()=>player.State==VLCState.Paused && player.IsSeekable,"download opened");
                 }
                 await Wait(()=>ready && revision > 0 && MatchKind=="Exact Match","matched");
-                await Wait(()=>TransferPanel.IsVisible && OfferButton.IsVisible && !CompareButton.IsVisible,"matched movie transfer controls");
+                await Wait(()=>!CompareButton.IsVisible && (!owner || !TransferPanel.IsVisible && TransferSummary.Text==T("transfer.summaryEveryoneHasIt")),"matched movie transfer summary");
                 var initialTime = player.Time;
                 await Task.Delay(450);
                 if (running || player.IsPlaying || player.Time != initialTime || initialTime > 100)

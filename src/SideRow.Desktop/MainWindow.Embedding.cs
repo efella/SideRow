@@ -41,7 +41,7 @@ public partial class MainWindow
             if (embedQueue != pipeline) return;
             TransferProgress.IsIndeterminate = false;
             TransferProgress.Value = p;
-            TransferInfo.Text = $"Embedding {index + 1} / {sendEpisodes.Length}   ·   {p:F1}%   {speed}";
+            TransferInfo.Text = T("transfer.embedding", ("number", index + 1), ("total", sendEpisodes.Length), ("percent", $"{p:F1}"), ("speed", speed));
             TransferInfo.IsVisible = true;
         }
         Progress(0, "");
@@ -64,8 +64,8 @@ public partial class MainWindow
                 int i=Array.FindIndex(queue,item=>item.Files?.FirstOrDefault()==video);
                 return i<0 || !HasEpisode(pair.Value,i);
             })).Select(pair=>pair.Key).ToArray();
-        if(targets is {Length:0}) {Notice("Everyone already has this selection.");return;}
-        if(Group && !host) { Notice("The host sends files in group rooms."); return; }
+        if(targets is {Length:0}) {Notice(T("room.everyoneHasSelection"));return;}
+        if(Group && !host) { Notice(T("room.hostSendsInGroup")); return; }
         if (embedQueue != null || peer == null || epoch == "" || replacing || transfer.State is not ("idle" or "sent")) return;
         pendingVideos = videos;
         var pipeline = embedQueue = new();
@@ -76,7 +76,7 @@ public partial class MainWindow
         var audioFilter = languages.Audio.TakeWhile(s => s != "off").ToArray();
         var manual = sidecars.ToArray();
         var include = IncludeSubs.IsChecked == true;
-        ShowTransfer(new("preparing", "Preparing selection…", Sender: true));
+        ShowTransfer(new("preparing", T("transfer.preparing"), Sender: true));
         try
         {
             var selection = await Task.Run(() =>
@@ -143,7 +143,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            if (embedQueue == pipeline) ShowTransfer(new("idle", ex is OperationCanceledException ? "Preparation cancelled." : ex.Message));
+            if (embedQueue == pipeline) ShowTransfer(new("idle", ex is OperationCanceledException ? T("transfer.preparationCancelled") : ex.Message));
         }
     }
 

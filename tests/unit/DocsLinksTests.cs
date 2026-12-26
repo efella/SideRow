@@ -10,6 +10,12 @@ public class DocsLinksTests
     [Theory]
     [InlineData(DocsLinks.RoomsAndCodes, "https://siderow.efella.dev/docs#rooms-and-codes")]
     [InlineData(DocsLinks.DirectVsRelay, "https://siderow.efella.dev/docs#direct-vs-relay")]
+    [InlineData(DocsLinks.SendingFiles, "https://siderow.efella.dev/docs#sending-files")]
+    [InlineData(DocsLinks.LighterCopies, "https://siderow.efella.dev/docs#lighter-copies")]
+    [InlineData(DocsLinks.OpenSubtitles, "https://siderow.efella.dev/docs#opensubtitles-setup")]
+    [InlineData(DocsLinks.SubtitleTranslation, "https://siderow.efella.dev/docs#subtitle-translation")]
+    [InlineData(DocsLinks.QuickFingerprint, "https://siderow.efella.dev/docs#quick-fingerprint")]
+    [InlineData(DocsLinks.TrackEditor, "https://siderow.efella.dev/docs#track-and-mux-editor")]
     public void Every_language_gets_a_working_link(string topic, string url)
     {
         foreach (var code in Loc.SupportedCodes) Assert.Equal(url, DocsLinks.Url(topic, code).AbsoluteUri);
@@ -24,6 +30,13 @@ public class DocsLinksTests
             Assert.Contains(topic.LabelKey, English.Keys);
             Assert.Contains(topic.TipKey, English.Keys);
         }
+    }
+
+    [Fact]
+    public void Every_help_link_in_the_app_has_a_topic_and_every_topic_is_linked()
+    {
+        var linked = AppSource.Matches(@"HelpLink[^>]*Topic=""([^""]+)""").ToHashSet();
+        Assert.Equal(DocsLinks.Current.Topics.Keys.Order(), linked.Order());
     }
 
     [Fact]

@@ -82,7 +82,10 @@ public partial class MainWindow
         switch (Text("do"))
         {
             case "state": break;
-            case "name": prefs = prefs with { DisplayName = Text("name"), Relay = Text("relay") }; break;
+            case "name":
+                SetDisplayName(Text("name"));
+                prefs = prefs with { Relay = Text("relay") };
+                break;
             // The same route as Open File, not a shortcut into the player.
             case "open":
                 OpenFiles([await StorageProvider.TryGetFileFromPathAsync(Text("path")) ?? throw new FileNotFoundException(Text("path"))]);
@@ -116,7 +119,23 @@ public partial class MainWindow
                 peer?.SetUploadLimitMbps(prefs.UploadLimitMbps);
                 break;
             case "language": Localization.Loc.Instance.SetLanguage(Text("code")); break;
-            case "inspector": ShowInspector(0); break;
+            case "inspector":
+                if (command["open"]?.GetValue<bool>() == false) { if (Inspector.IsVisible) ToggleInspector(); break; }
+                ShowInspector((int)Number("page"));
+                UpdateLayout();
+                if (Pages.SelectedContent is ScrollViewer scroll) scroll.Offset = new(0, Number("scroll"));
+                break;
+            case "size": (Width, Height) = (Number("width"), Number("height")); break;
+            case "click": Click(this.FindControl<Button>(Text("button"))!); break;
+            case "rename": SetDisplayName(Text("name")); break;
+            case "react": SendReaction(RoomReactions.AllowedEmojis[(int)Number("index")]); break;
+            case "library": CloseToLibrary(); break;
+            case "preferences": _ = Settings(); break;
+            case "closeprefs": OwnedWindows.OfType<PlayerPreferences>().Single().Close(); break;
+            case "section":
+                OwnedWindows.OfType<PlayerPreferences>().Single().Sections.SelectedIndex = (int)Number("index");
+                OwnedWindows.OfType<PlayerPreferences>().Single().UpdateLayout();
+                break;
             case "picture": TakePicture(Text("path")); break;
             case "reset": actions.Clear(); pills.Clear(); seenRoutes.Clear(); playedAt = longestStop = 0; break;
             case "quit": Dispatcher.UIThread.Post(Close); break;
@@ -127,7 +146,8 @@ public partial class MainWindow
     /// <summary>Without the video, which the operating system draws.</summary>
     private void TakePicture(string path)
     {
-        foreach (var (window, name) in new (Avalonia.Visual?, string)[] { (this, "window"), (GetTopLevel(ResumeCard), "overlay") })
+        foreach (var (window, name) in new (Avalonia.Visual?, string)[]
+            { (this, "window"), (GetTopLevel(ResumeCard), "overlay"), (OwnedWindows.OfType<PlayerPreferences>().FirstOrDefault(), "preferences") })
         {
             if (window == null) continue;
             var size = window.Bounds.Size;

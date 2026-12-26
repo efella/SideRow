@@ -48,7 +48,7 @@ public partial class MainWindow
         Send(new Frame("ready_state", Hash: identity, Action: "active", CheckId: readyCheck.CheckId,
             ReadyStates: readyCheck.SerializeStates()));
         UpdateReadyCheckUi();
-        Notice("Ready check started.");
+        Notice(T("room.readyCheckStarted"));
     }
 
     private void CancelReadyCheck(bool broadcast, string reasonAction = "cancel")
@@ -113,7 +113,7 @@ public partial class MainWindow
                 if (result.AllReady)
                 {
                     Send(new Frame("ready_state", Hash: identity, Action: "done", CheckId: f.CheckId, ReadyStates: ""));
-                    Notice("Everyone is ready.");
+                    Notice(T("room.everyoneReady"));
                 }
                 else
                 {
@@ -135,7 +135,7 @@ public partial class MainWindow
                         guestReadyDeadlineMono = 0;
                     }
                     if (f.Action == "done")
-                        Notice("Everyone is ready.");
+                        Notice(T("room.everyoneReady"));
                 }
                 else if (f.Action == "active")
                 {
@@ -161,7 +161,7 @@ public partial class MainWindow
         if (res.AllReady)
         {
             Send(new Frame("ready_state", Hash: identity, Action: "done", CheckId: "", ReadyStates: ""));
-            Notice("Everyone is ready.");
+            Notice(T("room.everyoneReady"));
         }
         else
         {
@@ -178,7 +178,7 @@ public partial class MainWindow
         {
             Send(new Frame("ready_state", Hash: identity, Action: "cancel", CheckId: "", ReadyStates: ""));
             UpdateReadyCheckUi();
-            Notice("Ready check timed out.");
+            Notice(T("room.readyCheckTimedOut"));
         }
         else if (!host && guestReadyCheckId != "" && now >= guestReadyDeadlineMono)
         {
@@ -188,29 +188,12 @@ public partial class MainWindow
         }
     }
 
-    private string ReadyBadgeForMember(string peerId)
+    /// <summary>The answer to the running ready check, or null without one.</summary>
+    private ReadyReplyState? ReadyReply(string peerId)
     {
         if (host && readyCheck.Active)
-        {
-            if (peerId == selfId) return " · Ready";
-            if (readyCheck.GuestStates.TryGetValue(peerId, out var state))
-                return state switch
-                {
-                    ReadyReplyState.Ready => " · Ready",
-                    ReadyReplyState.NotYet => " · Not yet",
-                    _ => " · Waiting"
-                };
-        }
-        else if (!host && remoteReadyCheckActive && remoteReadyStates.TryGetValue(peerId, out var rstate))
-        {
-            return rstate switch
-            {
-                ReadyReplyState.Ready => " · Ready",
-                ReadyReplyState.NotYet => " · Not yet",
-                _ => " · Waiting"
-            };
-        }
-        return "";
+            return peerId == selfId ? ReadyReplyState.Ready : readyCheck.GuestStates.TryGetValue(peerId, out var state) ? state : null;
+        return !host && remoteReadyCheckActive && remoteReadyStates.TryGetValue(peerId, out var remote) ? remote : null;
     }
 
     private void RefreshReadyCheckBanner()

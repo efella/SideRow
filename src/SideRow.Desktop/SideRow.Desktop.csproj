@@ -32,7 +32,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets\SideRow.ico" />
+    <AvaloniaResource Include="Assets\SideRow.ico;Assets\Reactions\*.png" />
     <EmbeddedResource Include="Localization\locales\*.json" />
     <EmbeddedResource Include="../../docs/docs-anchors.json" LogicalName="docs-anchors.json" />
     <Compile Include="../../tests/WindowsIconCheck.cs;../../tests/MacIconCheck.cs" Condition="'$(SmokeTest)' == 'true' Or '$(MuxUiTest)' == 'true'" />

@@ -198,7 +198,7 @@ public partial class MainWindow
             EpisodeRows.Children.Clear();
 
             var series = Episode.Parse(queue[Math.Clamp(currentIndex, 0, queue.Length - 1)].Name).Series;
-            DrawerTitle.Text = series.Length == 0 ? "Episodes" : series;
+            DrawerTitle.Text = series.Length == 0 ? T("player.episodes") : series;
             RenderSeasonTabs();
 
             if (viewingOtherSeason)
@@ -252,9 +252,9 @@ public partial class MainWindow
             var duration = row.Duration;
             var position = current ? player.Time : row.Position;
             var status = viewingOtherSeason ? "" : EpisodeStatus(index);
-            var canSend = status.Equals("Send", StringComparison.OrdinalIgnoreCase);
+            var canSend = !viewingOtherSeason && OffersEpisode(index);
             var badges = new List<string>();
-            if (current) badges.Add("Now playing");
+            if (current) badges.Add(T("player.nowPlaying"));
             if (duration > 0)
                 badges.Add(position > 0
                     ? $"{Clock(position, duration >= 3600000)} / {Clock(duration, duration >= 3600000)}"
@@ -275,9 +275,9 @@ public partial class MainWindow
             row.Card.BorderBrush = current ? currentEpisodeBorderBrush : episodeBorderBrush;
             row.Send.IsVisible = !viewingOtherSeason && epoch != "" && path != null && (!Group || host) && Flow(index).CanSend &&
                 transfer.State is "idle" or "sent" or "received";
-            row.Send.Content = Group ? "Send to missing" : "Send";
+            row.Send.Content = T(Group ? "playlist.sendToMissing" : "playlist.send");
             if (Group && !viewingOtherSeason)
-                ToolTip.SetTip(row.Card, string.Join("\n", members.Where(m => m.PeerId != selfId).Select(m => $"{m.Name} · {(HasEpisode(m, index) ? "Ready" : "Missing")}")));
+                ToolTip.SetTip(row.Card, string.Join("\n", members.Where(m => m.PeerId != selfId).Select(m => $"{m.Name} · {T(HasEpisode(m, index) ? "playlist.ready" : "playlist.missing")}")));
         }
 
         if (drawerParse == null && pendingParse?.Path is string pendingPath)
@@ -306,6 +306,7 @@ public partial class MainWindow
         var playGlyph = new Avalonia.Controls.Shapes.Path
         {
             Data = (Geometry)this.FindResource("PlayIcon")!,
+            FlowDirection = Avalonia.Media.FlowDirection.LeftToRight,
             Fill = amberBrush,
             Width = 12,
             Height = 14,
@@ -342,7 +343,7 @@ public partial class MainWindow
 
         var send = new Button
         {
-            Content = "Send",
+            Content = T("playlist.send"),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Right,
             Focusable = false,
@@ -434,7 +435,7 @@ public partial class MainWindow
         var season = detectedSeasons[seasonIdx];
         if (episodeIdx < 0 || episodeIdx >= season.VideoPaths.Length) return;
         var selected = season.VideoPaths[episodeIdx];
-        if (!File.Exists(selected)) { Notice("This episode is no longer available."); return; }
+        if (!File.Exists(selected)) { Notice(T("errors.fileGone")); return; }
 
         var allKnown = detectedSeasons.SelectMany(s => s.VideoPaths).ToArray();
         HideDrawer();

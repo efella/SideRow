@@ -22,21 +22,6 @@ public partial class MainWindow
     /// <summary>In a room, including during a short interruption.</summary>
     private bool InRoom => epoch != "" || Reconnecting;
 
-    private void SetupHelpLinks()
-    {
-        RoomsHelpButton.Click += (_, _) => _ = OpenDocs(DocsLinks.RoomsAndCodes);
-        RelayHelpButton.Click += (_, _) => _ = OpenDocs(DocsLinks.DirectVsRelay);
-    }
-
-    private async Task OpenDocs(string topic)
-    {
-        var url = DocsLinks.Url(topic, Loc.Instance.CurrentLanguage);
-        bool opened;
-        try { opened = await Launcher.LaunchUriAsync(url); }
-        catch (Exception) { opened = false; }
-        if (!opened && !closed) Notice(Loc.Instance.Format("help.openFailed", ("url", url)));
-    }
-
     private void WatchLinks(long now)
     {
         if (!host)
@@ -179,7 +164,7 @@ public partial class MainWindow
     {
         route = value.GetProperty("state").GetString() ?? "";
         routes = value.GetProperty("peers").Deserialize<Dictionary<string, string>>() ?? [];
-        if (host) RenderMembers();
+        RenderMembers();
     }
 
     private static string RouteName(string state) => state switch
@@ -206,7 +191,7 @@ public partial class MainWindow
         if (epoch == "") return Loc.Instance["room.connecting"];
         if (Group) return ReadySummary;
         return Inspector.IsVisible && Pages.SelectedIndex == 0 || route is not ("Direct" or "Relay" or "Mixed")
-            ? RouteName(route) : $"{RouteName(route)} · {clock.Ping} ms";
+            ? RouteName(route) : Loc.Instance.Mark($"{RouteName(route)} · {clock.Ping} ms");
     }
 
     private IBrush LinkBrush() => peer == null ? Brushes.Gray :

@@ -153,10 +153,10 @@ public partial class MainWindow
         var selfKey = string.IsNullOrEmpty(selfId) ? "self" : selfId;
         if (!chatRateLimiter.TryConsume(selfKey, nowMono))
         {
-            Notice("Sending too fast. Wait a moment.");
+            Notice(T("chat.sendingTooFast"));
             return;
         }
-        var senderName = RoomChat.SanitizeSender(prefs.DisplayName, host ? "Host" : "Guest");
+        var senderName = RoomChat.SanitizeSender(prefs.DisplayName, T(host ? "room.host" : "room.guest"));
         var utcMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var frame = new Frame("chat", Hash: identity, At: utcMs, Text: text, Ping: isPing, Sender: senderName);
         Send(frame);
@@ -178,7 +178,7 @@ public partial class MainWindow
         if (text.Length == 0) return;
 
         var rosterName = members.FirstOrDefault(m => m.PeerId == f.FromId)?.Name;
-        var fallbackName = host ? "Guest" : "Host";
+        var fallbackName = T(host ? "room.guest" : "room.host");
         var senderName = RoomChat.SanitizeSender(
             !string.IsNullOrWhiteSpace(f.Sender) ? f.Sender : rosterName,
             fallbackName);
@@ -326,6 +326,6 @@ public partial class MainWindow
     {
         SaveSettings(prefs with { ShowRoomChatOverlay = !prefs.ShowRoomChatOverlay });
         RefreshChatOverlay();
-        Notice(prefs.ShowRoomChatOverlay ? "Room chat overlay shown" : "Room chat overlay hidden");
+        Notice(prefs.ShowRoomChatOverlay ? T("chat.overlayShown") : T("chat.overlayHidden"));
     }
 }

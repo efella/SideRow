@@ -12,12 +12,23 @@ All notable changes to SideRow are documented in this file.
 - The **Direct** and **Relay** badge now follows the connection. It used to stay on **Relay** after a direct connection was found.
 - When the host opens a movie with a saved position, they can choose **Resume from** that time **for everyone** or **Start from 00:00**. Before, opening it in a room always started from the beginning.
 - The next episode opens for guests who opened the first one with **Open File** and have no library folder. SideRow looks in that file's folder and in the season folders next to it.
-- Added links to the docs in the room panel.
+- You can set a display name when you create or join a room, or in **Preferences**. SideRow uses your computer's user name until you change it. If the host is on 1.0.0, a changed name shows the next time you join.
+- The participants list shows each person's connection, delay and video status on separate lines.
+- The **Transfer** section folds to one line when everyone has the file. It opens on its own when someone needs the file or a transfer is running.
+- The reaction icons are now in color and look the same on Windows, macOS and Linux.
+
+### Player and settings
+
+- **Preferences** has a sidebar with eight pages. The two subtitle tabs are now one page.
+- **Media Info** shows the video, audio and subtitle tracks with readable names. You can show the file in its folder and copy its quick fingerprint.
+- Fixed the equalizer handles being cut off at the right edge. The equalizer and picture sliders have a new look.
+- Brought back the button that returns to the library. In a room, SideRow asks first, and you stay connected.
+- Added tooltips to buttons that were hard to guess, and **?** links that open the docs.
 
 ### Languages
 
-- The new text is available in all 20 languages.
-- Fixed the Arabic and Urdu layout. The video covered the side panel, and the controls over the video did not show.
+- The new text is available in all 20 languages. Many older labels that were always in English, such as **Send movie** and **Participants**, are now translated too.
+- Fixed the Arabic and Urdu layout. The video covered the side panel, the controls over the video did not show, and the rewind and forward icons were swapped.
 
 ### Linux
 

@@ -74,7 +74,7 @@ public partial class MainWindow
         {
             Title = Loc.Instance["dualSub.pickTitle"],
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Subtitles")
+            FileTypeFilter = [new FilePickerFileType(T("mediaInfo.subtitles"))
             {
                 Patterns = SubtitleExtensions.Select(ext => "*" + ext).ToArray()
             }]
@@ -343,7 +343,7 @@ public partial class MainWindow
             {
                 Title = Loc.Instance["translate.pickSourceTitle"],
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("Subtitles") { Patterns = ["*.srt", "*.vtt", "*.ass", "*.ssa"] }]
+                FileTypeFilter = [new FilePickerFileType(T("mediaInfo.subtitles")) { Patterns = ["*.srt", "*.vtt", "*.ass", "*.ssa"] }]
             });
             sourcePath = items.FirstOrDefault()?.TryGetLocalPath();
             if (string.IsNullOrEmpty(sourcePath) || closed) return;

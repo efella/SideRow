@@ -58,7 +58,7 @@ public partial class MainWindow
                 if (epoch != "" && transfer.State is "idle" or "sent")
                 {
                     ShowInspector(0);
-                    TransferPanel.IsVisible = true;
+                    OpenTransferSection();
                     OfferMovie();
                 }
                 else
@@ -86,7 +86,7 @@ public partial class MainWindow
                 var panel = new DependencyPanel();
                 var setup = new Window
                 {
-                    Title = batch ? "Batch Embed Season Subtitles" : "Track & Mux Editor",
+                    Title = batch ? T("tools.batchEmbedTitle") : T("tools.trackEditorTitle"),
                     Width = 580,
                     Height = 350,
                     MinWidth = 480,

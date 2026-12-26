@@ -2,7 +2,7 @@
              xmlns:loc="using:SideRow.Desktop.Localization"
              x:Class="SideRow.Desktop.DependencyPanel">
     <StackPanel Spacing="12">
-        <TextBlock Text="{loc:T tools.ffmpegTitle}" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="{loc:T tools.ffmpegTitle}" FontSize="14" FontWeight="SemiBold"/>
         <TextBlock x:Name="MacDescription" IsVisible="False" Text="{loc:T tools.macToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>
         <TextBlock x:Name="LinuxDescription" IsVisible="False" Text="{loc:T tools.linuxToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>
         <TextBlock x:Name="WindowsDescription" Text="{loc:T tools.winToolsDesc}" TextWrapping="Wrap" Foreground="#B4BAC2"/>

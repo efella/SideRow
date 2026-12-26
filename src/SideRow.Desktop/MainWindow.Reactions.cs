@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -26,11 +27,16 @@ public partial class MainWindow
 
     private void SetupReactions()
     {
+        PopulateReactionButtons();
+        reactionTimer.Tick += (_, _) => TickReactions();
+        Closed += (_, _) => StopReactions();
+    }
+
+    private void PopulateReactionButtons()
+    {
         PopulateReactionButtons(OverlayReactionBar, closeOverlay: false);
         PopulateReactionButtons(InspectorReactionBar, closeOverlay: false);
         PopulateReactionButtons(QuickReactionStrip, closeOverlay: false);
-        reactionTimer.Tick += (_, _) => TickReactions();
-        Closed += (_, _) => StopReactions();
     }
 
     private void PopulateReactionButtons(StackPanel target, bool closeOverlay)
@@ -41,15 +47,16 @@ public partial class MainWindow
             var captured = emoji;
             var btn = new Button
             {
-                Content = captured,
+                Content = ReactionIcon.Create(captured, 20),
                 Focusable = false,
-                Padding = new Thickness(6, 2),
-                FontSize = 14,
+                Padding = new Thickness(5, 4),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(12),
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
+            ToolTip.SetTip(btn, T(ReactionIcon.All[captured].LabelKey));
+            AutomationProperties.SetName(btn, T(ReactionIcon.All[captured].LabelKey));
             btn.Click += (_, _) =>
             {
                 SendReaction(captured);
@@ -68,7 +75,7 @@ public partial class MainWindow
         if (epoch != "" && !reactionRateLimiter.TryConsume(selfKey, now))
             return;
 
-        var senderName = RoomChat.SanitizeSender(prefs.DisplayName, host ? "Host" : "Guest");
+        var senderName = RoomChat.SanitizeSender(prefs.DisplayName, T(host ? "room.host" : "room.guest"));
         if (epoch != "" && peer != null)
             Send(new Frame("reaction", Hash: identity, At: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Emoji: emoji, Sender: senderName));
 
@@ -82,7 +89,7 @@ public partial class MainWindow
         if (!reactionRateLimiter.TryConsume(senderKey, Now)) return;
 
         var rosterName = members.FirstOrDefault(m => m.PeerId == f.FromId)?.Name;
-        var senderName = RoomChat.SanitizeSender(!string.IsNullOrWhiteSpace(f.Sender) ? f.Sender : rosterName, host ? "Guest" : "Host");
+        var senderName = RoomChat.SanitizeSender(!string.IsNullOrWhiteSpace(f.Sender) ? f.Sender : rosterName, T(host ? "room.guest" : "room.host"));
 
         if (host && guests.Count > 1)
         {
@@ -106,7 +113,7 @@ public partial class MainWindow
 
         var showLabel = isRemote && members.Length > 2 && !string.IsNullOrWhiteSpace(senderName);
         var stack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(new TextBlock { Text = emoji, FontSize = 26 });
+        stack.Children.Add(ReactionIcon.Create(emoji, 34));
         if (showLabel)
         {
             stack.Children.Add(new TextBlock

@@ -26,8 +26,8 @@ public partial class MainWindow
 
     private void SetupFilters()
     {
+        LocalizeEqualizer();
         var presets = Equalizers.Items.OfType<MenuItem>().ToArray();
-        Filters.EqPreset.ItemsSource = presets.Select(item => item.Header?.ToString() ?? "").Append("Custom").ToArray();
         Filters.EqPreset.SelectionChanged += (_, _) =>
         {
             if (syncingEqualizer || Filters.EqPreset.SelectedIndex < 0) return;
@@ -59,10 +59,10 @@ public partial class MainWindow
         RefreshEqualizer();
         ApplyFilterEqualizer();
 
-        AddPictureControl(VideoAdjustOption.Brightness, "Brightness", 0, 2);
-        AddPictureControl(VideoAdjustOption.Contrast, "Contrast", 0, 2);
-        AddPictureControl(VideoAdjustOption.Gamma, "Gamma", .01, 4);
-        AddPictureControl(VideoAdjustOption.Saturation, "Saturation", 0, 3);
+        AddPictureControl(VideoAdjustOption.Brightness, "player.brightness", 0, 2);
+        AddPictureControl(VideoAdjustOption.Contrast, "player.contrast", 0, 2);
+        AddPictureControl(VideoAdjustOption.Gamma, "player.gamma", .01, 4);
+        AddPictureControl(VideoAdjustOption.Saturation, "player.saturation", 0, 3);
 
         Filters.ResetPicture.Click += (_, _) =>
         {
@@ -132,8 +132,7 @@ public partial class MainWindow
             equalizer = CustomEqualizer;
             return;
         }
-        var items = Equalizers.Items.OfType<MenuItem>().ToArray();
-        var match = Array.FindIndex(items, i => string.Equals(i.Header?.ToString(), presetName, StringComparison.OrdinalIgnoreCase));
+        var match = equalizerNames.FindIndex(name => string.Equals(name, presetName, StringComparison.OrdinalIgnoreCase));
         equalizer = match >= 2 ? match - 2 : -1;
     }
 
@@ -142,9 +141,21 @@ public partial class MainWindow
         if (equalizer == -1) return "Off";
         if (equalizer == DialogueBoostEqualizer) return DialogueBoostPresetName;
         if (equalizer == CustomEqualizer) return "Custom";
-        var items = Equalizers.Items.OfType<MenuItem>().ToArray();
-        var menuIdx = equalizer + 2;
-        return (uint)menuIdx < items.Length ? items[menuIdx].Header?.ToString() ?? "Off" : "Off";
+        return (uint)(equalizer + 2) < equalizerNames.Count ? equalizerNames[equalizer + 2] : "Off";
+    }
+
+    /// <summary>The names that Preferences saves. The menu and the list show the first two in the app's language.</summary>
+    private readonly List<string> equalizerNames = [];
+
+    private void LocalizeEqualizer()
+    {
+        var shown = equalizerNames.Select((name, index) => index switch { 0 => T("app.off"), 1 => T("menu.dialogueBoost"), _ => name }).ToArray();
+        foreach (var (item, name) in Equalizers.Items.OfType<MenuItem>().Zip(shown)) item.Header = name;
+        syncingEqualizer = true;
+        var selected = Filters.EqPreset.SelectedIndex;
+        Filters.EqPreset.ItemsSource = shown.Append(T("player.custom")).ToArray();
+        Filters.EqPreset.SelectedIndex = selected;
+        syncingEqualizer = false;
     }
 
     private void PersistEqualizerSelection()
@@ -224,9 +235,9 @@ public partial class MainWindow
         player.SetEqualizer(custom);
     }
 
-    private void AddPictureControl(VideoAdjustOption option, string label, double minimum, double maximum)
+    private void AddPictureControl(VideoAdjustOption option, string key, double minimum, double maximum)
     {
-        var slider = Filters.AddPictureSlider(label, minimum, maximum);
+        var slider = Filters.AddPictureSlider(key, minimum, maximum);
         pictureSliders.Add(option, slider);
         slider.ValueChanged += (_, _) =>
         {
@@ -306,7 +317,7 @@ public partial class MainWindow
     {
         if (!loaded || closed || string.IsNullOrEmpty(movie) || !File.Exists(movie))
         {
-            if (manual) Notice("Open a local video to auto-crop.");
+            if (manual) Notice(T("proxy.loadLocalFirst"));
             return;
         }
         if (!manual && (manualCropActive || autoCropRanForMovie)) return;
@@ -326,7 +337,7 @@ public partial class MainWindow
             if (cts.IsCancellationRequested || closed || movie != targetMovie) return;
             if (ffmpeg == null)
             {
-                if (manual) Notice("FFmpeg is required for auto-crop.");
+                if (manual) Notice(T("errors.ffmpegRequired"));
                 return;
             }
 
@@ -336,7 +347,7 @@ public partial class MainWindow
 
             if (result.FfmpegMissing)
             {
-                if (manual) Notice("FFmpeg is required for auto-crop.");
+                if (manual) Notice(T("errors.ffmpegRequired"));
                 return;
             }
 
@@ -347,7 +358,7 @@ public partial class MainWindow
                 ApplyFraming();
                 SyncCropMenuSelection();
                 RefreshFraming();
-                Notice("Auto-crop applied");
+                Notice(T("player.autoCropApplied"));
             }
             else if (manual)
             {
@@ -356,13 +367,13 @@ public partial class MainWindow
                 ApplyFraming();
                 SyncCropMenuSelection();
                 RefreshFraming();
-                Notice("No black bars detected");
+                Notice(T("player.noBlackBars"));
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception)
         {
-            if (manual && !closed) Notice("Auto-crop failed for this file.");
+            if (manual && !closed) Notice(T("errors.autoCropFailed"));
         }
     }
 
@@ -373,7 +384,7 @@ public partial class MainWindow
             var currentCrop = Array.FindIndex(CropPresets, p => string.Equals(p.Geometry, crop, StringComparison.OrdinalIgnoreCase));
             var nextCrop = currentCrop < 0 ? 1 : (currentCrop + 1) % CropPresets.Length;
             SelectCropPreset(nextCrop, userInitiated: true);
-            Notice($"Crop {CropPresets[nextCrop].Label}");
+            Notice($"{T("player.crop")} · {(nextCrop == 0 ? T("menu.default") : CropPresets[nextCrop].Label)}");
             return;
         }
         var choices = AspectMenu.Items.OfType<MenuItem>().ToArray();
@@ -386,13 +397,13 @@ public partial class MainWindow
         aspect = ratio;
         ApplyFraming();
         RefreshFraming();
-        Notice($"Aspect {ratio ?? "Default"}");
+        Notice($"{T("player.aspect")} · {ratio ?? T("menu.default")}");
     }
 
     private void RefreshFraming()
     {
-        Filters.AspectButton.Content = $"Aspect {aspect ?? "Default"}";
-        Filters.CropButton.Content = $"Crop {cropLabel ?? crop ?? "Default"}";
+        Filters.AspectButton.Content = $"{T("player.aspect")} · {aspect ?? T("menu.default")}";
+        Filters.CropButton.Content = $"{T("player.crop")} · {(cropLabel == "Auto" ? T("app.auto") : cropLabel ?? crop ?? T("menu.default"))}";
     }
 
     private void ToggleNight()
@@ -402,7 +413,7 @@ public partial class MainWindow
         Filters.NightMode.IsChecked = nightMode;
         if (loaded && !operations.Busy)
             reloadAt = TimelineSync.Now + 150;
-        Notice($"Night Mode {(nightMode ? "on" : "off")}");
+        Notice(T(nightMode ? "player.nightModeOn" : "player.nightModeOff"));
     }
 
     private IEnumerable<string> NightOptions()

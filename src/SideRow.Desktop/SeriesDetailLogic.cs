@@ -57,10 +57,11 @@ internal static class SeriesDetailLogic
 
     public static string FormatHeaderMetadata(int seasonCount, int episodeCount, int watchedCount)
     {
-        var seasonLabel = seasonCount == 1 ? "1 Season" : $"{seasonCount} Seasons";
-        var episodeLabel = episodeCount == 1 ? "1 Episode" : $"{episodeCount} Episodes";
-        return $"{seasonLabel} · {episodeLabel} · {watchedCount}/{episodeCount} Watched";
+        return $"{Seasons(seasonCount)} · {Episodes(episodeCount)} · {T("library.watchedCount", ("watched", watchedCount), ("total", episodeCount))}";
     }
+
+    internal static string Seasons(int count) => count == 1 ? T("library.oneSeason") : T("library.seasons", ("count", count));
+    internal static string Episodes(int count) => count == 1 ? T("library.oneEpisode") : T("library.episodes", ("count", count));
 
     public static SeriesPrimaryAction SelectPrimaryAction(IReadOnlyList<SeriesEpisodeInfo> orderedEpisodes)
     {
@@ -78,7 +79,7 @@ internal static class SeriesDetailLogic
         }
         if (inProgress != null)
         {
-            var label = inProgress.Token.Length > 0 ? $"Continue {inProgress.Token}" : "Continue";
+            var label = inProgress.Token.Length > 0 ? $"{T("library.resume")} · {inProgress.Token}" : T("library.resume");
             return new SeriesPrimaryAction(label, inProgress, IsResume: true);
         }
 
@@ -105,13 +106,13 @@ internal static class SeriesDetailLogic
                 }
             }
             var target = orderedEpisodes[nextIdx];
-            var label = target.Token.Length > 0 ? $"Play next · {target.Token}" : "Play next";
+            var label = target.Token.Length > 0 ? $"{T("playlist.playNext")} · {target.Token}" : T("playlist.playNext");
             return new SeriesPrimaryAction(label, target, IsResume: false);
         }
 
         // 3. None watched or all watched: start from the first episode.
         var first = orderedEpisodes[0];
-        var firstLabel = first.Token.Length > 0 ? $"Play {first.Token}" : "Play";
+        var firstLabel = first.Token.Length > 0 ? $"{T("player.play")} · {first.Token}" : T("player.play");
         return new SeriesPrimaryAction(firstLabel, first, IsResume: false);
     }
 
@@ -140,7 +141,7 @@ internal static class SeriesDetailLogic
         var seasons = orderedEpisodes
             .GroupBy(e => e.SeasonNumber)
             .OrderBy(g => g.Key)
-            .Select(g => new SeriesSeasonGroup(g.Key, $"Season {g.Key}", g.ToArray()))
+            .Select(g => new SeriesSeasonGroup(g.Key, T("library.seasonNumber", ("number", g.Key)), g.ToArray()))
             .ToArray();
 
         var action = SelectPrimaryAction(orderedEpisodes);

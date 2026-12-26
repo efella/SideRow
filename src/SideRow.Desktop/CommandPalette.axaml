@@ -28,13 +28,13 @@
         <Grid RowDefinitions="Auto,*,Auto">
             <Border Background="#262626" BorderBrush="#383838" BorderThickness="0,0,0,1" Padding="14,12">
                 <TextBox x:Name="SearchBox" Watermark="{loc:T commands.searchWatermark}"
-                         AutomationProperties.Name="Search commands"
+                         AutomationProperties.Name="{loc:T commands.searchWatermark}"
                          Background="#1E1E1E" BorderBrush="#383838" BorderThickness="1"
                          CornerRadius="3" Padding="10,7" FontSize="14"/>
             </Border>
             <ListBox x:Name="CommandList" Grid.Row="1" Background="Transparent" Padding="0,4"
                      BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutomationProperties.Name="Commands">
+                     AutomationProperties.Name="{loc:T commands.searchWatermark}">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Height="34" Margin="14,0">
@@ -51,9 +51,9 @@
             <Border Grid.Row="2" Background="#262626" BorderBrush="#383838"
                     BorderThickness="0,1,0,0" Padding="14,9">
                 <StackPanel Orientation="Horizontal" Spacing="14">
-                    <TextBlock Classes="keyHint" Text="↑↓ Navigate"/>
-                    <TextBlock Classes="keyHint" Text="Enter Run"/>
-                    <TextBlock Classes="keyHint" Text="Esc Close"/>
+                    <TextBlock Classes="keyHint" Text="{loc:T commands.hintNavigate}"/>
+                    <TextBlock Classes="keyHint" Text="{loc:T commands.hintRun}"/>
+                    <TextBlock Classes="keyHint" Text="{loc:T commands.hintClose}"/>
                 </StackPanel>
             </Border>
         </Grid>

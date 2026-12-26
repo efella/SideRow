@@ -46,6 +46,14 @@ public partial class MainWindow
         return moved;
     }
 
+    /// <summary>Tooltips name Windows shortcuts. This runs again when the language changes.</summary>
+    private void LabelMacShortcuts()
+    {
+        foreach (var button in new[] { Gear, WelcomeButton, LibraryButton, WelcomeUrlButton, LibOpenFileButton, LibOpenFolderButton, LibOpenUrlButton })
+            if (ToolTip.GetTip(button) is string tip) ToolTip.SetTip(button, DesktopKeys.Label(tip));
+        AlignmentHint.Text = DesktopKeys.Label(T("player.alignmentHint"));
+    }
+
     private void SetupMacWindow()
     {
         SystemDecorations = SystemDecorations.Full;
@@ -55,9 +63,7 @@ public partial class MainWindow
         Header.Padding = new Thickness(76, 0, 8, 0);
         UpdateSeriesDetailChrome();
         MainMenu.IsVisible = MinWindow.IsVisible = MaxWindow.IsVisible = CloseWindow.IsVisible = false;
-        foreach (var button in new[] { Gear, WelcomeButton, LibraryButton, WelcomeUrlButton, LibOpenFileButton, LibOpenFolderButton, LibOpenUrlButton })
-            if (ToolTip.GetTip(button) is string tip) ToolTip.SetTip(button, DesktopKeys.Label(tip));
-        AlignmentHint.Text = DesktopKeys.Label(AlignmentHint.Text ?? "");
+        LabelMacShortcuts();
 
         PropertyChanged += (_, e) =>
         {
@@ -100,10 +106,10 @@ public partial class MainWindow
         var applicationMenu = NativeMenu.GetMenu(app) ?? new NativeMenu();
         if (applicationMenu.Items.FirstOrDefault() is NativeMenuItem { Header: "About Avalonia" })
             applicationMenu.Items.RemoveAt(0);
-        applicationMenu.Items.Insert(0, MacItem(PreferencesMenu, "Settings…"));
+        applicationMenu.Items.Insert(0, MacItem(PreferencesMenu, T("menu.settings")));
         var quit = applicationMenu.Items.OfType<NativeMenuItem>().FirstOrDefault(i =>
             i.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta });
-        if (quit != null) quit.Header = "Quit SideRow";
+        if (quit != null) quit.Header = T("menu.quitApp");
         NativeMenu.SetMenu(app, applicationMenu);
         var menu = new NativeMenu();
         CopyMenu(MainMenu, menu);

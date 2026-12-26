@@ -3,293 +3,358 @@
         xmlns:local="using:SideRow.Desktop"
         xmlns:loc="using:SideRow.Desktop.Localization"
         x:Class="SideRow.Desktop.PlayerPreferences"
-        Title="{loc:T prefs.title}" Width="640" Height="655" MinWidth="490" MinHeight="400"
+        Title="{loc:T app.preferences}" Width="880" Height="700" MinWidth="660" MinHeight="420"
         WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
-        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
-    <Window.Resources>
-        <Color x:Key="SystemAccentColor">#E59A38</Color>
-    </Window.Resources>
+        Background="#1B1B1D" Foreground="#ECEEF1" FontSize="13">
     <Window.Styles>
+        <Style Selector="TabControl#Sections">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Background="#161618" BorderBrush="#2A2A2F" BorderThickness="0,0,1,0" MinWidth="190" MaxWidth="250" Padding="10,16">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                            </ScrollViewer>
+                        </Border>
+                        <ContentPresenter Name="PART_SelectedContentHost" Grid.Column="1" Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="ItemsPanel"><ItemsPanelTemplate><StackPanel Spacing="2"/></ItemsPanelTemplate></Setter>
+        </Style>
         <Style Selector="TabItem">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_Row" Background="{TemplateBinding Background}" CornerRadius="6" Padding="0,8,12,8">
+                        <Grid ColumnDefinitions="3,*" ColumnSpacing="10">
+                            <Border Name="PART_Mark" Background="#E59A38" CornerRadius="0,2,2,0" Opacity="0"/>
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#B7BCC5"/>
+        </Style>
+        <Style Selector="TabItem:pointerover"><Setter Property="Background" Value="#202024"/></Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Background" Value="#29292E"/>
+            <Setter Property="Foreground" Value="#F2F3F5"/>
+        </Style>
+        <Style Selector="TabItem:selected /template/ Border#PART_Mark"><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="TabItem:focus-visible /template/ Border#PART_Row"><Setter Property="BorderBrush" Value="#E59A38"/><Setter Property="BorderThickness" Value="1"/></Style>
+        <Style Selector="StackPanel.page">
+            <Setter Property="Margin" Value="24,18,24,24"/>
+            <Setter Property="Spacing" Value="12"/>
+            <Setter Property="MaxWidth" Value="680"/>
+        </Style>
+        <Style Selector="TextBlock.pagetitle">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#232326"/>
+            <Setter Property="BorderBrush" Value="#303036"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16,14"/>
+        </Style>
+        <Style Selector="TextBlock.cardtitle">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="#9DA3AC"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="ToggleSwitch">
+            <Setter Property="OnContent" Value="{x:Null}"/>
+            <Setter Property="OffContent" Value="{x:Null}"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Margin" Value="0,0,-12,0"/>
         </Style>
         <Style Selector="Button">
             <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="#2A2A2F"/>
+            <Setter Property="BorderBrush" Value="#3C3D44"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#E59A38"/>
             <Setter Property="BorderBrush" Value="#E59A38"/>
             <Setter Property="Foreground" Value="#111111"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Padding" Value="14,6"/>
         </Style>
         <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#F0AA4B"/>
             <Setter Property="BorderBrush" Value="#F0AA4B"/>
+            <Setter Property="Foreground" Value="#111111"/>
         </Style>
         <Style Selector="Button.primary:pressed /template/ ContentPresenter">
             <Setter Property="Background" Value="#CC872C"/>
             <Setter Property="BorderBrush" Value="#CC872C"/>
         </Style>
-        <Style Selector="TextBlock.section">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,10,0,2" />
-        </Style>
-        <Style Selector="TextBlock.hint">
-            <Setter Property="Foreground" Value="#B4BAC2" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
     </Window.Styles>
-    <Grid Background="#1E1E1E" RowDefinitions="Auto,*,Auto" Margin="22,16">
-        <TextBlock Text="{loc:T prefs.title}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12" />
-        <TabControl x:Name="Sections" Grid.Row="1">
-            <TabItem Header="{loc:T prefs.tabPlayback}">
+    <Grid RowDefinitions="*,Auto">
+        <TabControl x:Name="Sections">
+            <TabItem Header="{loc:T prefs.tabGeneral}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="6">
-                        <TextBlock Classes="section" Text="{loc:T prefs.sectionPlayback}" />
-                        <Grid ColumnDefinitions="180,*" ColumnSpacing="8">
-                            <TextBlock Text="{loc:T prefs.language}" VerticalAlignment="Center" />
-                            <ComboBox x:Name="UiLanguageChoice" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Language" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="{loc:T prefs.languageHint}" />
-                        <CheckBox x:Name="NightChoice" Content="{loc:T prefs.nightMode}" />
-                        <CheckBox x:Name="AutoCropChoice" Content="{loc:T prefs.autoCrop}" />
-                        <CheckBox x:Name="RememberChoice" Content="{loc:T prefs.remember}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBlock x:Name="UpdateVersion" Classes="section" VerticalAlignment="Center"/>
-                            <Button x:Name="CheckUpdates" Grid.Column="1" Content="{loc:T prefs.checkForUpdates}"/>
-                        </Grid>
-                        <CheckBox x:Name="AutomaticUpdates" Content="{loc:T prefs.autoCheckUpdates}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock x:Name="UpdateStatus" Classes="hint" VerticalAlignment="Center"/>
-                            <Button x:Name="GetUpdate" Content="Download" IsVisible="False"/>
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabGeneral}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.language}"/>
+                            <local:SettingRow Label="{loc:T prefs.appLanguage}" Hint="{loc:T prefs.languageHint}"><ComboBox x:Name="UiLanguageChoice"/></local:SettingRow>
                         </StackPanel>
-                        <TextBlock Classes="section" Text="Language priorities" />
-                        <TextBlock Classes="hint" Text="Enter language codes or names in order, separated by commas. Use off to end the subtitle list." />
-                        <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                            <TextBlock Text="Audio" VerticalAlignment="Center" />
-                            <TextBox x:Name="AudioChoice" Grid.Column="1" Watermark="e.g. tr, en" AutomationProperties.Name="Preferred audio languages" />
-                            <TextBlock Grid.Row="1" Text="Subtitles" VerticalAlignment="Center" />
-                            <TextBox x:Name="SubtitleChoice" Grid.Row="1" Grid.Column="1" Watermark="e.g. en, off" AutomationProperties.Name="Preferred subtitle languages" />
-                            <TextBlock Grid.Row="2" Text="Subtitle encoding" VerticalAlignment="Center" />
-                            <ComboBox x:Name="EncodingChoice" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Subtitle encoding" />
-                        </Grid>
-                        <TextBlock Classes="section" Text="Subtitle appearance" />
-                        <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-                            <TextBlock Text="Font" VerticalAlignment="Center" />
-                            <ComboBox x:Name="FontChoice" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Font" />
-                            <TextBlock Grid.Row="1" Text="Size" VerticalAlignment="Center" />
-                            <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,78" ColumnSpacing="8">
-                                <ComboBox x:Name="SizeChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="Subtitle size preset" />
-                                <Border Grid.Column="1" Background="#2C2C2C" CornerRadius="4">
-                                    <local:ScrubReadout x:Name="SizeReadout" VerticalAlignment="Center" Focusable="True"
-                                                        ToolTip.Tip="Drag or use the arrow keys to adjust. Double-click to reset."
-                                                        AutomationProperties.Name="Subtitle size percentage" />
-                                </Border>
-                            </Grid>
-                            <TextBlock Grid.Row="2" Text="Text color" VerticalAlignment="Center" />
-                            <ComboBox x:Name="ColorChoice" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Text color" />
-                            <TextBlock Grid.Row="3" Text="Outline" VerticalAlignment="Center" />
-                            <ComboBox x:Name="OutlineChoice" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Outline" />
-                            <TextBlock Grid.Row="4" Text="Background opacity" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="OpacityChoice" Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="255" Increment="1" FormatString="0" AutomationProperties.Name="Background opacity" />
-                            <TextBlock Grid.Row="5" Text="Bottom margin (px)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="MarginChoice" Grid.Row="5" Grid.Column="1" Minimum="0" Maximum="200" Increment="1" FormatString="0" AutomationProperties.Name="Bottom margin in pixels" />
-                            <CheckBox x:Name="BoldChoice" Grid.Row="6" Grid.Column="1" Content="Bold" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="Embedded ASS and bitmap tracks retain their authored size." />
-                        <Button Content="Reset subtitle appearance" Click="Reset" />
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.updates}"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><StackPanel VerticalAlignment="Center" Spacing="2"><TextBlock x:Name="UpdateVersion"/><TextBlock x:Name="UpdateStatus" Classes="hint" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><Button x:Name="GetUpdate" Classes="primary" IsVisible="False"/><Button x:Name="CheckUpdates" Content="{loc:T prefs.checkForUpdates}"/></StackPanel></Grid>
+                            <local:SettingRow Label="{loc:T prefs.autoCheckUpdates}" x:Name="AutomaticUpdatesRow"><ToggleSwitch x:Name="AutomaticUpdates"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{loc:T prefs.tabTransfer}">
+            <TabItem Header="{loc:T prefs.sectionPlayback}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="SideRow · applies to new rooms"/>
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                            <TextBlock Text="Display name"/>
-                            <TextBox x:Name="NameChoice" Grid.Column="1" MaxLength="32"/>
-                            <TextBlock Grid.Row="1" Text="Room size including host"/>
-                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="CapacityChoice" Minimum="2" Maximum="16" FormatString="0"/>
-                            <TextBlock Grid.Row="2" Text="Concurrent uploads"/>
-                            <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="StreamsChoice" Minimum="1" Maximum="15" FormatString="0"/>
-                        </Grid>
-                        <CheckBox x:Name="ControlChoice" Content="{loc:T prefs.hostOnlyControls}"/>
-                        <CheckBox x:Name="KnockToJoinChoice" Content="{loc:T room.knockToJoin}"/>
-                        <CheckBox x:Name="TimelineOnlyChoice" Content="{loc:T room.timelineOnly}" ToolTip.Tip="{loc:T room.timelineOnlyTooltip}"/>
-                        <CheckBox x:Name="RoomChatOverlayChoice" Content="{loc:T prefs.showChatOverlay}" />
-                        <CheckBox x:Name="FloatingReactionsChoice" Content="{loc:T prefs.showFloatingReactions}" />
-                        <CheckBox x:Name="PrefetchNextChoice" Content="{loc:T prefs.prefetchNext}" />
-                        <TextBlock Classes="section" Text="Discord" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto" RowSpacing="6">
-                            <TextBlock Text="Rich Presence" VerticalAlignment="Center" />
-                            <ComboBox x:Name="DiscordPresenceChoice" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Discord Rich Presence" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="Shows playback status on your Discord profile while Discord is running." />
-                        <CheckBox x:Name="DiscordInvitesChoice" Content="Allow Discord room invites" />
-                        <TextBlock Classes="hint" Text="Lets friends request to join or use room invites you share on Discord while hosting. Direct P2P reveals your IP address to accepted peers, so share invites privately." />
-                        <TextBlock Classes="section" Text="Files and playback" />
-                        <CheckBox x:Name="IncludeChoice" Content="Include subtitle files with transfers" />
-                        <CheckBox x:Name="PreferredChoice" Content="Include only preferred subtitle languages" />
-                        <CheckBox x:Name="EarlyChoice" Content="Allow playback before a download finishes" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                            <TextBlock Text="{loc:T transfer.uploadCapLabel}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="6">
-                                <ComboBox x:Name="UploadCapPresetChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="Upload bandwidth limit" />
-                                <StackPanel x:Name="UploadCapCustomRowChoice" Orientation="Horizontal" Spacing="6" IsVisible="False">
-                                    <NumericUpDown x:Name="UploadCapCustomChoice" FlowDirection="LeftToRight" Width="120" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="Custom upload limit Mbps" />
-                                    <TextBlock Text="Mbps" FlowDirection="LeftToRight" VerticalAlignment="Center" Classes="hint" />
-                                </StackPanel>
-                            </StackPanel>
-                            <TextBlock Grid.Row="1" Text="Upload limit (MiB/s)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="LimitChoice" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" AutomationProperties.Name="Upload limit in MiB per second" />
-                            <TextBlock Grid.Row="2" Text="Early playback threshold (%)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="ThresholdChoice" Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Early playback threshold percentage" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="An upload limit of 0 allows unlimited speed." />
-                        <TextBlock Classes="section" Text="Download folder" />
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="FolderChoice" Watermark="Ask each time" AutomationProperties.Name="Download folder" />
-                            <Button Grid.Column="1" Content="Browse…" Click="Browse" />
-                            <Button Grid.Column="2" Content="Clear" Click="ClearFolder" />
-                        </Grid>
-                        <TextBlock x:Name="FolderPreview" Classes="hint" />
-                        <CheckBox x:Name="AutoRelayChoice" Content="Automatically allow relay fallback for file transfers" />
-                        <TextBlock Classes="hint" Text="Used only when direct peer-to-peer fails (strict NAT, VPN, or mobile hotspot). Transfers stay end-to-end encrypted, just slower than direct." />
-                        <TextBlock Classes="section" Text="One-file transfers"/>
-                        <CheckBox x:Name="EmbedChoice" Content="Embed subtitles into 1 file before sending" />
-                        <CheckBox x:Name="ReplaceChoice" Content="Replace my local file with the merged copy" IsEnabled="{Binding #EmbedChoice.IsChecked}" />
-                        <TextBlock Text="Output container" />
-                        <ComboBox x:Name="ContainerChoice" HorizontalAlignment="Stretch">
-                            <ComboBoxItem>Keep original</ComboBoxItem><ComboBoxItem>Always MKV</ComboBoxItem><ComboBoxItem>Always MP4 faststart</ComboBoxItem>
-                        </ComboBox>
-                        <TextBlock Classes="hint" Text="Embedding into AVI, TS or WebM uses MKV. Without replacement, only a temporary upload copy is created."/>
-                        <TextBlock Text="External subtitles after successful replacement" />
-                        <ComboBox x:Name="CleanupChoice" HorizontalAlignment="Stretch">
-                            <ComboBoxItem>Keep (suppress embedded duplicates)</ComboBoxItem><ComboBoxItem>Move to Recycle Bin</ComboBoxItem><ComboBoxItem>Move to _original_subs/</ComboBoxItem>
-                        </ComboBox>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-            <TabItem x:Name="NetworkTab" Header="{loc:T prefs.tabNetwork}">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="Direct connections &amp; VPN" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto" RowSpacing="6">
-                            <TextBlock Text="Host UDP port (0 = auto)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="HostPortChoice" Grid.Column="1" Minimum="0" Maximum="65535" Increment="1" FormatString="0" AutomationProperties.Name="Host UDP port" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="Use 0 for an automatic port, or enter 1024–65535 when forwarding a port through your router or VPN (for example, Proton VPN P2P port forwarding)." />
-                        <CheckBox x:Name="PortMappingChoice" Content="Automatic router port mapping (UPnP / NAT-PMP)" />
-                        <TextBlock Classes="hint" Text="Tries UPnP / NAT-PMP for UDP when hosting. Falls back automatically if unavailable." />
-                        <TextBlock Classes="section" Text="Custom relay" />
-                        <TextBox x:Name="RelayChoice" Watermark="Default public n0 relays" AutomationProperties.Name="Custom iroh-relay URL" />
-                        <TextBlock Classes="hint" Text="Leave blank to use the default public n0 relays. Accepts https://… (or http://localhost:… for local testing). Included automatically in room invites." />
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-            <TabItem x:Name="SeriesTab" Header="{loc:T prefs.tabSeries}" IsVisible="False">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="Up Next" />
-                        <CheckBox x:Name="UpNextChoice" Content="Show Up Next near the end of playback" />
-                        <CheckBox x:Name="FollowChoice" Content="Prefer exact local episodes over paused compatible copies" />
-                        <Grid ColumnDefinitions="235,*" RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <TextBlock Grid.Row="0" Text="Long episodes (seconds left)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="LongChoice" Grid.Column="1" Minimum="0" Maximum="3600" Increment="1" FormatString="0" AutomationProperties.Name="Up Next seconds before the end of long episodes" />
-                            <TextBlock Grid.Row="1" Text="Short episodes (seconds left)" VerticalAlignment="Center" />
-                            <NumericUpDown x:Name="ShortChoice" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="3600" Increment="1" FormatString="0" AutomationProperties.Name="Up Next seconds before the end of short episodes" />
-                        </Grid>
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.sectionPlayback}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionPlayback}"/>
+                            <local:SettingRow Label="{loc:T prefs.remember}"><ToggleSwitch x:Name="RememberChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.nightMode}" Hint="{loc:T prefs.nightModeHint}"><ToggleSwitch x:Name="NightChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.autoCrop}"><ToggleSwitch x:Name="AutoCropChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionAudioLanguages}"/>
+                            <local:SettingRow Label="{loc:T prefs.preferredAudio}" Hint="{loc:T prefs.audioLanguagesHint}"><TextBox x:Name="AudioChoice" Watermark="tr, en" FlowDirection="LeftToRight"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="UpNextCard" Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionUpNext}"/>
+                            <local:SettingRow Label="{loc:T prefs.showUpNext}"><ToggleSwitch x:Name="UpNextChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.longSeconds}"><NumericUpDown x:Name="LongChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="3600" Increment="1" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.shortSeconds}"><NumericUpDown x:Name="ShortChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="3600" Increment="1" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.preferExactLocal}"><ToggleSwitch x:Name="FollowChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem x:Name="SubtitlesTab" Header="{loc:T prefs.tabSubtitles}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="{loc:T dualSub.sectionTitle}" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                            <TextBlock Text="{loc:T dualSub.positionLabel}" VerticalAlignment="Center" />
-                            <ComboBox Grid.Column="1" x:Name="DualSubPosPrefChoice" HorizontalAlignment="Stretch" />
-                            <TextBlock Grid.Row="1" Text="{loc:T dualSub.fontScaleLabel}" VerticalAlignment="Center" />
-                            <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="DualSubScalePrefChoice" FlowDirection="LeftToRight" Minimum="60" Maximum="200" Increment="5" FormatString="0" />
-                            <TextBlock Grid.Row="2" Text="{loc:T dualSub.opacityLabel}" VerticalAlignment="Center" />
-                            <NumericUpDown Grid.Row="2" Grid.Column="1" x:Name="DualSubOpacityPrefChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Increment="5" FormatString="0" />
-                        </Grid>
-
-                        <TextBlock Classes="section" Text="{loc:T openSub.prefsSection}" />
-                        <TextBlock Classes="hint" Text="{loc:T openSub.prefsHint}" />
-                        <Button x:Name="OpenSubConsumersButton" Content="{loc:T openSub.getFreeKey}" HorizontalAlignment="Left" />
-                        <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-                            <TextBlock Text="{loc:T openSub.apiKeyLabel}" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="1" x:Name="OpenSubApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional user API key" />
-                            <TextBlock Grid.Row="1" Text="{loc:T openSub.usernameLabel}" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="OpenSubUsernameChoice" FlowDirection="LeftToRight" Watermark="Optional" />
-                            <TextBlock Grid.Row="2" Text="{loc:T openSub.passwordLabel}" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="OpenSubPasswordChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional" />
-                            <TextBlock Grid.Row="3" Text="{loc:T openSub.languagesLabel}" VerticalAlignment="Center" />
-                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="OpenSubLangsChoice" FlowDirection="LeftToRight" Watermark="e.g. tr, en" />
-                        </Grid>
-                        <CheckBox x:Name="OpenSubIncludeAiChoice" Content="{loc:T openSub.includeAiLabel}" />
-
-                        <TextBlock Classes="section" Text="{loc:T translate.prefsSection}" />
-                        <TextBlock Classes="hint" Text="{loc:T translate.prefsHint}" />
-                        <Grid ColumnDefinitions="220,*" RowSpacing="6">
-                            <TextBlock Text="{loc:T translate.providerLabel}" VerticalAlignment="Center" />
-                            <ComboBox Grid.Column="1" x:Name="TranslateProviderChoice" HorizontalAlignment="Stretch" />
-                        </Grid>
-                        <StackPanel x:Name="DeepLSettingsPanel" Spacing="6" IsVisible="False">
-                            <Grid ColumnDefinitions="220,*">
-                                <TextBlock Text="{loc:T translate.deeplKeyLabel}" VerticalAlignment="Center" />
-                                <TextBox Grid.Column="1" x:Name="DeepLApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="...:fx (Free) or Pro key" />
-                            </Grid>
-                            <TextBlock Classes="hint" Text="{loc:T translate.deeplHint}" />
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabSubtitles}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionSubLanguages}"/>
+                            <local:SettingRow Label="{loc:T prefs.preferredSubtitles}" Hint="{loc:T prefs.subtitleLanguagesHint}"><TextBox x:Name="SubtitleChoice" Watermark="en, off" FlowDirection="LeftToRight"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.subtitleEncoding}" Hint="{loc:T prefs.encodingHint}"><ComboBox x:Name="EncodingChoice"/></local:SettingRow>
                         </StackPanel>
-                        <StackPanel x:Name="OpenAiSettingsPanel" Spacing="6" IsVisible="False">
-                            <Grid ColumnDefinitions="220,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                                <TextBlock Text="{loc:T translate.baseUrlLabel}" VerticalAlignment="Center" />
-                                <TextBox Grid.Column="1" x:Name="OpenAiBaseUrlChoice" FlowDirection="LeftToRight" Watermark="http://localhost:11434/v1" />
-                                <TextBlock Grid.Row="1" Text="{loc:T translate.apiKeyOptionalLabel}" VerticalAlignment="Center" />
-                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="OpenAiApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•" Watermark="Optional for local Ollama" />
-                                <TextBlock Grid.Row="2" Text="{loc:T translate.modelLabel}" VerticalAlignment="Center" />
-                                <TextBox Grid.Row="2" Grid.Column="1" x:Name="OpenAiModelChoice" FlowDirection="LeftToRight" Watermark="llama3.1" />
-                            </Grid>
-                            <TextBlock Classes="hint" Text="{loc:T translate.openAiHint}" />
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionSubAppearance}"/>
+                            <local:SettingRow Label="{loc:T prefs.font}"><ComboBox x:Name="FontChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.size}"><Grid Width="230" ColumnDefinitions="*,70" ColumnSpacing="8">
+                                <ComboBox x:Name="SizeChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T prefs.size}"/>
+                                <Border Grid.Column="1" Background="#2C2C2C" CornerRadius="4">
+                                    <local:ScrubReadout x:Name="SizeReadout" FlowDirection="LeftToRight" VerticalAlignment="Center" Focusable="True"
+                                                        ToolTip.Tip="{loc:T prefs.sizeReadoutTip}" AutomationProperties.Name="{loc:T prefs.size}"/>
+                                </Border>
+                            </Grid></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.textColor}"><ComboBox x:Name="ColorChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.outline}"><ComboBox x:Name="OutlineChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.bgOpacity}" Hint="{loc:T prefs.opacityHint}"><NumericUpDown x:Name="OpacityChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Increment="5" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.bottomMargin}"><NumericUpDown x:Name="MarginChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="200" Increment="1" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.bold}"><ToggleSwitch x:Name="BoldChoice"/></local:SettingRow>
+                            <TextBlock Classes="hint" Text="{loc:T prefs.assBitmapHint}"/>
+                            <Button Content="{loc:T prefs.resetSubAppearance}" Click="Reset"/>
                         </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T dualSub.sectionTitle}"/>
+                            <local:SettingRow Label="{loc:T dualSub.positionLabel}"><ComboBox x:Name="DualSubPosPrefChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T dualSub.fontScaleLabel}"><NumericUpDown x:Name="DualSubScalePrefChoice" FlowDirection="LeftToRight" Minimum="60" Maximum="200" Increment="5" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T dualSub.opacityLabel}" Hint="{loc:T prefs.opacityHint}"><NumericUpDown x:Name="DualSubOpacityPrefChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Increment="5" FormatString="0"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="OpenSubtitlesCard" Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionOpenSubtitles}"/><local:HelpLink Grid.Column="1" Topic="opensubtitles-setup"/></Grid>
+                            <TextBlock Classes="hint" Text="{loc:T prefs.openSubtitlesHint}"/>
+                            <local:SettingRow Label="{loc:T openSub.apiKeyLabel}"><TextBox x:Name="OpenSubApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow>
+                            <Button x:Name="OpenSubConsumersButton" Content="{loc:T openSub.getFreeKey}"/>
+                            <local:SettingRow Label="{loc:T openSub.usernameLabel}"><TextBox x:Name="OpenSubUsernameChoice" FlowDirection="LeftToRight"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T openSub.passwordLabel}"><TextBox x:Name="OpenSubPasswordChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T openSub.languagesLabel}"><TextBox x:Name="OpenSubLangsChoice" FlowDirection="LeftToRight" Watermark="tr, en"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T openSub.includeAiLabel}"><ToggleSwitch x:Name="OpenSubIncludeAiChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionTranslation}"/><local:HelpLink Grid.Column="1" Topic="subtitle-translation"/></Grid>
+                            <TextBlock Classes="hint" Text="{loc:T prefs.translationHint}"/>
+                            <local:SettingRow Label="{loc:T translate.providerLabel}"><ComboBox x:Name="TranslateProviderChoice"/></local:SettingRow>
+                            <StackPanel x:Name="DeepLSettingsPanel" Spacing="12" IsVisible="False"><local:SettingRow Label="{loc:T translate.deeplKeyLabel}" Hint="{loc:T translate.deeplHint}"><TextBox x:Name="DeepLApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow></StackPanel>
+                            <StackPanel x:Name="OpenAiSettingsPanel" Spacing="12" IsVisible="False"><local:SettingRow Label="{loc:T translate.baseUrlLabel}" Hint="{loc:T translate.openAiHint}"><TextBox x:Name="OpenAiBaseUrlChoice" FlowDirection="LeftToRight" Watermark="http://localhost:11434/v1"/></local:SettingRow><local:SettingRow Label="{loc:T translate.apiKeyOptionalLabel}"><TextBox x:Name="OpenAiApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow><local:SettingRow Label="{loc:T translate.modelLabel}"><TextBox x:Name="OpenAiModelChoice" FlowDirection="LeftToRight" Watermark="llama3.1"/></local:SettingRow></StackPanel>
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{loc:T prefs.tabRooms}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabRooms}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionYou}"/>
+                            <local:SettingRow Label="{loc:T prefs.displayName}" Hint="{loc:T room.yourNameHint}"><TextBox x:Name="NameChoice" MaxLength="32"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionNewRooms}"/><local:HelpLink Grid.Column="1" Topic="rooms-and-codes"/></Grid>
+                            <local:SettingRow Label="{loc:T prefs.roomSize}"><NumericUpDown x:Name="CapacityChoice" FlowDirection="LeftToRight" Minimum="2" Maximum="16" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.hostOnlyControls}" Hint="{loc:T prefs.hostOnlyHint}"><ToggleSwitch x:Name="ControlChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T room.knockToJoin}" Hint="{loc:T room.knockToJoinTip}"><ToggleSwitch x:Name="KnockToJoinChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T room.timelineOnly}" Hint="{loc:T room.timelineOnlyTooltip}"><ToggleSwitch x:Name="TimelineOnlyChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionOverVideo}"/>
+                            <local:SettingRow Label="{loc:T prefs.showChatOverlay}"><ToggleSwitch x:Name="RoomChatOverlayChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.showFloatingReactions}"><ToggleSwitch x:Name="FloatingReactionsChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionDiscord}"/>
+                            <local:SettingRow Label="{loc:T prefs.richPresence}" Hint="{loc:T prefs.richPresenceHint}"><ComboBox x:Name="DiscordPresenceChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.discordAllowInvites}" Hint="{loc:T prefs.discordAllowInvitesHint}"><ToggleSwitch x:Name="DiscordInvitesChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{loc:T prefs.tabTransfers}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabTransfers}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionSending}"/><local:HelpLink Grid.Column="1" Topic="sending-files"/></Grid>
+                            <local:SettingRow Label="{loc:T transfer.uploadCapLabel}" Hint="{loc:T transfer.uploadCapTip}"><StackPanel Width="230" Spacing="6"><ComboBox x:Name="UploadCapPresetChoice" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T transfer.uploadCapLabel}"/><StackPanel x:Name="UploadCapCustomRowChoice" Orientation="Horizontal" Spacing="6" IsVisible="False" FlowDirection="LeftToRight"><NumericUpDown x:Name="UploadCapCustomChoice" Width="150" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="{loc:T transfer.uploadCapLabel}"/><TextBlock Text="Mbps" VerticalAlignment="Center" Classes="hint"/></StackPanel></StackPanel></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.uploadLimit}" Hint="{loc:T prefs.uploadLimitHint}"><NumericUpDown x:Name="LimitChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.concurrentUploads}" Hint="{loc:T prefs.concurrentUploadsHint}"><NumericUpDown x:Name="StreamsChoice" FlowDirection="LeftToRight" Minimum="1" Maximum="15" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.includeSubsTransfer}"><ToggleSwitch x:Name="IncludeChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.preferredSubsOnly}"><ToggleSwitch x:Name="PreferredChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionReceiving}"/>
+                            <local:SettingRow Label="{loc:T prefs.sectionDownloadFolder}" Stacked="True"><Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"><TextBox x:Name="FolderChoice" FlowDirection="LeftToRight" Classes="translatedhint" Watermark="{loc:T prefs.askEachTime}" AutomationProperties.Name="{loc:T prefs.sectionDownloadFolder}"/><Button Grid.Column="1" Content="{loc:T app.browse}" Click="Browse"/><Button Grid.Column="2" Content="{loc:T app.clear}" Click="ClearFolder"/></Grid></local:SettingRow>
+                            <TextBlock x:Name="FolderPreview" Classes="hint"/>
+                            <local:SettingRow Label="{loc:T prefs.allowEarlyStart}"><ToggleSwitch x:Name="EarlyChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.earlyThreshold}" Hint="{loc:T transfer.earlyStartTip}"><NumericUpDown x:Name="ThresholdChoice" FlowDirection="LeftToRight" Minimum="1" Maximum="100" Increment="5" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.prefetchNext}"><ToggleSwitch x:Name="PrefetchNextChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionRelay}"/><local:HelpLink Grid.Column="1" Topic="direct-vs-relay"/></Grid>
+                            <local:SettingRow Label="{loc:T prefs.autoRelay}" Hint="{loc:T prefs.autoRelayHint}"><ToggleSwitch x:Name="AutoRelayChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionOneFile}"/>
+                            <local:SettingRow Label="{loc:T prefs.embedBeforeSend}"><ToggleSwitch x:Name="EmbedChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.replaceMerged}"><ToggleSwitch x:Name="ReplaceChoice" IsEnabled="{Binding #EmbedChoice.IsChecked}"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.outputContainer}" Hint="{loc:T prefs.containerHint}"><ComboBox x:Name="ContainerChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.extSubsCleanup}"><ComboBox x:Name="CleanupChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="NetworkTab" Header="{loc:T prefs.tabNetwork}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabNetwork}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionDirectVpn}"/>
+                            <local:SettingRow Label="{loc:T prefs.hostUdpPort}" Hint="{loc:T prefs.hostUdpPortHint}"><NumericUpDown x:Name="HostPortChoice" FlowDirection="LeftToRight" Minimum="0" Maximum="65535" Increment="1" FormatString="0"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T prefs.portMapping}" Hint="{loc:T prefs.portMappingHint}"><ToggleSwitch x:Name="PortMappingChoice"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionCustomRelay}"/><local:HelpLink Grid.Column="1" Topic="direct-vs-relay"/></Grid>
+                            <local:SettingRow Label="{loc:T prefs.relayAddress}" Hint="{loc:T prefs.customRelayHint}" Stacked="True"><TextBox x:Name="RelayChoice" FlowDirection="LeftToRight" Classes="translatedhint" Watermark="{loc:T prefs.customRelayWatermark}"/></local:SettingRow>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="{loc:T prefs.tabStorage}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,2,12,10" Spacing="8">
-                        <TextBlock Classes="section" Text="Received files" />
-                        <TextBlock x:Name="StorageSummary" TextWrapping="Wrap" />
-                        <StackPanel x:Name="CleanupActions" Spacing="8">
-                            <Button x:Name="RemoveWatched" Click="CleanStorage" Content="Remove watched files…" />
-                            <Button Click="CleanStorage" Content="Clear received cache…" />
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabStorage}"/>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionReceivedFiles}"/>
+                            <TextBlock x:Name="StorageSummary" TextWrapping="Wrap"/>
+                            <WrapPanel x:Name="CleanupActions"><Button x:Name="RemoveWatched" Click="CleanStorage" Margin="0,0,8,6"/><Button Click="CleanStorage" Content="{loc:T prefs.clearReceivedCache}" Margin="0,0,0,6"/></WrapPanel>
+                            <TextBlock x:Name="StorageStatus" Classes="hint" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         </StackPanel>
-                        <TextBlock x:Name="StorageStatus" Classes="hint" />
-                        <TextBlock Classes="section" Text="{loc:T proxy.cacheSectionTitle}" Margin="0,14,0,2" />
-                        <TextBlock x:Name="ProxyCacheSummary" TextWrapping="Wrap" />
-                        <Button x:Name="ClearProxyCacheButton" Content="{loc:T proxy.clearCache}" HorizontalAlignment="Left" />
-                        <TextBlock x:Name="ProxyCacheStatus" Classes="hint" />
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T help.lighterCopies}"/><local:HelpLink Grid.Column="1" Topic="lighter-copies"/></Grid>
+                            <TextBlock x:Name="ProxyCacheSummary" TextWrapping="Wrap"/>
+                            <Button x:Name="ClearProxyCacheButton" Content="{loc:T prefs.deleteAll}"/>
+                            <TextBlock x:Name="ProxyCacheStatus" Classes="hint" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem x:Name="ToolsTab" Header="{loc:T prefs.tabTools}">
-                <ScrollViewer><local:DependencyPanel x:Name="ToolOptions" Margin="4,14"/></ScrollViewer>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabTools}"/>
+                    <Border Classes="card"><local:DependencyPanel x:Name="ToolOptions"/></Border>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,12,0,0">
-            <TextBlock x:Name="ErrorNotice" TextWrapping="Wrap" Foreground="#FFB29E" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Content="{loc:T app.cancel}" IsCancel="True" Click="Cancel" />
-                <Button Content="{loc:T app.save}" Classes="primary" IsDefault="True" Click="Save" />
-            </StackPanel>
-        </Grid>
+        <Border Grid.Row="1" Background="#161618" BorderBrush="#2A2A2F" BorderThickness="0,1,0,0" Padding="20,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="ErrorNotice" TextWrapping="Wrap" Foreground="#FFB29E" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Content="{loc:T app.cancel}" IsCancel="True" Click="Cancel"/>
+                    <Button Content="{loc:T app.save}" Classes="primary" IsDefault="True" Click="Save"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

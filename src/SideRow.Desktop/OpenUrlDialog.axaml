@@ -5,9 +5,6 @@
         Title="{loc:T url.dialogTitle}" Width="540" SizeToContent="Height" MinWidth="440" MaxWidth="640"
         CanResize="False" WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
         Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
-    <Window.Resources>
-        <Color x:Key="SystemAccentColor">#E59A38</Color>
-    </Window.Resources>
     <Window.Styles>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="#E59A38"/>
@@ -41,8 +38,8 @@
             <TextBlock x:Name="HintText" Classes="hint" Text="{loc:T url.dialogHint}"/>
         </StackPanel>
 
-        <TextBox x:Name="UrlInput" FlowDirection="LeftToRight" Watermark="{loc:T url.inputWatermark}"
-                 AutomationProperties.Name="Video or stream URL"/>
+        <TextBox x:Name="UrlInput" FlowDirection="LeftToRight" Classes="translatedhint" Watermark="{loc:T url.inputWatermark}"
+                 AutomationProperties.Name="{loc:T url.inputWatermark}"/>
 
         <Border x:Name="YtDlpPanel" Background="#16161A" BorderBrush="#2E2E36" BorderThickness="1" CornerRadius="4" Padding="12,10">
             <StackPanel Spacing="8">

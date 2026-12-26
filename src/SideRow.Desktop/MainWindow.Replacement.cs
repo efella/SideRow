@@ -56,14 +56,14 @@ public partial class MainWindow
     {
         var dialog = new Window
         {
-            Title = "Video in use",
+            Title = T("tools.inUseTitle"),
             Width = 470,
             Height = 165,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark
         };
         var buttons = new StackPanel { Spacing = 10, Orientation = Orientation.Horizontal };
-        foreach (var label in new[] { "Retry", "Save As…", "Cancel" })
+        foreach (var (label, text) in new[] { ("Retry", T("app.retry")), ("Save As…", T("tools.saveAs")), ("Cancel", T("app.cancel")) })
         {
             var b = new Button { Content = label };
             b.Click += (_, _) => dialog.Close(label);
@@ -74,12 +74,12 @@ public partial class MainWindow
             Margin = new(20),
             Spacing = 16,
             Children ={
-            new TextBlock{Text="Close the video in other applications and retry, or save the verified copy under a new name.",TextWrapping=Avalonia.Media.TextWrapping.Wrap},buttons}
+            new TextBlock{Text=T("tools.inUseBody"),TextWrapping=Avalonia.Media.TextWrapping.Wrap},buttons}
         };
         var result = await dialog.ShowDialog<string?>(owner);
         if (result == "Retry") return "";
         if (result != "Save As…") return null;
-        return (await owner.StorageProvider.SaveFilePickerAsync(new() { Title = "Save verified copy", SuggestedFileName = Path.GetFileNameWithoutExtension(target) + ".merged" + Path.GetExtension(target) }))?.TryGetLocalPath();
+        return (await owner.StorageProvider.SaveFilePickerAsync(new() { Title = T("tools.saveAs"), SuggestedFileName = Path.GetFileNameWithoutExtension(target) + ".merged" + Path.GetExtension(target) }))?.TryGetLocalPath();
     }
 
     sealed record SavedTrack(int Id, string? Name, int Ordinal)
@@ -235,7 +235,7 @@ public partial class MainWindow
                 if (oldHistory != null && File.Exists(oldHistory) && HistoryPath(result) != oldHistory) File.Move(oldHistory, HistoryPath(result), true);
                 if (migrate != null) await migrate(result);
             }
-            catch (Exception) { Notice("Video saved. Could not migrate all local records."); }
+            catch (Exception) { Notice(T("tools.savedRecordsFailed")); }
             try
             {
                 EmbeddedSubtitleRegistry.Commit(result, retained, added, prefs.SubtitleCleanup,
@@ -243,7 +243,7 @@ public partial class MainWindow
                         sendEpisodes.Any(e => !SameFile(e.Video, source) && e.Subs.Any(p => SameFile(p, file))) ||
                         (!active && sidecars.Any(p => SameFile(p, file))));
             }
-            catch (Exception) { Notice("Video saved. Subtitle cleanup incomplete."); }
+            catch (Exception) { Notice(T("tools.savedCleanupFailed")); }
             IndexLibrary([result]);
             UpdateSeriesUi();
             return result;

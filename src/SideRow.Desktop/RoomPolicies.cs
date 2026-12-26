@@ -35,7 +35,6 @@ internal static class UploadCapPresets
         _ => ClampMbps(fallbackCustom <= 0 ? VoiceSafe : fallbackCustom)
     };
 
-    public static string FormatShort(int mbps) => mbps <= 0 ? "Unlimited" : $"{mbps} Mbps";
 }
 
 internal static class TimelineOnlySyncPolicy

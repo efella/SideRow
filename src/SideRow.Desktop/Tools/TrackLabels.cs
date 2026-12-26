@@ -6,7 +6,7 @@ internal sealed record TrackLanguage(string Code, string Name)
 {
     public override string ToString() => Code == "und" ? Name : $"{Name} ({Code})";
 
-    static readonly TrackLanguage Undefined = new("und", "Undefined");
+    static TrackLanguage Undefined { get; } = new("und", T("mediaInfo.unknownLanguage"));
     internal static readonly TrackLanguage[] Choices = CultureInfo.GetCultures(CultureTypes.NeutralCultures)
         .Where(c => c.Name != "" && c.TwoLetterISOLanguageName.Length == 2 && !c.Name.Contains('-'))
         .Select(c => new TrackLanguage(c.ThreeLetterISOLanguageName, c.EnglishName))
@@ -17,7 +17,7 @@ internal sealed record TrackLanguage(string Code, string Name)
         if (string.IsNullOrWhiteSpace(code) || code == "und") return Undefined;
         var iso = Sidecar.LanguageCode(code);
         var key = iso is "und" or "off" ? code.ToLowerInvariant() : EpisodeEmbedQueue.Language(iso);
-        return Choices.FirstOrDefault(l => l.Code == key) ?? new(key, "Other language");
+        return Choices.FirstOrDefault(l => l.Code == key) ?? new(key, T("mediaInfo.unknownLanguage"));
     }
 
     internal static string Title(string path)

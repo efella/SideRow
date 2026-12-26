@@ -46,12 +46,12 @@ internal static partial class DependencyInstaller
             {
                 double span = 90d / assets.Length;
                 await Download(mac ? MacHttp : Http, assets[i], archive, progress, i * span, span, cancel);
-                progress.Report(((i + 1) * span, "Extracting verified binaries…"));
+                progress.Report(((i + 1) * span, T("tools.checkingTools")));
                 if (mac) await ExtractMac(archive, payload, Path.GetFileNameWithoutExtension(assets[i].Url.LocalPath), cancel);
                 else await Extract(archive, payload, cancel);
                 File.Delete(archive);
             }
-            progress.Report((97, mac ? "Checking versions and capabilities…" : "Checking license and capabilities…"));
+            progress.Report((97, T("tools.checkingTools")));
             var pair = await DependencyManager.Verify(payload, !mac, cancel);
             var pointer = Path.Combine(stage.FullName, "active");
             await File.WriteAllTextAsync(pointer, id, cancel);
@@ -73,7 +73,7 @@ internal static partial class DependencyInstaller
 
     static async Task<(Uri Url, string Hash)> WindowsRelease(IProgress<(double Percent, string Text)> progress, CancellationToken cancel)
     {
-        progress.Report((0, "Checking the latest LGPL release…"));
+        progress.Report((0, T("tools.checkingRelease")));
         byte[]? metadata = null;
         UseTestRelease(ref metadata);
         using var release = JsonDocument.Parse(metadata ?? await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases/latest", cancel));
@@ -106,7 +106,7 @@ internal static partial class DependencyInstaller
 
     static async Task<(Uri Url, string Hash)[]> MacRelease(IProgress<(double, string)> progress, CancellationToken cancel)
     {
-        progress.Report((0, "Checking the latest Apple Silicon release…"));
+        progress.Report((0, T("tools.checkingRelease")));
         async Task<Uri> Resolve(string name)
         {
             using var response = await MacHttp.GetAsync($"redirect/latest/macos/arm64/release/{name}.zip",

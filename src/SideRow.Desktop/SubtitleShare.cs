@@ -81,12 +81,12 @@ internal static class SubtitleShare
         error = "";
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
-            error = "Subtitle file not found.";
+            error = T("errors.fileGone");
             return false;
         }
         if (!IsAllowedExtension(filePath))
         {
-            error = "Only .srt, .ass, .ssa, and .vtt subtitles can be shared.";
+            error = T("errors.subtitleType");
             return false;
         }
         try
@@ -94,19 +94,19 @@ internal static class SubtitleShare
             var info = new FileInfo(filePath);
             if (info.Length <= 0)
             {
-                error = "Subtitle file is empty.";
+                error = T("errors.subtitleEmpty");
                 return false;
             }
             if (info.Length > MaxSubtitleBytes)
             {
-                error = "Subtitle file exceeds the 25 MiB limit.";
+                error = T("errors.subtitleTooLarge");
                 return false;
             }
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            error = "Could not read the subtitle file.";
+            error = T("errors.openFailed");
             return false;
         }
     }

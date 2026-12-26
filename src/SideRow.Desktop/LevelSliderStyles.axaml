@@ -1,0 +1,49 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:SideRow.Desktop">
+    <Style Selector="local|LevelSlider">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="local:LevelSlider">
+                <Border Background="{TemplateBinding Background}">
+                    <Track Name="PART_Track" Orientation="{TemplateBinding Orientation}"
+                           Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                           IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}">
+                        <Track.DecreaseButton>
+                            <RepeatButton Name="PART_DecreaseButton" Classes="levelspace" Focusable="False"/>
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton Name="PART_IncreaseButton" Classes="levelspace" Focusable="False"/>
+                        </Track.IncreaseButton>
+                        <Thumb Name="PART_Thumb" Classes="level" Width="14" Height="14"/>
+                    </Track>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RepeatButton.levelspace">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Thumb.level">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Template">
+            <ControlTemplate TargetType="Thumb">
+                <Border Background="Transparent">
+                    <Ellipse x:Name="Knob" Width="12" Height="12" Fill="#ECEEF1" Stroke="#232326" StrokeThickness="2"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="local|LevelSlider:pointerover /template/ Thumb.level /template/ Ellipse#Knob">
+        <Setter Property="Fill" Value="#FFC276"/>
+    </Style>
+    <Style Selector="local|LevelSlider:focus-visible /template/ Thumb.level /template/ Ellipse#Knob">
+        <Setter Property="Stroke" Value="#E59A38"/>
+    </Style>
+</Styles>

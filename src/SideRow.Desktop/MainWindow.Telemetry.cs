@@ -1,3 +1,4 @@
+using SideRow.Desktop.Localization;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -50,7 +51,7 @@ public partial class MainWindow
         var connected = InRoom;
         var transferActive = transfer.State is "moving" or "paused" or "checking";
         var transferPct = transfer.Total > 0 ? Math.Clamp(100.0 * transfer.Done / transfer.Total, 0, 100) : 0;
-        var cropState = !string.IsNullOrEmpty(cropLabel) ? cropLabel : (!string.IsNullOrEmpty(crop) ? crop : "Off");
+        var cropState = !string.IsNullOrEmpty(cropLabel) ? cropLabel : (!string.IsNullOrEmpty(crop) ? crop : "");
 
         var snapshot = new TelemetrySnapshot(
             Connected: connected,
@@ -89,7 +90,7 @@ public partial class MainWindow
             };
             var val = new TextBlock
             {
-                Text = rows[i].Value,
+                Text = Loc.Instance.Mark(rows[i].Value),
                 FontFamily = new FontFamily("Consolas, Menlo, monospace"),
                 FontSize = 11,
                 Foreground = Brushes.WhiteSmoke,

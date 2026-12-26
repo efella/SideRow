@@ -181,7 +181,7 @@ internal static class SeasonScanner
             .OrderBy(kv => kv.Key)
             .Select(kv => new SeasonGroup(
                 kv.Key,
-                $"Season {kv.Key}",
+                T("library.seasonNumber", ("number", kv.Key)),
                 kv.Value.Folder,
                 kv.Value.Videos.Order(Comparer<string>.Create(Episode.Compare)).ToArray()))
             .Where(group => group.VideoPaths.Length > 0)

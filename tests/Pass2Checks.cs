@@ -72,8 +72,8 @@ public partial class MainWindow
                 var storage = new ReceivedStorage(Path.Combine(ResolveAncestors(root), "registry"));
                 storage.Register(cleanEp, [new(cleanEp, cleanHash, 4), new(unmanagedFile, cleanHash, 4)]);
                 var summary = storage.Summary();
-                Check(summary.StartsWith("1 registered") && summary.Contains("Sweet_Tooth_Season_1"),
-                    $"ReceivedStorage should register clean managed path only. Got: {summary}");
+                Check(summary.Any && summary.Text.StartsWith("Files: 1 ") && summary.Text.Contains("Sweet_Tooth_Season_1"),
+                    $"ReceivedStorage should register clean managed path only. Got: {summary.Text}");
             }
 
             // 2. Multi-season sibling detection (positive + generic root negative)
@@ -387,7 +387,7 @@ public partial class MainWindow
                 return (pr.Position, pr.Duration, pr.Watched, pr.Updated);
             });
             var showCard = watchSnap.Cards.Single(c => c.Kind == LibraryKind.Series);
-            Check(showCard.WatchedCount == 3 && showCard.EpisodeCount == 4 && showCard.Subtitle.Contains("3/4 Watched"),
+            Check(showCard.WatchedCount == 3 && showCard.EpisodeCount == 4 && showCard.Subtitle.Contains("3/4 watched"),
                 $"Expected 3/4 Watched on series card, got: {showCard.Subtitle}");
             Check(watchSnap.ContinueWatching.Length == 1 &&
                   watchSnap.ContinueWatching[0].Path == wEp4 &&
@@ -411,8 +411,8 @@ public partial class MainWindow
                 Ep(1, 5, false, pos: 45_000, dur: 100_000, upd: 500), Ep(1, 6, false),
                 Ep(2, 1, false)
             ]);
-            Check(caseA.PrimaryAction.Label == "Continue S01E05" && caseA.PrimaryAction.IsResume && caseA.DefaultSeasonIndex == 0,
-                $"Case A expected Continue S01E05 on Season 1, got {caseA.PrimaryAction.Label} (season idx {caseA.DefaultSeasonIndex}).");
+            Check(caseA.PrimaryAction.Label == "Resume · S01E05" && caseA.PrimaryAction.IsResume && caseA.DefaultSeasonIndex == 0,
+                $"Case A expected Resume · S01E05 on Season 1, got {caseA.PrimaryAction.Label} (season idx {caseA.DefaultSeasonIndex}).");
 
             // Case B: S01E01..S01E05 watched, S01E06 unwatched
             var caseB = SeriesDetailLogic.BuildFromEpisodes("s:b", "Show", null, false,
@@ -436,7 +436,7 @@ public partial class MainWindow
             [
                 Ep(1, 1, false), Ep(1, 2, false), Ep(2, 1, false)
             ]);
-            Check(caseD.PrimaryAction.Label == "Play S01E01" && !caseD.PrimaryAction.IsResume && caseD.DefaultSeasonIndex == 0,
+            Check(caseD.PrimaryAction.Label == "Play · S01E01" && !caseD.PrimaryAction.IsResume && caseD.DefaultSeasonIndex == 0,
                 $"Case D expected Play S01E01 on Season 1, got {caseD.PrimaryAction.Label}.");
 
             // Case E: all watched
@@ -444,10 +444,10 @@ public partial class MainWindow
             [
                 Ep(1, 1, true), Ep(1, 2, true), Ep(2, 1, true)
             ]);
-            Check(caseE.PrimaryAction.Label == "Play S01E01" && !caseE.PrimaryAction.IsResume && caseE.DefaultSeasonIndex == 0,
+            Check(caseE.PrimaryAction.Label == "Play · S01E01" && !caseE.PrimaryAction.IsResume && caseE.DefaultSeasonIndex == 0,
                 $"Case E expected Play S01E01 when all watched, got {caseE.PrimaryAction.Label}.");
 
-            Check(SeriesDetailLogic.FormatHeaderMetadata(3, 24, 6) == "3 Seasons · 24 Episodes · 6/24 Watched",
+            Check(SeriesDetailLogic.FormatHeaderMetadata(3, 24, 6) == "3 seasons · 24 episodes · 6/24 watched",
                 "Unexpected Series Detail header metadata format.");
 
             // 9. DownloadRoots auto-discovery, case-insensitive deduplication & ReceivedStorage managed roots

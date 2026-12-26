@@ -277,8 +277,8 @@ public partial class MainWindow
 
         var note = discordInviteUnavailable switch
         {
-            DiscordInviteUnavailableReason.LocalOnly => "Discord invites unavailable in local-only mode.",
-            DiscordInviteUnavailableReason.CustomRelayTooLong => "Discord invites unavailable with this custom relay URL.",
+            DiscordInviteUnavailableReason.LocalOnly => T("room.discordLocalOnly"),
+            DiscordInviteUnavailableReason.CustomRelayTooLong => T("room.discordRelayTooLong"),
             _ => ""
         };
         DiscordRoomNote.Text = note;
@@ -373,13 +373,13 @@ public partial class MainWindow
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         if (!DiscordInviteCodec.TryValidate(secret, nowMs))
         {
-            Notice("Discord room invite is invalid or expired.");
+            Notice(T("errors.discordInviteExpired"));
             return;
         }
 
         if (replacing || operations.Busy)
         {
-            Notice("Finish the current media operation before joining from Discord.");
+            Notice(T("errors.discordBusy"));
             return;
         }
 
@@ -397,7 +397,7 @@ public partial class MainWindow
         discordPromptKind = DiscordPromptKind.ConfirmSwitchRoom;
         discordPromptSecret = secret;
         discordPromptUserId = "";
-        discordPromptMessage = "Join room from Discord? This will leave your current room.";
+        discordPromptMessage = T("room.discordSwitchConfirm");
         discordJoinRequestTimer?.Stop();
         RefreshDiscordBanner();
     }
@@ -421,7 +421,7 @@ public partial class MainWindow
         discordPromptKind = DiscordPromptKind.JoinRequest;
         discordPromptSecret = "";
         discordPromptUserId = userId;
-        discordPromptMessage = $"{safeName} wants to join your room.";
+        discordPromptMessage = T("room.discordWantsToJoin", ("name", safeName));
         discordJoinRequestTimer?.Stop();
         discordJoinRequestTimer?.Start();
         RefreshDiscordBanner();
@@ -437,16 +437,16 @@ public partial class MainWindow
                 if (!primary) return;
                 if (replacing || operations.Busy)
                 {
-                    Notice("Finish the current media operation before joining from Discord.");
+                    Notice(T("errors.discordBusy"));
                     return;
                 }
                 if (!DiscordInviteCodec.TryValidate(secret, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
                 {
-                    Notice("Discord room invite is invalid or expired.");
+                    Notice(T("errors.discordInviteExpired"));
                     return;
                 }
                 if (peer != null)
-                    LeaveRoom("Switched rooms from Discord.");
+                    LeaveRoom(T("room.switchedFromDiscord"));
                 Activate();
                 ShowInspector(0);
                 StartRoom(false, overrideCode: secret);
@@ -494,8 +494,8 @@ public partial class MainWindow
             return;
         }
 
-        var primaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? "Leave & join" : "Accept";
-        var secondaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? "Dismiss" : "Decline";
+        var primaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? T("room.leaveAndJoin") : T("room.accept");
+        var secondaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? T("app.dismiss") : T("room.decline");
 
         DiscordBannerMessage.Text = discordPromptMessage;
         DiscordBannerPrimary.Content = primaryLabel;

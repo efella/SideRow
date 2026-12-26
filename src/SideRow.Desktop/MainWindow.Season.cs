@@ -75,21 +75,21 @@ public partial class MainWindow
     {
         if(pendingSeason is not {} selection) return;
         PendingSeasonButton.IsVisible=IsSeries;
-        PendingSeasonButton.Content=$"Send selection ({selection.Paths.Length})";
+        PendingSeasonButton.Content=$"{T("transfer.sendSelectedSeason")} ({selection.Paths.Length})";
         if(epoch=="" || transfer.State is not ("idle" or "sent"))
         {
-            Notice("Connect and finish any current transfer, then send the selection in Room & Transfer.");
+            Notice(T("transfer.finishFirst"));
             return;
         }
         PendingSeasonButton.IsEnabled=false;
         try
         {
-            TransferPanel.IsVisible=true;
+            OpenTransferSection();
             await StartUpload(selection.Paths,selection.Start,true,selection.Preferred);
             pendingSeason=null;
             PendingSeasonButton.IsVisible=false;
         }
-        catch(Exception) { Notice("Could not prepare the selection. Check the source files."); }
+        catch(Exception) { Notice(T("errors.prepareFailed")); }
         finally { PendingSeasonButton.IsEnabled=true; }
     }
 
@@ -165,7 +165,7 @@ public partial class MainWindow
         if(useHistory && item.Created.Length>0)
         {
             try { storage.Register(item.Files[0],item.Created); }
-            catch(Exception) { Notice("Could not register received files for cleanup."); }
+            catch(Exception) { Notice(T("errors.cleanupRegister")); }
         }
         var addition = Addition(item.Id, item.Index);
         if(addition == null && (item.Id!=queueId || (uint)item.Index>=queue.Length))
@@ -234,7 +234,7 @@ public partial class MainWindow
         if(!show) return;
         var info=Episode.Parse(next.Name);
         var nextLabel = info.Token!="" ? info.Token+(info.Series==""?"":" — "+info.Series) : Display(next.Name);
-        NextTitle.Text="Up next · "+nextLabel;
+        NextTitle.Text=T("playlist.upNext",("title",nextLabel));
         NextNow.IsEnabled=CanControl && EpisodeFlow.MayAdvance(next.Available,host,CanAdvance); NextCancel.IsEnabled=CanControl;
         var status=EpisodeStatus(currentIndex+1);
         SendNext.IsVisible = CanSendFollowing(next);
@@ -310,6 +310,6 @@ public partial class MainWindow
             if(play && peer==null) playOnLoad=true;
             else if(play && host) startAfter=item.AdditionManifest != "" ? item.AdditionManifest : item.Hash;
         }
-        catch(Exception) { PauseRoom(); Notice("Unable to open the episode. Check the file and reopen it."); }
+        catch(Exception) { PauseRoom(); Notice(T("errors.episodeUnavailable")); }
     }
 }

@@ -26,6 +26,7 @@ public partial class MainWindow
             {
                 Volume.Value=0;
                 prefs=prefs with {DisplayName=me};
+                RoomNameBox.Text=me;
                 LoadVideo(Path.GetFullPath("tests/fixtures/early.mp4"),[]);
                 await wait(()=>Duration>20000 && player.State==VLCState.Paused,"decoder");
                 if(owner)

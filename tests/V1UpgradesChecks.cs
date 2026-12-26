@@ -98,11 +98,11 @@ internal static class V1UpgradesChecks
             AutoCropState: "Auto"));
 
         Require(rows.Length == 8, "8 telemetry rows");
-        Require(rows[0].Value == "Direct · 3 peers", $"path row got '{rows[0].Value}'");
+        Require(rows[0].Value == "Direct · people: 3", $"path row got '{rows[0].Value}'");
         Require(rows[1].Value == "28 ms", $"rtt row got '{rows[1].Value}'");
         Require(rows[2].Value == "-42 ms (0.97x)", $"drift row got '{rows[2].Value}'");
         Require(rows[3].Value == "+150 ms", $"offset row got '{rows[3].Value}'");
-        Require(rows[4].Value.Contains("64.5%", StringComparison.Ordinal) && rows[4].Value.Contains("active", StringComparison.Ordinal), "early buffer row");
+        Require(rows[4].Value.Contains("64.5%", StringComparison.Ordinal) && rows[4].Value.Contains("On", StringComparison.Ordinal), "early buffer row");
         Require(rows[5].Value.Contains("1920×1080", StringComparison.Ordinal), "resolution row");
         Require(rows[6].Value == "H.264 / AAC", "codecs row");
         Require(rows[7].Value == "Auto", "crop row");

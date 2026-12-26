@@ -35,22 +35,12 @@ public partial class MainWindow
         DirectCodeBox.FlowDirection = FlowDirection.LeftToRight;
         UploadCapCustom.FlowDirection = FlowDirection.LeftToRight;
         UploadCapBadge.FlowDirection = FlowDirection.LeftToRight;
-        MiniTimeline.FlowDirection = FlowDirection.LeftToRight;
-        MiniVolume.FlowDirection = FlowDirection.LeftToRight;
         SyncOffset.FlowDirection = FlowDirection.LeftToRight;
         SecondarySubOffset.FlowDirection = FlowDirection.LeftToRight;
         DualSubScaleSlider.FlowDirection = FlowDirection.LeftToRight;
         DualSubOpacitySlider.FlowDirection = FlowDirection.LeftToRight;
-        Bar.Timeline.FlowDirection = FlowDirection.LeftToRight;
-        Bar.ClockButton.FlowDirection = FlowDirection.LeftToRight;
-        Bar.Volume.FlowDirection = FlowDirection.LeftToRight;
-        Bar.VolumePercent.FlowDirection = FlowDirection.LeftToRight;
-        Bar.RateText.FlowDirection = FlowDirection.LeftToRight;
-        Hud.Timeline.FlowDirection = FlowDirection.LeftToRight;
-        Hud.ClockButton.FlowDirection = FlowDirection.LeftToRight;
-        Hud.Volume.FlowDirection = FlowDirection.LeftToRight;
-        Hud.VolumePercent.FlowDirection = FlowDirection.LeftToRight;
-        Hud.RateText.FlowDirection = FlowDirection.LeftToRight;
+        // Play, rewind and forward point along the timeline, which runs left to right in every language.
+        foreach (var player in new Control[] { Bar, Hud, MiniBar }) player.FlowDirection = FlowDirection.LeftToRight;
         Filters.EqBands.FlowDirection = FlowDirection.LeftToRight;
     }
 
@@ -60,6 +50,15 @@ public partial class MainWindow
         TopMenu.Header = Topmost ? L["menu.disableAlwaysOnTop"] : L["menu.alwaysOnTop"];
         MiniPlayerMenu.Header = miniPlayer ? L["menu.exitMiniPlayer"] : L["menu.miniPlayer"];
         MuteMenu.Header = Volume.Value == 0 ? L["menu.unmute"] : L["menu.mute"];
+        Filters.Localize();
+        LocalizeEqualizer();
+        LocalizeMenus();
+        scopes = null;
+        UpdateSeriesUi();
+        if (LibraryView.IsVisible || SeriesDetailView.IsVisible) RefreshLibrary();
+        RefreshFraming();
+        PopulateReactionButtons();
+        ShowTransfer(transfer);
         PopulateQuickPings(OverlayQuickPings, closeOverlay: true);
         PopulateQuickPings(InspectorQuickPings, closeOverlay: false);
         RefreshUpdateBanner();
@@ -79,8 +78,6 @@ public partial class MainWindow
         if (TelemetryHud.IsVisible) RefreshTelemetryHud();
         if (members.Length > 0) RenderMembers();
         if (OperatingSystem.IsMacOS())
-        {
-            AlignmentHint.Text = DesktopKeys.Label(L["player.alignmentHint"]);
-        }
+            LabelMacShortcuts();
     }
 }

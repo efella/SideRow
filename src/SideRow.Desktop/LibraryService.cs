@@ -175,7 +175,7 @@ internal static class LibraryService
                 var title = entry.Parsed.Title.Length > 0
                     ? entry.Parsed.Title
                     : Path.GetFileNameWithoutExtension(entry.Path);
-                var subtitle = entry.IsDownload ? "Downloaded movie" : "Movie";
+                var subtitle = T(entry.IsDownload ? "library.downloadedMovie" : "library.movie");
                 if (entry.Parsed.Badges.Length > 0) subtitle += $" · {entry.Parsed.Badges}";
                 cards.Add(new LibraryCard(
                     "movie:" + entry.Path,
@@ -205,7 +205,7 @@ internal static class LibraryService
                 var ep = x.Entry.Parsed;
                 var isSeries = ep.Number != null;
                 var title = isSeries && ep.Series.Length > 0 ? ep.Series : ep.Title.Length > 0 ? ep.Title : Path.GetFileNameWithoutExtension(x.Entry.Path);
-                var badge = isSeries && ep.Token.Length > 0 ? ep.Token : "Movie";
+                var badge = isSeries && ep.Token.Length > 0 ? ep.Token : T("library.movie");
                 seriesCardIdByPath.TryGetValue(x.Entry.Path, out var seriesCardId);
                 return new ContinueWatchingItem(x.Entry.Path, title, badge, x.Progress.Position, x.Progress.Duration, x.Progress.Updated, isSeries, seriesCardId);
             })
@@ -240,13 +240,13 @@ internal static class LibraryService
             var artworkRoot = FindShowRoot(primary.Path, primary.Root);
             var isDownload = ordered.Any(e => e.IsDownload);
             var watchedCount = episodeInfos.Count(e => e.Watched);
-            var seasonLabel = seasons == 1 ? "1 Season" : $"{seasons} Seasons";
-            var epLabel = epCount == 1 ? "1 Episode" : $"{epCount} Episodes";
+            var seasonLabel = SeriesDetailLogic.Seasons(seasons);
+            var epLabel = SeriesDetailLogic.Episodes(epCount);
             var subtitle = watchedCount == 0
                 ? $"{seasonLabel} · {epLabel}"
                 : watchedCount >= epCount
-                    ? $"{seasonLabel} · {epLabel} · Watched"
-                    : $"{seasonLabel} · {epLabel} · {watchedCount}/{epCount} Watched";
+                    ? $"{seasonLabel} · {epLabel} · {T("library.watched")}"
+                    : $"{seasonLabel} · {epLabel} · {T("library.watchedCount", ("watched", watchedCount), ("total", epCount))}";
             cards.Add(new LibraryCard(
                 "series:" + key,
                 LibraryKind.Series,

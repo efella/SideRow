@@ -72,7 +72,7 @@ public partial class MovieChooser : UserControl
             PreferredMissing=parsed && preferred.Count>0 && !available.Contains(preferred[0]);
             Subtitles=string.Join(" · ",new[] {
                 available.Length>0 ? "CC "+string.Join("/",available).ToUpperInvariant() : "",
-                PreferredMissing ? "Preferred CC unavailable" : ""
+                PreferredMissing ? T("library.noPreferredSubtitles") : ""
             }.Where(value=>value.Length>0));
             foreach (var property in new[] { nameof(Size), nameof(Duration), nameof(Video),
                 nameof(Subtitles), nameof(HasSubtitles), nameof(HasSubtitleStatus), nameof(PreferredMissing) })
@@ -416,7 +416,7 @@ public partial class MovieChooser : UserControl
                 var ordered=group.OrderBy(row=>row,NaturalRow).ToArray();
                 var episode=ordered[0].EpisodeInfo;
                 var label=episode?.Season is int season
-                    ? $"{episode.Series} · Season {season}"
+                    ? $"{episode.Series} · {T("library.seasonNumber", ("number", season))}"
                     : group.Key.Series!="" ? episode!.Series : group.Key.Parent==root ? rootLabel : group.Key.Parent?.Name ?? rootLabel;
                 return new SeasonGroup($"{label} ({ordered.Length})",ordered);
             })
@@ -532,7 +532,7 @@ public partial class MovieChooser : UserControl
         MovieList.ItemsSource=rows;
         MovieList.SelectedIndex=Math.Max(0,rows.IndexOf(selected!));
         ExpandButton.IsEnabled=!filtering;
-        ExpandButton.Content=folders.All(row=>row.Expanded)?"Collapse all":"Expand all";
+        ExpandButton.Content=folders.All(row=>row.Expanded)?T("library.collapseAll"):T("library.expandAll");
         Summary.Text=filtering ? $"{shown} of {movieCount} movies" :
             $"{movieCount} movies" + (folders.Count==0 ? "" : $"  ·  {folders.Count} " + (folders.Count==1?"folder":"folders"));
     }

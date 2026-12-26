@@ -1,3 +1,4 @@
+using SideRow.Desktop.Localization;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 
@@ -43,7 +44,7 @@ public partial class MainWindow
     {
         if (!CanShareSubtitle)
         {
-            Notice("Cannot share a subtitle right now.");
+            Notice(T("errors.shareSubtitleBusy"));
             return;
         }
 
@@ -57,9 +58,9 @@ public partial class MainWindow
         {
             var picked = await StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = "Share subtitle file with room",
+                Title = T("menu.shareSubtitleFile"),
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("Subtitles")
+                FileTypeFilter = [new FilePickerFileType(T("mediaInfo.subtitles"))
                 {
                     Patterns = SubtitleShare.AllowedExtensions.Select(ext => "*" + ext).ToArray()
                 }]
@@ -108,7 +109,7 @@ public partial class MainWindow
             capMbps = prefs.UploadLimitMbps
         });
         if (excludePeerId == null)
-            Notice($"Sharing {shareName}…");
+            Notice(T("room.sharingSubtitle", ("name", shareName)));
     }
 
     private void HandleSubtitleTransfer(TransferStatus next)
@@ -119,7 +120,7 @@ public partial class MainWindow
                 if (!SubtitleShare.TrySanitizeFileName(next.Title, out _) || !SubtitleShare.IsValidSize(next.Total))
                 {
                     peer?.Send(new { op = "transfer", action = "cancel", peerId = next.FromPeerId });
-                    Notice("Rejected invalid shared subtitle.");
+                    Notice(T("errors.rejectedSubtitle"));
                     return;
                 }
                 var subDir = SubtitleShare.GetReceivedSubtitlesDirectory(testStorage ?? ToolPlatform.DataRoot);
@@ -130,7 +131,7 @@ public partial class MainWindow
                 catch (Exception)
                 {
                     peer?.Send(new { op = "transfer", action = "cancel", peerId = next.FromPeerId });
-                    Notice("Unable to save shared subtitle.");
+                    Notice(T("errors.sharedSubtitleSave"));
                     return;
                 }
                 subtitleTransferActive = true;
@@ -150,7 +151,7 @@ public partial class MainWindow
             case "sent":
                 subtitleTransferActive = false;
                 UpdateShareSubtitleUi();
-                Notice("Shared subtitle with room.");
+                Notice(T("room.sharedSubtitle"));
                 break;
 
             case "received":
@@ -160,11 +161,11 @@ public partial class MainWindow
                 var receivedFile = next.Files?.FirstOrDefault();
                 if (!SubtitleShare.TryValidateReceivedFile(receivedFile, dir, out var safePath))
                 {
-                    Notice("Received subtitle failed validation.");
+                    Notice(T("errors.subtitleValidationFailed"));
                     return;
                 }
                 var senderName = members.FirstOrDefault(m => m.PeerId == next.FromPeerId)?.Name
-                    ?? (host ? "Guest" : "Host");
+                    ?? T(host ? "room.guest" : "room.host");
                 if (loaded && !closed)
                 {
                     if (!sidecars.Contains(safePath, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
@@ -173,21 +174,21 @@ public partial class MainWindow
                         {
                             chooseSubs = false;
                             sidecars.Add(safePath);
-                            Notice($"Loaded subtitle from {senderName}");
+                            Notice(T("room.loadedSubtitleFrom", ("name", senderName)));
                         }
                         else
                         {
-                            Notice("Could not attach shared subtitle.");
+                            Notice(T("errors.sharedSubtitleSave"));
                         }
                     }
                     else
                     {
-                        Notice($"Loaded subtitle from {senderName}");
+                        Notice(T("room.loadedSubtitleFrom", ("name", senderName)));
                     }
                 }
                 else
                 {
-                    Notice($"Received subtitle from {senderName}");
+                    Notice(T("room.receivedSubtitleFrom", ("name", senderName)));
                 }
                 if (host && guests.Count > 1 && !string.IsNullOrEmpty(next.FromPeerId))
                     SendSubtitleFile(safePath, excludePeerId: next.FromPeerId);
@@ -209,6 +210,7 @@ public partial class MainWindow
 
     private void SetupTransfers()
     {
+        SetupTransferSection();
         DownloadButton.Click += async (_, _) =>
         {
             var id = transfer.Id;
@@ -224,19 +226,19 @@ public partial class MainWindow
                 }
                 await PickDownloadDestinationAsync(target, id);
             }
-            catch (Exception) { TransferInfo.Text = "Unable to choose this folder. Try another location."; }
+            catch (Exception) { TransferInfo.Text = T("prefs.pickFolderFailed"); }
         };
         ChangeFolderButton.Click += async (_, _) =>
         {
             try { await PickDownloadDestinationAsync(peer, transfer.Id); }
-            catch (Exception) { TransferInfo.Text = "Unable to choose this folder. Try another location."; }
+            catch (Exception) { TransferInfo.Text = T("prefs.pickFolderFailed"); }
         };
         CancelTransferButton.Click += (_, _) =>
         {
             if(embedQueue!=null && transfer.State=="preparing" && transfer.Id=="")
             {
                 peer?.Send(new {op="transfer",action="cancel"});
-                ShowTransfer(new("idle","Preparation cancelled."));
+                ShowTransfer(new("idle",T("transfer.preparationCancelled")));
             }
             else if (transfer.State == "received") ShowTransfer(new());
             else peer?.Send(new { op="transfer", action="cancel" });
@@ -282,12 +284,12 @@ public partial class MainWindow
         bool early = threshold is >0 and <100;
         EnableEarlyButton.IsVisible = active && !transfer.Sender && requestedThreshold==0;
         EnableEarlyButton.IsEnabled = transfer.State=="moving";
-        EnableEarlyButton.Content=$"Enable Early Start ({Math.Min(99,prefs.Threshold)}%)";
+        EnableEarlyButton.Content=T("transfer.enableEarlyStart", ("percent", Math.Min(99,prefs.Threshold)));
         EarlyNotice.IsVisible = active;
         StartMovieButton.IsVisible = active && early && !running;
         StartMovieButton.IsEnabled = CanStartMovie;
-        EarlyHint.Text=!early?"":holding?"Buffering":running?"Playing during download":
-            CanStartMovie?"Ready to play":$"Waiting for {threshold}% and room readiness";
+        EarlyHint.Text=!early?"":holding?T("player.buffering"):running?T("transfer.playingDuringDownload"):
+            CanStartMovie?T("transfer.readyToPlay"):T("transfer.waitingThreshold", ("percent", threshold));
         EarlyHint.IsVisible=EarlyHint.Text!="";
     }
 
@@ -296,8 +298,9 @@ public partial class MainWindow
         EndUpload();
         sentVideos.Clear();
         pendingPreview = null;
-        TransferButton.IsVisible = TransferPanel.IsVisible = false;
+        TransferCard.IsVisible = TransferPanel.IsVisible = false;
         transfer = new();
+        transferChoice = null;
         RefreshTransferContext();
     }
 
@@ -306,7 +309,7 @@ public partial class MainWindow
         if (IsSeries && !Flow(currentIndex).CanSend) return;
         if (!loaded || epoch == "" || movie.Length == 0)
         {
-            TransferInfo.Text = "Connect to a room and open the video you want to send.";
+            TransferInfo.Text = T("transfer.connectFirst");
             return;
         }
         _=StartUpload([movie],0,false,prefs.PreferredOnly,host && Group?guests.Where(x=>!Matched(x.Value)).Select(x=>x.Key).ToArray():null);
@@ -363,9 +366,9 @@ public partial class MainWindow
             if (closed || transfer!=current) return;
             OpenFiles(files);
             ShowTransfer(new());
-            TransferPanel.IsVisible = InRoom;
+            RefreshTransferSection();
         }
-        catch (Exception) { TransferInfo.Text = "Could not open the saved files. Check the download folder."; }
+        catch (Exception) { TransferInfo.Text = T("errors.savedFilesUnreadable"); }
     }
 
     private static string Bytes(long n) => n switch
@@ -383,8 +386,8 @@ public partial class MainWindow
         bool show=allowSeries && transfer.Count>0 && transfer.State is not ("idle" or "sent");
         SeasonStatus.IsVisible=show;
         SeasonStatus.Text=!show ? "" : transfer.Current>=0
-            ? $"Episode {transfer.Current+1} of {transfer.Count}"
-            : transfer.Count==1 ? "1 episode" : $"{transfer.Count} episodes";
+            ? T("transfer.episodeOf",("number",transfer.Current+1),("total",transfer.Count))
+            : transfer.Count==1 ? T("library.oneEpisode") : T("library.episodes",("count",transfer.Count));
         if (show && transfer.Current >= 0)
         {
             var index = Addition(transfer.Id, transfer.Current) is {} addition ?
@@ -412,7 +415,6 @@ public partial class MainWindow
         {
             ShowInspector(0);
             RoomPanel.IsVisible = approvalId!="";
-            TransferPanel.IsVisible = true;
             requestedThreshold = 0;
         }
         if (next.Id != transfer.Id || next.State=="incoming") enablingEarly=false;
@@ -452,36 +454,36 @@ public partial class MainWindow
         MakeProxyButton.IsVisible=idle && loaded && !string.IsNullOrEmpty(movie);
         DownloadButton.IsVisible=incoming;
         ChangeFolderButton.IsVisible=incoming && Directory.Exists(prefs.Folder);
-        DownloadButton.Content=Directory.Exists(prefs.Folder)?"Save here":"Save to…";
-        ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?DownloadOrganizer.ResolveManagedRoot(prefs.Folder):"Choose download folder");
+        DownloadButton.Content=Directory.Exists(prefs.Folder)?T("transfer.saveHere"):T("transfer.saveTo");
+        ToolTip.SetTip(DownloadButton,Directory.Exists(prefs.Folder)?DownloadOrganizer.ResolveManagedRoot(prefs.Folder):T("transfer.chooseDownloadDir"));
         PreferredSubs.IsVisible=idle;
         Options.IsVisible=idle || incoming || (next.Sender && !next.CanRelay);
         PauseTransferButton.IsVisible=state is "moving" or "paused";
-        PauseTransferButton.Content=state=="paused"?"Resume":"Pause";
+        PauseTransferButton.Content=T(state=="paused"?"transfer.resume":"player.pause");
         CancelTransferButton.IsVisible=!idle;
-        CancelTransferButton.Content=state switch {"received"=>"Done","incoming"=>"Decline",_=>"Cancel"};
+        CancelTransferButton.Content=T(state switch {"received"=>"app.done","incoming"=>"room.decline",_=>"app.cancel"});
         RelayButton.IsVisible=AlwaysRelayButton.IsVisible=next.CanRelay && !prefs.AutoAllowRelayTransfers;
         RouteBadge.IsVisible=!idle && state!="received" && next.Route is "Direct" or "Relay" or "Direct + Relay";
         RouteLabel.Text=RouteName(next.Route);
         OpenTransferButton.IsVisible=state=="received" && next.Count==0 && preview?.Id!=next.Id;
         IncludeSubs.IsVisible=idle || (incoming && next.Subs>0);
-        IncludeSubs.Content=incoming ? $"Receive subtitles ({next.Subs})" : "Include subtitles";
+        IncludeSubs.Content=incoming ? T("transfer.receiveSubs", ("count", next.Subs)) : T("transfer.includeSubs");
         UploadLimit.IsVisible=LimitLabel.IsVisible=idle || (next.Sender && !next.CanRelay);
         var pct=next.Total>0 ? 100d*next.Done/next.Total : 0;
         TransferProgress.IsIndeterminate=state is "preparing" or "checking" or "connecting";
         TransferProgress.Value=pct;
         TransferProgress.IsVisible=!idle && !incoming;
         var name=idle?MediaName:next.Title??"";
-        TransferTitle.Text=string.IsNullOrEmpty(name)?(idle?"Open a video":"Preparing…"):Display(name);
+        TransferTitle.Text=string.IsNullOrEmpty(name)?(idle?T("transfer.openVideo"):T("transfer.preparing")):Display(name);
         ToolTip.SetTip(TransferTitle,name);
         ScopePanel.IsVisible=idle && IsSeries && queue.Length>1;
         if(idle) ScopeLabel();
         var eta=next.Speed>0 ? TimeSpan.FromSeconds(Math.Min(31536000,(next.Total-next.Done)/(double)next.Speed)) : TimeSpan.Zero;
-        var estimate=next.Speed>0 ? $"{Bytes(next.Speed)}/s · {(int)eta.TotalHours:D2}:{eta.Minutes:D2}:{eta.Seconds:D2} left" : "Estimating speed…";
+        var estimate=next.Speed>0 ? T("transfer.speedLeft",("speed",Bytes(next.Speed)+"/s"),("time",$"{(int)eta.TotalHours:D2}:{eta.Minutes:D2}:{eta.Seconds:D2}")) : T("transfer.estimatingSpeed");
         TransferInfo.Text=next.CanRelay ?
-            $"Direct connection unavailable — send {Math.Max(0,next.RelayBytes ?? (next.Total-next.Done))/1048576d:0.##} MiB via encrypted relay? (Slower than direct)" :
-            state=="moving" ? $"{Bytes(next.Done)} verified · {pct:0.0}% · {estimate}" :
-            incoming?Bytes(next.Total):state=="sent"?(Group?"Group transfer finished":"Transfer complete"):next.Detail??"";
+            T("transfer.relayPrompt",("size",$"{Math.Max(0,next.RelayBytes ?? (next.Total-next.Done))/1048576d:0.##}")) :
+            state=="moving" ? Loc.Instance.Mark($"{Bytes(next.Done)} · {pct:0.0}% · {estimate}") :
+            incoming?Bytes(next.Total):state=="sent"?(Group?T("transfer.groupComplete"):T("transfer.complete")):EngineText.Translate(next.Detail);
         TransferInfo.IsVisible=!string.IsNullOrWhiteSpace(TransferInfo.Text);
         if (offerHadFocus && !OfferButton.IsVisible)
         {
@@ -511,5 +513,6 @@ public partial class MainWindow
         }
         UpdateEarlyNotice();
         UpdateShareSubtitleUi();
+        RefreshTransferSection();
     }
 }

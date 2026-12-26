@@ -1,8 +1,7 @@
 <Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:loc="using:SideRow.Desktop.Localization"
+    xmlns:loc="using:SideRow.Desktop.Localization" xmlns:app="using:SideRow.Desktop"
     x:Class="SideRow.Desktop.BatchEmbed" Title="{loc:T tools.batchEmbedTitle}" Width="960" Height="680" MinWidth="800" MinHeight="480"
     RequestedThemeVariant="Dark" Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13" WindowStartupLocation="CenterOwner">
-    <Window.Resources><Color x:Key="SystemAccentColor">#E59A38</Color></Window.Resources>
     <Window.Styles>
         <StyleInclude Source="avares://SideRow.Desktop/Tools/ToolStyles.axaml"/>
     </Window.Styles>
@@ -10,15 +9,16 @@
         <Grid Margin="20,17" RowDefinitions="*,Auto" RowSpacing="10">
             <Grid x:Name="Workspace">
                 <Grid x:Name="Edit" RowDefinitions="Auto,*,Auto" RowSpacing="14">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <TextBlock Classes="name" x:Name="FolderName" Text="Season subtitles"/>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                        <TextBlock Classes="name" x:Name="FolderName" Text="{loc:T tools.seasonSubtitles}"/>
                         <Button Grid.Column="1" x:Name="Browse" Classes="add" Content="{loc:T tools.openSeasonFolder}"/>
+                        <app:HelpLink Grid.Column="2" Topic="track-and-mux-editor"/>
                     </Grid>
                     <TabControl Grid.Row="1" x:Name="Tabs">
                         <TabItem x:Name="Matched" Header="{loc:T tools.tabMatched}">
                             <Border Classes="surface" Margin="0,10,0,0">
                                 <Grid>
-                                    <TextBlock Classes="hint" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Open a season folder to match subtitles by episode."/>
+                                    <TextBlock Classes="hint" x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Text="{loc:T tools.emptyBatch}"/>
                                     <ScrollViewer><StackPanel x:Name="Matches"/></ScrollViewer>
                                 </Grid>
                             </Border>
@@ -26,17 +26,17 @@
                         <TabItem x:Name="Missing" Header="{loc:T tools.tabUnmatched}">
                             <Border Classes="surface" Margin="0,10,0,0">
                                 <Grid>
-                                    <TextBlock Classes="hint" x:Name="NoMissing" VerticalAlignment="Center" HorizontalAlignment="Center" Text="No unmatched episodes."/>
+                                    <TextBlock Classes="hint" x:Name="NoMissing" VerticalAlignment="Center" HorizontalAlignment="Center" Text="{loc:T tools.noUnmatched}"/>
                                     <ScrollViewer><StackPanel x:Name="Skipped"/></ScrollViewer>
                                 </Grid>
                             </Border>
                         </TabItem>
                     </TabControl>
                     <Grid Grid.Row="2" x:Name="Actions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
-                        <TextBlock Classes="hint" VerticalAlignment="Center" Text="MKV copies  ·  Stream copy  ·  Soft subtitles"/>
+                        <TextBlock Classes="hint" VerticalAlignment="Center" Text="{loc:T tools.batchHint}"/>
                         <TextBlock Grid.Column="1" x:Name="Count" VerticalAlignment="Center"/>
                         <Button Grid.Column="2" x:Name="SaveCopies" Classes="primary" Content="{loc:T tools.saveCopies}" IsEnabled="False"
-                            ToolTip.Tip="Saves new copies. Cancelling keeps completed episodes."/>
+                            ToolTip.Tip="{loc:T tools.saveCopiesTip}"/>
                     </Grid>
                 </Grid>
             </Grid>
@@ -44,7 +44,7 @@
                 <SelectableTextBlock x:Name="Status" IsVisible="False" FontSize="12" TextWrapping="Wrap" Foreground="#CACACA" MaxLines="3" TextTrimming="CharacterEllipsis"/>
                 <Grid x:Name="Activity" ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="False">
                     <ProgressBar x:Name="Bar" Height="5" VerticalAlignment="Center" Foreground="#E59A38"/>
-                    <Button Grid.Column="1" x:Name="StopJob" Content="Cancel"/>
+                    <Button Grid.Column="1" x:Name="StopJob" Content="{loc:T app.cancel}"/>
                 </Grid>
             </StackPanel>
         </Grid>

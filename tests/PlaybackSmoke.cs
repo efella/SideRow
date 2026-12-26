@@ -224,9 +224,9 @@ public partial class MainWindow
                     var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(video)));
                     var local=new ReceivedStorage(Path.Combine(root,"records"));
                     local.Register(video,[new(video,hash,3),new(Path.GetFullPath("tests/fixtures/sample.mkv"),hash,3)]);
-                    if(!local.Summary().StartsWith("1 registered") || !local.Summary().Contains("3 B")) throw new Exception("Storage registry");
+                    if(!local.Summary().Any || !local.Summary().Text.StartsWith("Files: 1 ") || !local.Summary().Text.Contains("3 B")) throw new Exception("Storage registry");
                     File.WriteAllBytes(video,[3,2,1]);
-                    if(!(await local.RemoveWatchedAsync(this,_=>true,_=>false)).StartsWith("No watched") || !File.Exists(video))
+                    if(await local.RemoveWatchedAsync(this,_=>true,_=>false)!=T("prefs.nothingWatched") || !File.Exists(video))
                         throw new Exception("Changed files must not be deleted");
                     File.AppendAllText(log,"Received storage and tamper protection OK\n");
                 }
@@ -248,7 +248,7 @@ public partial class MainWindow
                 if(legacy is not {Capacity:8,UploadStreams:3,HostOnly:false} || string.IsNullOrWhiteSpace(legacy.DisplayName))
                     throw new Exception("Legacy room defaults");
                 var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,false);
-                if(dialog.SeriesTab.IsVisible) throw new Exception("series preferences in movie mode");
+                if(dialog.Sections.Items.Count!=8 || !dialog.UpNextCard.IsVisible) throw new Exception("Preferences pages");
                 dialog.Show(this);
                 await Task.Delay(200);
                 Capture("preferences",dialog.Content as Avalonia.Controls.Control);

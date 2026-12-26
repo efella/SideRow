@@ -99,8 +99,9 @@ public partial class MainWindow
         Choices(AspectMenu,ratios,i=>{aspect=i==0?null:ratios[i];ApplyFraming();});
         Choices(CropMenu,CropPresets.Select(p=>p.Label).ToArray(),i=>SelectCropPreset(i,userInitiated:true));
         AutoCropMenu.Click+=(_,_)=>_ = RunAutoCropAsync(manual:true);
-        Choices(ZoomMenu,["Fit window","50%","100%","150%","200%"],i=>{scale=i*.5f;ApplyFraming();});
-        var presets=new List<string>{"Off",DialogueBoostPresetName};
+        Choices(ZoomMenu,[T("menu.fitWindow"),"50%","100%","150%","200%"],i=>{scale=i*.5f;ApplyFraming();});
+        var presets=equalizerNames;
+        presets.AddRange(["Off",DialogueBoostPresetName]);
         using var catalog=new Equalizer();
         for(uint i=0;i<catalog.PresetCount;i++) presets.Add(catalog.PresetName(i)??$"Preset {i+1}");
         Choices(Equalizers,presets,i=>{
@@ -112,6 +113,16 @@ public partial class MainWindow
         });
         RestoreEqualizerPreference();
         SyncDialogueBoostUi();
+        LocalizeMenus();
+    }
+
+    /// <summary>For menu entries made in code. The other entries are plain numbers.</summary>
+    private void LocalizeMenus()
+    {
+        foreach(var menu in new[]{AspectMenu,CropMenu}) ((MenuItem)menu.Items[0]!).Header=T("menu.default");
+        ((MenuItem)ZoomMenu.Items[0]!).Header=T("menu.fitWindow");
+        foreach(var menu in new[]{SubtitleTiming,AudioTiming})
+            foreach(var (item,key) in menu.Items.OfType<MenuItem>().Zip(["menu.msEarlier","menu.msLater","menu.resetDelay"])) item.Header=T(key);
     }
 
     private static void Choices(MenuItem parent,IReadOnlyList<string> labels,Action<int> select)
@@ -130,7 +141,7 @@ public partial class MainWindow
     {
         foreach(var delta in new[]{-50,50,0})
         {
-            var item=new MenuItem{Header=delta switch {-50=>"50 ms earlier",50=>"50 ms later",_=>"Reset delay"}};
+            var item=new MenuItem{Header=delta switch {-50=>T("menu.msEarlier"),50=>T("menu.msLater"),_=>T("menu.resetDelay")}};
             if(delta!=0) item.InputGesture=KeyGesture.Parse(delta<0?earlier:later);
             item.Click+=(_,_)=>Delay(subtitles,delta);
             parent.Items.Add(item);
@@ -142,7 +153,7 @@ public partial class MainWindow
         var current=(subtitles?player.SpuDelay:player.AudioDelay)/1000;
         var ms=delta==0?0:Math.Clamp(current+delta,-600000,600000);
         bool applied=subtitles?player.SetSpuDelay(ms*1000):player.SetAudioDelay(ms*1000);
-        Notice(applied ? $"{(subtitles?"Subtitle":"Audio")} delay {ms:+0;-0;0} ms" : "Delay unavailable for this track.");
+        Notice(applied ? T(subtitles?"player.subtitleDelayValue":"player.audioDelayValue",("ms",$"{ms:+0;-0;0}")) : T("errors.delayUnavailable"));
     }
 
     private void Notice(string text)

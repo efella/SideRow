@@ -74,7 +74,6 @@ public partial class MainWindow
         try
         {
             ReleasePreview();
-            openedFromLibrary = false;
             LoadVideo(media.StreamUrl, [], remoteUrl: media);
             if (!broadcastRoom) return;
 

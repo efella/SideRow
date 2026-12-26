@@ -82,7 +82,7 @@ internal static class MediaReplacement
         {
             using var output = File.Open(job.OutputPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (PlatformFiles.Identity(job.OutputPath) != stagedId) throw new IOException("Staged video changed.");
-            progress(100, "Verifying…");
+            progress(100, T("transfer.summaryChecking"));
             await Validate(mux, job, token);
             Check();
         }

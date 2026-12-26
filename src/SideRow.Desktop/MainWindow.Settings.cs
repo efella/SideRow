@@ -1,3 +1,4 @@
+using SideRow.Desktop.Localization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -130,8 +131,8 @@ public partial class MainWindow
         PreferredSubs.IsEnabled=prefs.IncludeSubs;
         var cap = prefs.UploadLimitMbps > 0
             ? $"{prefs.UploadLimitMbps} Mbps"
-            : prefs.Limit == 0 ? "Unlimited" : $"{prefs.Limit:0.##} MiB/s";
-        OptionsSummary.Text=$"Subs {(prefs.IncludeSubs?"on":"off")} · {cap} · Early {(prefs.Early?prefs.Threshold+"%":"off")}";
+            : prefs.Limit == 0 ? T("transfer.capUnlimited") : $"{prefs.Limit:0.##} MiB/s";
+        OptionsSummary.Text=Loc.Instance.Mark($"{T("mediaInfo.subtitles")}: {T(prefs.IncludeSubs?"app.on":"app.off")} · {cap} · {T("transfer.earlyStart")}: {(prefs.Early?prefs.Threshold+"%":T("app.off"))}");
         UploadCapBadge.IsVisible = prefs.UploadLimitMbps > 0 && InRoom;
         UploadCapBadgeText.Text = prefs.UploadLimitMbps > 0 ? $"{prefs.UploadLimitMbps} Mbps" : "";
     }
@@ -151,7 +152,7 @@ public partial class MainWindow
         if((!pendingSettingsSave && !force) || !settingsEnabled || unsupportedVersion) return;
         pendingSettingsSave=false;
         try { PreferencesStore.SaveAtomic(SettingsFile,prefs); }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Unable to save preferences.");}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice(T("errors.savePrefsFailed"));}
     }
 
     private void SaveSettings(AppPreferences value)
@@ -162,7 +163,7 @@ public partial class MainWindow
         pendingSettingsSave=false;
         if(!settingsEnabled || unsupportedVersion) return;
         try { PreferencesStore.SaveAtomic(SettingsFile,prefs); }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice("Unable to save preferences.");}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice(T("errors.savePrefsFailed"));}
     }
 
     private async Task Settings(bool tools=false, bool openSubtitlesTab=false)
@@ -187,6 +188,7 @@ public partial class MainWindow
             var subsEnabled = subsListChanged
                 ? !(updated.Subtitles.Length > 0 && updated.Subtitles[0] == "off")
                 : prefs.SubtitlesEnabled;
+            var nameChanged = prefs.DisplayName != updated.DisplayName;
             var capChanged = prefs.UploadLimitMbps != updated.UploadLimitMbps;
             var knockChanged = prefs.DefaultKnockToJoin != updated.DefaultKnockToJoin;
             var timelineChanged = prefs.DefaultTimelineOnly != updated.DefaultTimelineOnly;
@@ -215,6 +217,8 @@ public partial class MainWindow
                 timelineOnly = prefs.DefaultTimelineOnly;
                 peer.SetTimelineOnly(timelineOnly);
             }
+            if (nameChanged) AnnounceDisplayName();
+            RoomNameBox.Text = prefs.DisplayName;
             SyncRoomOptionsUi();
             Localization.Loc.Instance.SetLanguage(updated.UiLanguage);
             RefreshUpdateBanner();
@@ -258,7 +262,7 @@ public partial class MainWindow
         style=style with {Percent=percent,RelativeSize=16};
         ScheduleSaveSettings(prefs with {Style=style});
         if(loaded) reloadAt=Now+350;
-        Notice($"Subtitle size · {percent}%");
+        Notice(T("player.subtitleSizeValue", ("percent", percent)));
         if(loaded) noticeMotion.Show(2400);
     }
 
@@ -311,7 +315,7 @@ public partial class MainWindow
             if(wasRunning && scheduled==null && !holding && !holdRequested) player.SetPause(false);
             settle=Now+800;
         }
-        catch(Exception) { if(peer!=null) PauseRoom(); Notice("Could not reload subtitle style. Reopen this file."); }
+        catch(Exception) { if(peer!=null) PauseRoom(); Notice(T("errors.styleReload")); }
         finally { FinishReload(generation); }
     }
 

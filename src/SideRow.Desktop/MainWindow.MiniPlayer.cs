@@ -154,8 +154,8 @@ public partial class MainWindow
         }
 
         Topmost = true;
-        TopMenu.Header = "Disable always on top";
-        MiniPlayerMenu.Header = "Exit mini-player";
+        TopMenu.Header = T("menu.disableAlwaysOnTop");
+        MiniPlayerMenu.Header = T("menu.exitMiniPlayer");
         miniControlsUntil = Now + 2500;
         UpdateMiniBarControls();
         MiniBar.IsVisible = true;
@@ -178,7 +178,7 @@ public partial class MainWindow
         if (snap is { } s)
         {
             Topmost = s.Topmost;
-            TopMenu.Header = Topmost ? "Disable always on top" : "Always on top";
+            TopMenu.Header = Topmost ? T("menu.disableAlwaysOnTop") : T("menu.alwaysOnTop");
             minimal = s.Minimal;
             Inspector.IsVisible = s.InspectorVisible;
             Width = Math.Max(MinWidth, s.Width);
@@ -190,12 +190,12 @@ public partial class MainWindow
         else
         {
             Topmost = false;
-            TopMenu.Header = "Always on top";
+            TopMenu.Header = T("menu.alwaysOnTop");
             minimal = false;
         }
 
         Header.IsVisible = !minimal;
-        MiniPlayerMenu.Header = "Mini-player";
+        MiniPlayerMenu.Header = T("menu.miniPlayer");
         RefreshUpdateBanner();
         RefreshDiscordBanner();
         RefreshReadyCheckBanner();

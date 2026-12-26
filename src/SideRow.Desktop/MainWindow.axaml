@@ -12,15 +12,23 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="/PlayerIcons.axaml" />
             </ResourceDictionary.MergedDictionaries>
-            <Color x:Key="SystemAccentColor">#E59A38</Color>
             <SolidColorBrush x:Key="SliderTrackValueFill" Color="#E59A38"/>
             <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFC276"/>
             <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#E59A38"/>
             <SolidColorBrush x:Key="SliderTrackFill" Color="#51555B"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#232326"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#2A2A2E"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#26262A"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#303036"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#3A3A41"/>
+            <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#303036"/>
+            <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1F1F22"/>
+            <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#303036"/>
         </ResourceDictionary>
     </Window.Resources>
     
     <Window.Styles>
+        <StyleInclude Source="avares://SideRow.Desktop/LevelSliderStyles.axaml"/>
         <Style Selector="Button">
             <Setter Property="Background" Value="#262626"/>
             <Setter Property="Foreground" Value="#ECECEC"/>
@@ -149,6 +157,31 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#232326"/>
+            <Setter Property="BorderBrush" Value="#303036"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.cardtitle">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.fieldlabel">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector=":is(TextBlock).code">
+            <Setter Property="FontFamily" Value="Consolas, Menlo, monospace"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="19"/>
+        </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="MaxWidth" Value="320"/>
+        </Style>
         <Style Selector="TextBlock.mono">
             <Setter Property="FontFamily" Value="Consolas, Menlo, monospace"/>
             <Setter Property="FontSize" Value="12"/>
@@ -193,12 +226,20 @@
     </Window.Styles>
     <Grid RowDefinitions="Auto,Auto,*,Auto" Background="#1E1E1E">
       <Border x:Name="Header" BorderBrush="#383838" BorderThickness="0,0,0,1" Height="32">
-        <Grid ColumnDefinitions="Auto,*,Auto" Margin="5,0,0,0">
-            <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="5,0,0,0">
+            <Button x:Name="LibraryHeaderButton" CornerRadius="3" Padding="8,2" Height="24" Margin="1,0,5,0" VerticalAlignment="Center"
+                    Focusable="False" IsVisible="False" ToolTip.Tip="{loc:T app.returnToLibraryTooltip}" AutomationProperties.Name="{loc:T app.returnToLibraryTooltip}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Data="M5,0 L0,4.5 L5,9" Stroke="#E59A38" StrokeThickness="1.6" Width="6" Height="10" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:T app.returnToLibrary}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Menu Grid.Column="1" x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center">
                 <MenuItem Header="{loc:T menu.media}">
                     <MenuItem x:Name="OpenButton" Header="{loc:T menu.openFile}" InputGesture="Ctrl+O"/>
                     <MenuItem x:Name="OpenFolderButton" Header="{loc:T menu.openFolder}" InputGesture="Ctrl+Shift+O"/>
                     <MenuItem x:Name="OpenUrlButton" Header="{loc:T menu.openUrl}" InputGesture="Ctrl+U"/>
+                    <MenuItem x:Name="LibraryMenu" Header="{loc:T app.returnToLibraryTooltip}" IsEnabled="False"/>
                     <Separator/>
                     <MenuItem x:Name="QuitMenu" Header="{loc:T menu.exit}" InputGesture="Alt+F4"/>
                 </MenuItem>
@@ -269,30 +310,26 @@
                     <MenuItem x:Name="MiniPlayerMenu" Header="{loc:T menu.miniPlayer}" InputGesture="Shift+T" IsEnabled="False"/>
                 </MenuItem>
             </Menu>
-            <Border Grid.Column="1" x:Name="DragArea" Background="Transparent">
+            <Border Grid.Column="2" x:Name="DragArea" Background="Transparent">
                 <TextBlock x:Name="WindowCaption" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="#A8A8A8"
                            VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0" IsHitTestVisible="False"/>
             </Border>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3">
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3">
                 <Button x:Name="RoomButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <Ellipse x:Name="LinkDot" Width="7" Height="7" Fill="#929292"/>
                         <TextBlock x:Name="PillText" Text="{loc:T room.watchTogether}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="LibraryHeaderButton" CornerRadius="3" Padding="9,2" Height="24" VerticalAlignment="Center"
-                        Focusable="False" IsVisible="False" ToolTip.Tip="Return to Library" AutomationProperties.Name="Return to Library">
-                    <TextBlock Classes="mono" Text="Library" VerticalAlignment="Center"/>
-                </Button>
-                <Button x:Name="Gear" Classes="flat" ToolTip.Tip="Preferences (Ctrl+,)" AutomationProperties.Name="Preferences">
+                <Button x:Name="Gear" Classes="flat" ToolTip.Tip="{loc:T app.preferencesTooltip}" AutomationProperties.Name="{loc:T app.preferences}">
                     <PathIcon Width="16" Height="16" Data="M10 1 H14 L15 4 17 5 20 4 22 8 20 10 V14 L22 16 20 20 17 19 15 20 14 23 H10 L9 20 7 19 4 20 2 16 4 14 V10 L2 8 4 4 7 5 9 4 Z M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 Z"/>
                 </Button>
-                <Button x:Name="InspectorToggle" Classes="flat" ToolTip.Tip="Inspector" AutomationProperties.Name="Inspector">
+                <Button x:Name="InspectorToggle" Classes="flat" ToolTip.Tip="{loc:T app.sidePanel}" AutomationProperties.Name="{loc:T app.sidePanel}">
                     <Path Stroke="#DADADA" StrokeThickness="1.3" Width="17" Height="15" Data="M1,1 H16 V14 H1 Z M11,1 V14"/>
                 </Button>
-                <Button Classes="flat" x:Name="MinWindow" Content="─" Width="37" AutomationProperties.Name="Minimize"/>
-                <Button Classes="flat" x:Name="MaxWindow" Content="□" Width="37" AutomationProperties.Name="Maximize"/>
-                <Button Classes="flat" x:Name="CloseWindow" Content="✕" Width="37" AutomationProperties.Name="Close"/>
+                <Button Classes="flat" x:Name="MinWindow" Content="─" Width="37" AutomationProperties.Name="{loc:T app.minimize}"/>
+                <Button Classes="flat" x:Name="MaxWindow" Content="□" Width="37" AutomationProperties.Name="{loc:T app.maximize}"/>
+                <Button Classes="flat" x:Name="CloseWindow" Content="✕" Width="37" AutomationProperties.Name="{loc:T app.close}"/>
             </StackPanel>
         </Grid>
       </Border>
@@ -305,10 +342,10 @@
               <ProgressBar x:Name="UpdateProgress" IsVisible="False" Minimum="0" Maximum="100" Height="3" Margin="0,4,0,0" Foreground="#E59A38" Background="#3E362C"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Button x:Name="UpdatePrimaryButton" Content="Update now" Classes="primary"/>
-              <Button x:Name="UpdateNotesButton" Content="Release notes" Classes="ghost"/>
-              <Button x:Name="UpdateCancelButton" Content="Cancel" Classes="ghost" IsVisible="False"/>
-              <Button x:Name="DismissUpdate" Content="Dismiss" Classes="ghost"/>
+              <Button x:Name="UpdatePrimaryButton" Content="{loc:T updater.updateNow}" Classes="primary"/>
+              <Button x:Name="UpdateNotesButton" Content="{loc:T updater.releaseNotes}" Classes="ghost"/>
+              <Button x:Name="UpdateCancelButton" Content="{loc:T app.cancel}" Classes="ghost" IsVisible="False"/>
+              <Button x:Name="DismissUpdate" Content="{loc:T app.dismiss}" Classes="ghost"/>
             </StackPanel>
           </Grid>
         </Border>
@@ -323,10 +360,10 @@
         </Border>
         <Border x:Name="ReadyCheckBanner" IsVisible="False" Background="#292620" BorderBrush="#59E59A38" BorderThickness="0,0,0,1" Padding="14,7">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock x:Name="ReadyCheckBannerMessage" Text="Host started a ready check" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="ReadyCheckBannerMessage" Text="{loc:T room.readyCheckPrompt}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Button x:Name="ReadyCheckBannerReady" Content="Ready" Classes="primary" Focusable="False"/>
-              <Button x:Name="ReadyCheckBannerNotYet" Content="Not yet" Classes="ghost" Focusable="False"/>
+              <Button x:Name="ReadyCheckBannerReady" Content="{loc:T room.ready}" Classes="primary" Focusable="False"/>
+              <Button x:Name="ReadyCheckBannerNotYet" Content="{loc:T room.notYet}" Classes="ghost" Focusable="False"/>
             </StackPanel>
           </Grid>
         </Border>
@@ -338,7 +375,7 @@
                     <StackPanel x:Name="Feedback" IsVisible="False" IsHitTestVisible="False"
                                 HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                         <Border Background="#B0101216" CornerRadius="36" Width="72" Height="72" HorizontalAlignment="Center">
-                            <Viewbox Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path x:Name="ActionIcon" Fill="White" Stretch="None"/></Canvas></Viewbox>
+                            <Viewbox Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"><Canvas Width="24" Height="24"><Path FlowDirection="LeftToRight" x:Name="ActionIcon" Fill="White" Stretch="None"/></Canvas></Viewbox>
                         </Border>
                         <Border Background="#A0101216" CornerRadius="5" Padding="12,4" HorizontalAlignment="Center">
                             <TextBlock x:Name="ActionText" FontSize="23" Foreground="White" TextAlignment="Center"/>
@@ -351,10 +388,10 @@
                             <ProgressBar x:Name="NextProgress" Height="2" Foreground="#E59A38" Maximum="100"/>
                             <TextBlock x:Name="NextStatus" FontSize="12" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Button x:Name="SendNext" Content="Send next episode" Focusable="False" IsVisible="False"/>
-                                <Button x:Name="NextRelay" Content="Use relay once" Focusable="False" IsVisible="False"/>
-                                <Button x:Name="NextNow" Classes="primary" Content="Play next"/>
-                                <Button x:Name="NextCancel" Content="Cancel"/>
+                                <Button x:Name="SendNext" Content="{loc:T playlist.sendNextEpisode}" Focusable="False" IsVisible="False"/>
+                                <Button x:Name="NextRelay" Content="{loc:T playlist.useRelayOnce}" Focusable="False" IsVisible="False"/>
+                                <Button x:Name="NextNow" Classes="primary" Content="{loc:T playlist.playNext}"/>
+                                <Button x:Name="NextCancel" Content="{loc:T app.cancel}"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -402,10 +439,10 @@
                     </Border>
                     <Border x:Name="ReadyCheckToast" IsVisible="False" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="14,42,14,14" Padding="12,8" Background="#F0292620" BorderBrush="#80E59A38" BorderThickness="1" CornerRadius="6" MaxWidth="360">
                         <StackPanel Spacing="8">
-                            <TextBlock x:Name="ReadyCheckToastMessage" Text="Host started a ready check" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ReadyCheckToastMessage" Text="{loc:T room.readyCheckPrompt}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                                <Button x:Name="ReadyCheckToastReady" Content="Ready" Classes="primary" Focusable="False"/>
-                                <Button x:Name="ReadyCheckToastNotYet" Content="Not yet" Classes="ghost" Focusable="False"/>
+                                <Button x:Name="ReadyCheckToastReady" Content="{loc:T room.ready}" Classes="primary" Focusable="False"/>
+                                <Button x:Name="ReadyCheckToastNotYet" Content="{loc:T room.notYet}" Classes="ghost" Focusable="False"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -416,8 +453,8 @@
                                 <StackPanel x:Name="OverlayReactionBar" Orientation="Horizontal" Spacing="2"/>
                                 <StackPanel x:Name="OverlayQuickPings" Orientation="Horizontal" Spacing="4"/>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                    <TextBox x:Name="ChatInputBox" MaxLength="240" Watermark="Message room…" FontFamily="Default" FontSize="12" Padding="7,4"/>
-                                    <Button Grid.Column="1" x:Name="ChatSendOverlayButton" Content="Send" Classes="primary" Focusable="False" Padding="10,4" FontSize="12"/>
+                                    <TextBox x:Name="ChatInputBox" MaxLength="240" Watermark="{loc:T chat.placeholder}" FontFamily="Default" FontSize="12" Padding="7,4"/>
+                                    <Button Grid.Column="1" x:Name="ChatSendOverlayButton" Content="{loc:T app.send}" Classes="primary" Focusable="False" Padding="10,4" FontSize="12"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -427,9 +464,9 @@
                             <TextBlock x:Name="WaitingTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock x:Name="WaitingStatus" TextWrapping="Wrap"/>
                             <WrapPanel>
-                                <Button x:Name="SendCurrent" Classes="primary" Margin="0,0,6,0" Content="Send this episode"/>
-                                <Button x:Name="ChooseWaiting" Margin="0,0,6,0" Content="Choose episodes…"/>
-                                <Button x:Name="DismissWaiting" Content="Dismiss"/>
+                                <Button x:Name="SendCurrent" Classes="primary" Margin="0,0,6,0" Content="{loc:T playlist.sendThisEpisode}"/>
+                                <Button x:Name="ChooseWaiting" Margin="0,0,6,0" Content="{loc:T playlist.chooseEpisodes}"/>
+                                <Button x:Name="DismissWaiting" Content="{loc:T app.dismiss}"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -439,7 +476,7 @@
                             <Grid RowDefinitions="Auto,Auto,*">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                     <TextBlock x:Name="DrawerTitle" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                    <Button Grid.Column="1" x:Name="CloseDrawer" Content="Close" Classes="flat"/>
+                                    <Button Grid.Column="1" x:Name="CloseDrawer" Content="{loc:T app.close}" Classes="flat"/>
                                 </Grid>
                                 <Border Grid.Row="1" x:Name="SeasonTabsBar" BorderBrush="#2E2E34" BorderThickness="0,0,0,1" IsVisible="False" Margin="0,0,0,10">
                                     <ScrollViewer x:Name="SeasonTabsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -452,16 +489,16 @@
                             </Grid>
                         </Border>
                     </Grid>
-                    <Button x:Name="SkipIntroButton" Classes="skip-intro" Content="Skip intro →" Focusable="False" IsVisible="False"
+                    <Button x:Name="SkipIntroButton" Classes="skip-intro" Content="{loc:T player.skipIntro}" Focusable="False" IsVisible="False"
                             VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,18,24" Cursor="Hand"/>
                     <Border x:Name="MiniBar" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
                             Background="#E6161619" BorderBrush="#40FFFFFF" BorderThickness="0,1,0,0" Padding="8,4,8,6">
                         <Grid RowDefinitions="14,Auto" RowSpacing="2">
-                            <local:SeekTrack x:Name="MiniTimeline" FlowDirection="LeftToRight" Focusable="False" Height="14" AutomationProperties.Name="Mini-player seek"/>
+                            <local:SeekTrack x:Name="MiniTimeline" FlowDirection="LeftToRight" Focusable="False" Height="14" AutomationProperties.Name="{loc:T player.seek}"/>
                             <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="5">
                                 <Button x:Name="MiniPlayButton" Focusable="False" Width="28" Height="26" Padding="0"
                                         Background="#262629" BorderBrush="#3C3C42" BorderThickness="1" CornerRadius="4"
-                                        ToolTip.Tip="Play or pause" AutomationProperties.Name="Play or pause">
+                                        ToolTip.Tip="{loc:T player.playOrPause}" AutomationProperties.Name="{loc:T player.playOrPause}">
                                     <Viewbox Width="14" Height="14">
                                         <Canvas Width="24" Height="24">
                                             <Path x:Name="MiniPlayGlyph" Data="{StaticResource PlayIcon}" Stretch="None" Fill="#E59A38"/>
@@ -470,14 +507,14 @@
                                 </Button>
                                 <Button Grid.Column="1" x:Name="MiniMuteButton" Focusable="False" Width="26" Height="26" Padding="0"
                                         Background="#262629" BorderBrush="#3C3C42" BorderThickness="1" CornerRadius="4"
-                                        ToolTip.Tip="Mute or unmute" AutomationProperties.Name="Mute or unmute">
+                                        ToolTip.Tip="{loc:T player.muteUnmute}" AutomationProperties.Name="{loc:T player.muteUnmute}">
                                     <PathIcon x:Name="MiniVolumeGlyph" Data="{StaticResource VolumeIcon}" Width="13" Height="13"/>
                                 </Button>
                                 <local:VolumeWedge Grid.Column="2" x:Name="MiniVolume" FlowDirection="LeftToRight" Focusable="False" Width="54" Height="18" Value="100"
-                                                   VerticalAlignment="Center" AutomationProperties.Name="Mini-player volume"/>
-                                <Button Grid.Column="4" x:Name="MiniExitButton" Focusable="False" Content="Exit mini"
+                                                   VerticalAlignment="Center" AutomationProperties.Name="{loc:T player.volume}"/>
+                                <Button Grid.Column="4" x:Name="MiniExitButton" Focusable="False" Content="{loc:T player.exitMini}"
                                         Classes="ghost" Padding="8,3" Height="26" FontSize="11"
-                                        ToolTip.Tip="Exit mini-player (Shift+T)" AutomationProperties.Name="Exit mini-player"/>
+                                        ToolTip.Tip="{loc:T player.exitMiniTooltip}" AutomationProperties.Name="{loc:T menu.exitMiniPlayer}"/>
                             </Grid>
                         </Grid>
                     </Border>
@@ -499,7 +536,7 @@
             </vlc:VideoView>
             <Grid x:Name="EmptyState" Background="#0B0B0D">
                 <StackPanel x:Name="EmptyHero" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
-                    <Path Fill="#E59A38" Width="31" Height="35" Stretch="Uniform" HorizontalAlignment="Center" Data="{StaticResource PlayIcon}"/>
+                    <Path FlowDirection="LeftToRight" Fill="#E59A38" Width="31" Height="35" Stretch="Uniform" HorizontalAlignment="Center" Data="{StaticResource PlayIcon}"/>
                     <TextBlock HorizontalAlignment="Center" Text="SideRow" FontWeight="SemiBold" FontSize="21"/>
                     <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                         <Button x:Name="WelcomeButton" Content="{loc:T app.openFile}" ToolTip.Tip="Ctrl+O"/>
@@ -514,47 +551,47 @@
                     <Border Background="#141416" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,0,18,0">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="46">
                             <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Bottom">
-                                <Button x:Name="FilterAll" Content="All" Classes="libtab active"/>
-                                <Button x:Name="FilterSeries" Content="Series" Classes="libtab"/>
-                                <Button x:Name="FilterMovies" Content="Movies" Classes="libtab"/>
-                                <Button x:Name="FilterDownloads" Content="Downloads" Classes="libtab"/>
+                                <Button x:Name="FilterAll" Content="{loc:T library.filterAll}" Classes="libtab active"/>
+                                <Button x:Name="FilterSeries" Content="{loc:T library.filterSeries}" Classes="libtab"/>
+                                <Button x:Name="FilterMovies" Content="{loc:T library.filterMovies}" Classes="libtab"/>
+                                <Button x:Name="FilterDownloads" Content="{loc:T library.filterDownloads}" Classes="libtab"/>
                             </StackPanel>
-                            <TextBox Grid.Column="1" x:Name="LibrarySearchBox" IsVisible="False" Watermark="Filter library…"
+                            <TextBox Grid.Column="1" x:Name="LibrarySearchBox" IsVisible="False" Watermark="{loc:T library.filterWatermark}"
                                      MinWidth="120" MaxWidth="220" Height="28" FontFamily="Default" FontSize="12" Padding="8,4"
                                      CornerRadius="4" Background="#1C1C20" BorderBrush="#2E2E34"
-                                     VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="Filter library"/>
+                                     VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="{loc:T library.filterWatermark}"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <Button x:Name="LibRefreshButton" Classes="ghost" ToolTip.Tip="Refresh library">
+                                <Button x:Name="LibRefreshButton" Classes="ghost" ToolTip.Tip="{loc:T library.refreshTip}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <PathIcon Data="{StaticResource SyncIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
-                                        <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:T app.refresh}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="LibFoldersButton" Classes="ghost" ToolTip.Tip="Manage library folders">
+                                <Button x:Name="LibFoldersButton" Classes="ghost" ToolTip.Tip="{loc:T library.foldersTip}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <PathIcon Data="{StaticResource FolderIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
-                                        <TextBlock Text="Folders…" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{loc:T library.folders}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <Border Width="1" Height="18" Background="#2E2E34" Margin="2,0" VerticalAlignment="Center"/>
-                                <Button x:Name="LibOpenFileButton" Content="Open file" Classes="toolbar" ToolTip.Tip="Ctrl+O"/>
-                                <Button x:Name="LibOpenFolderButton" Content="Open folder" Classes="toolbar" ToolTip.Tip="Ctrl+Shift+O"/>
+                                <Button x:Name="LibOpenFileButton" Content="{loc:T app.openFile}" Classes="toolbar" ToolTip.Tip="Ctrl+O"/>
+                                <Button x:Name="LibOpenFolderButton" Content="{loc:T app.openFolder}" Classes="toolbar" ToolTip.Tip="Ctrl+Shift+O"/>
                                 <Button x:Name="LibOpenUrlButton" Content="{loc:T app.openUrl}" Classes="toolbar" ToolTip.Tip="Ctrl+U"/>
-                                <Button x:Name="LibAddFolderButton" Content="+ Add folder" Classes="toolbar"/>
-                                <Button x:Name="LibRoomButton" Content="Create or join room" Classes="primary"/>
+                                <Button x:Name="LibAddFolderButton" Content="{loc:T library.addFolder}" Classes="toolbar"/>
+                                <Button x:Name="LibRoomButton" Content="{loc:T app.createOrJoinRoom}" Classes="primary"/>
                             </StackPanel>
                         </Grid>
                     </Border>
                     <ScrollViewer Grid.Row="1">
                         <StackPanel Spacing="6">
                             <StackPanel x:Name="ContinueSection" IsVisible="False" Margin="20,16,20,2" Spacing="10">
-                                <TextBlock Text="Continue Watching" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Text="{loc:T app.continueWatching}" FontSize="15" FontWeight="SemiBold"/>
                                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                     <StackPanel x:Name="ContinueRow" Orientation="Horizontal" Spacing="12"/>
                                 </ScrollViewer>
                             </StackPanel>
                             <StackPanel Margin="20,16,20,24" Spacing="12">
-                                <TextBlock Text="Your Library" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Text="{loc:T app.yourLibrary}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <WrapPanel x:Name="LibraryGrid" Orientation="Horizontal"/>
                                 <TextBlock x:Name="LibraryEmptyFilter" IsVisible="False" Classes="caption" Margin="0,10,0,0"/>
                             </StackPanel>
@@ -564,11 +601,11 @@
                 <Grid x:Name="SeriesDetailView" IsVisible="False" RowDefinitions="Auto,*" Background="#0B0B0D">
                     <Border x:Name="SeriesDetailTopBar" Background="#141416" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,0,18,0">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="46">
-                            <Button x:Name="SeriesBackButton" Classes="ghost" VerticalAlignment="Center" Padding="10,5" Content="← Back to Library"/>
-                            <Button Grid.Column="2" x:Name="SeriesRefreshButton" Classes="ghost" VerticalAlignment="Center" ToolTip.Tip="Refresh series">
+                            <Button x:Name="SeriesBackButton" Classes="ghost" VerticalAlignment="Center" Padding="10,5" Content="{loc:T app.backToLibrary}"/>
+                            <Button Grid.Column="2" x:Name="SeriesRefreshButton" Classes="ghost" VerticalAlignment="Center" ToolTip.Tip="{loc:T app.refresh}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon Data="{StaticResource SyncIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
-                                    <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{loc:T app.refresh}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -579,7 +616,7 @@
                                 <Border Width="248" Height="140" CornerRadius="6" ClipToBounds="True"
                                         Background="#121215" BorderBrush="#2D2D32" BorderThickness="1">
                                     <Grid>
-                                        <Path x:Name="SeriesArtworkPlaceholder" Data="{StaticResource PlayIcon}" Fill="#E59A38"
+                                        <Path FlowDirection="LeftToRight" x:Name="SeriesArtworkPlaceholder" Data="{StaticResource PlayIcon}" Fill="#E59A38"
                                               Width="24" Height="26" Stretch="Uniform" Opacity="0.55"
                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Image x:Name="SeriesArtworkImage" Stretch="UniformToFill"/>
@@ -595,7 +632,7 @@
                                                 Background="#88101014" BorderBrush="#2BFFFFFF" BorderThickness="1"
                                                 CornerRadius="4" Padding="6,2" Margin="8"
                                                 HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False">
-                                            <TextBlock Text="Downloaded" FontSize="10" FontWeight="Medium" Foreground="#E6E9EE"/>
+                                            <TextBlock Text="{loc:T app.downloaded}" FontSize="10" FontWeight="Medium" Foreground="#E6E9EE"/>
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -605,7 +642,7 @@
                                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                                         <Button x:Name="SeriesPrimaryButton" Classes="primary" Padding="14,7">
                                             <StackPanel Orientation="Horizontal" Spacing="7">
-                                                <Path Data="{StaticResource PlayIcon}" Fill="#111111" Width="11" Height="13"
+                                                <Path FlowDirection="LeftToRight" Data="{StaticResource PlayIcon}" Fill="#111111" Width="11" Height="13"
                                                       Stretch="Uniform" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="SeriesPrimaryLabel" VerticalAlignment="Center"/>
                                             </StackPanel>
@@ -613,11 +650,11 @@
                                         <Button x:Name="SeriesOpenFolderButton" Classes="ghost" Padding="10,7">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <PathIcon Data="{StaticResource FolderIcon}" Width="12" Height="12" Foreground="#B4BAC2"/>
-                                                <TextBlock x:Name="SeriesOpenFolderLabel" Text="Open folder" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="SeriesOpenFolderLabel" Text="{loc:T app.openFolder}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                         <Button x:Name="SeriesMoreButton" Classes="ghost" Content="⋯" Width="34" Padding="0,5"
-                                                FontSize="14" ToolTip.Tip="More show actions"/>
+                                                FontSize="14" ToolTip.Tip="{loc:T library.moreActions}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -640,112 +677,233 @@
           <TabControl x:Name="Pages" Padding="0" Background="Transparent">
             <TabItem Header="{loc:T player.tabRoomTransfer}">
               <ScrollViewer x:Name="RoomInspectorScroll">
-                <StackPanel Margin="14,12" Spacing="10">
-                    <TextBlock x:Name="RoomStatus" Classes="caption" Text="{loc:T room.privateRoom}"/>
-                    <TextBlock x:Name="DhtStatusText" Classes="caption" IsVisible="False" FontSize="11"/>
-                    <Border x:Name="SecurityAlertBanner" IsVisible="False" Background="#3B2120" BorderBrush="#8A3D38" BorderThickness="1" CornerRadius="4" Padding="8,6">
-                        <TextBlock x:Name="SecurityAlertText" FontSize="11" Foreground="#FFD2CE" TextWrapping="Wrap"/>
-                    </Border>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                        <TextBlock x:Name="HashStatus" FontWeight="SemiBold"/>
-                        <TextBlock Grid.Column="1" x:Name="PeerMetrics" Classes="mono caption" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                    </Grid>
-                    <WrapPanel>
-                        <Button x:Name="CopyInviteButton" Content="{loc:T room.copyCode}" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="RotateCodeButton" Content="{loc:T room.rotateCode}" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="LockRoomButton" Content="{loc:T room.lockRoom}" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="LeaveRoomButton" Content="{loc:T room.leave}" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="SyncButton" Content="{loc:T room.syncNow}" IsVisible="False" Margin="0,0,5,5"/>
-                    </WrapPanel>
-                    <Expander x:Name="DirectFallbackExpander" Header="{loc:T room.directFallback}" HorizontalAlignment="Stretch" IsVisible="False">
-                        <StackPanel Spacing="6">
-                            <TextBox x:Name="DirectCodeBox" FlowDirection="LeftToRight" IsReadOnly="True" FontSize="11" AutomationProperties.Name="Direct invite code"/>
-                            <Button x:Name="CopyDirectCodeButton" Content="{loc:T room.copyDirectCode}" HorizontalAlignment="Left"/>
-                        </StackPanel>
-                    </Expander>
-                    <WrapPanel x:Name="RoomActionRow" IsVisible="False">
-                        <Button x:Name="ReadyCheckButton" Content="Ready check" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
-                        <Button x:Name="ShareSubtitleButton" Content="Share subtitle" ToolTip.Tip="Share the active subtitle file with the room" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
-                    </WrapPanel>
-                    <Border x:Name="ReadyCheckStatusBox" IsVisible="False" Background="#292620" BorderBrush="#55E59A38" BorderThickness="1" CornerRadius="4" Padding="8,6">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBlock x:Name="ReadyCheckSummaryText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <Button Grid.Column="1" x:Name="CancelReadyCheckButton" Content="Cancel" Classes="ghost" Focusable="False" Padding="7,2" FontSize="11"/>
+                <StackPanel Margin="12" Spacing="10">
+                    <Border Classes="card">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="cardtitle" Text="{loc:T room.watchTogether}"/>
+                            <local:HelpLink Grid.Column="1" x:Name="RoomsHelpButton" Topic="rooms-and-codes"/>
                         </Grid>
+                        <TextBlock x:Name="RoomStatus" Classes="caption" Text="{loc:T room.privateRoom}"/>
+                        <TextBlock x:Name="DhtStatusText" Classes="caption" IsVisible="False" FontSize="11"/>
+                        <Border x:Name="SecurityAlertBanner" IsVisible="False" Background="#3B2120" BorderBrush="#8A3D38" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                            <TextBlock x:Name="SecurityAlertText" FontSize="11" Foreground="#FFD2CE" TextWrapping="Wrap"/>
+                        </Border>
+                        <Grid x:Name="ConnectionRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="False">
+                            <TextBlock x:Name="HashStatus" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="1" x:Name="PeerMetrics" Classes="caption" TextWrapping="NoWrap" VerticalAlignment="Center" ToolTip.Tip="{loc:T room.metricsTip}"/>
+                            <local:HelpLink Grid.Column="2" x:Name="RelayHelpButton" Topic="direct-vs-relay"/>
+                        </Grid>
+                        <WrapPanel x:Name="RoomButtons">
+                            <Button x:Name="CopyInviteButton" Content="{loc:T room.copyCode}" ToolTip.Tip="{loc:T room.copyCodeTip}" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="RotateCodeButton" Content="{loc:T room.rotateCode}" ToolTip.Tip="{loc:T room.rotateCodeTip}" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="LockRoomButton" Content="{loc:T room.lockRoom}" ToolTip.Tip="{loc:T room.lockRoomTip}" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="SyncButton" Content="{loc:T room.syncNow}" ToolTip.Tip="{loc:T room.syncNowTip}" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="LeaveRoomButton" Content="{loc:T room.leave}" IsVisible="False" Margin="0,0,5,5"/>
+                        </WrapPanel>
+                        <WrapPanel x:Name="RoomActionRow" IsVisible="False">
+                            <Button x:Name="ReadyCheckButton" Content="{loc:T room.readyCheck}" ToolTip.Tip="{loc:T room.readyCheckTip}" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
+                            <Button x:Name="ShareSubtitleButton" Content="{loc:T room.shareSubtitle}" ToolTip.Tip="{loc:T room.shareSubtitleTooltip}" Focusable="False" IsVisible="False" Margin="0,0,5,5"/>
+                        </WrapPanel>
+                        <Border x:Name="ReadyCheckStatusBox" IsVisible="False" Background="#292620" BorderBrush="#55E59A38" BorderThickness="1" CornerRadius="4" Padding="8,6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock x:Name="ReadyCheckSummaryText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <Button Grid.Column="1" x:Name="CancelReadyCheckButton" Content="{loc:T app.cancel}" Classes="ghost" Focusable="False" Padding="7,2" FontSize="11"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="DiscordRoomNote" Classes="caption" IsVisible="False"/>
+                        <Expander x:Name="DirectFallbackExpander" Header="{loc:T room.directFallback}" ToolTip.Tip="{loc:T room.directFallbackTip}" HorizontalAlignment="Stretch" IsVisible="False">
+                            <StackPanel Spacing="6">
+                                <TextBox x:Name="DirectCodeBox" FlowDirection="LeftToRight" IsReadOnly="True" FontSize="11" AutomationProperties.Name="{loc:T room.directFallback}"/>
+                                <Button x:Name="CopyDirectCodeButton" Content="{loc:T room.copyDirectCode}" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Expander>
+                      </StackPanel>
                     </Border>
-                    <TextBlock x:Name="DiscordRoomNote" Classes="caption" IsVisible="False"/>
-                    <Expander x:Name="Participants" Header="Participants" HorizontalAlignment="Stretch" IsVisible="False">
-                        <StackPanel Spacing="6">
-                            <ToggleSwitch x:Name="Permissions" OnContent="{loc:T room.hostOnly}" OffContent="{loc:T room.everyoneCanControl}" AutomationProperties.Name="Playback permissions"/>
-                            <TextBlock x:Name="TimelineOnlyBadge" Classes="caption" Foreground="#E59A38" FontSize="11" Text="{loc:T room.timelineOnlyActive}" IsVisible="False"/>
-                            <StackPanel x:Name="MemberRows" Spacing="6"/>
+                    <Border Classes="card" IsVisible="{Binding #RoomPanel.IsVisible}">
+                      <StackPanel x:Name="RoomPanel" Spacing="10">
+                        <StackPanel x:Name="NameSection" Spacing="5">
+                            <TextBlock Classes="fieldlabel" Text="{loc:T room.yourName}"/>
+                            <TextBox x:Name="RoomNameBox" FontFamily="Default" MaxLength="32" AutomationProperties.Name="{loc:T room.yourName}"/>
+                            <TextBlock Classes="caption" FontSize="11" Text="{loc:T room.yourNameHint}"/>
                         </StackPanel>
-                    </Expander>
-                    <TextBlock x:Name="BandwidthTip" Classes="caption" IsVisible="False" Text="Several guests are downloading. Lower the upload limit if playback stutters."/>
-                    <StackPanel x:Name="RoomPanel" Spacing="8">
-                        <StackPanel x:Name="JoinSection" Spacing="6">
-                            <TextBox x:Name="InviteBox" FlowDirection="LeftToRight" Watermark="{loc:T room.inviteWatermark}" AutomationProperties.Name="Invite code"/>
-                            <Button x:Name="JoinRoomButton" Content="{loc:T room.joinRoom}" HorizontalAlignment="Stretch"/>
-                        </StackPanel>
-                        <StackPanel x:Name="HostSection" Spacing="8">
-                            <Border Height="1" Background="#323238" Margin="0,2"/>
+                        <StackPanel x:Name="HostSection" Spacing="6">
                             <Button x:Name="CreateRoomButton" Content="{loc:T room.createRoom}" Classes="primary" HorizontalAlignment="Stretch"/>
-                            <StackPanel x:Name="RoomOptionsPanel" Spacing="4">
-                                <CheckBox x:Name="KnockToJoinToggle">
+                            <StackPanel x:Name="RoomOptionsPanel" Spacing="0">
+                                <CheckBox x:Name="KnockToJoinToggle" ToolTip.Tip="{loc:T room.knockToJoinTip}">
                                     <TextBlock Text="{loc:T room.knockToJoin}" TextWrapping="Wrap"/>
                                 </CheckBox>
                                 <CheckBox x:Name="TimelineOnlyToggle" ToolTip.Tip="{loc:T room.timelineOnlyTooltip}">
                                     <TextBlock Text="{loc:T room.timelineOnly}" TextWrapping="Wrap"/>
                                 </CheckBox>
                             </StackPanel>
+                            <Border Height="1" Background="#34343B" Margin="0,2,0,4"/>
                         </StackPanel>
+                        <Grid x:Name="JoinSection" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox x:Name="InviteBox" FlowDirection="LeftToRight" Classes="translatedhint" Watermark="{loc:T room.inviteWatermark}" AutomationProperties.Name="{loc:T room.inviteWatermark}"/>
+                            <Button Grid.Column="1" x:Name="JoinRoomButton" Content="{loc:T room.joinRoom}" VerticalAlignment="Stretch"/>
+                        </Grid>
                         <WrapPanel x:Name="RoomPromptActions" IsVisible="False">
                             <Button x:Name="DeclineButton" Content="{loc:T room.decline}" IsVisible="False" Margin="0,0,6,0"/>
                             <Button x:Name="AcceptButton" Content="{loc:T room.accept}" IsVisible="False" Classes="primary"/>
                             <Button x:Name="AutoPortButton" Content="{loc:T room.autoPort}" IsVisible="False" Classes="primary" Margin="0,6,0,0"/>
                         </WrapPanel>
-                        <TextBlock x:Name="RoomHelp" Classes="caption"/>
-                    </StackPanel>
-                    <WrapPanel>
-                        <Button x:Name="RoomsHelpButton" Classes="flat" Content="{loc:T help.roomsAndCodes}" ToolTip.Tip="{loc:T help.roomsAndCodesTip}" FontSize="11" Foreground="#A0A5AE" Padding="2,2" Margin="0,0,10,0"/>
-                        <Button x:Name="RelayHelpButton" Classes="flat" Content="{loc:T help.directVsRelay}" ToolTip.Tip="{loc:T help.directVsRelayTip}" FontSize="11" Foreground="#A0A5AE" Padding="2,2" IsVisible="False"/>
-                    </WrapPanel>
+                        <TextBlock x:Name="RoomHelp" Classes="caption" IsVisible="{Binding #RoomHelp.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      </StackPanel>
+                    </Border>
+                    <Border x:Name="Participants" Classes="card" IsVisible="False">
+                      <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="cardtitle" Text="{loc:T room.participants}"/>
+                            <Border Grid.Column="1" x:Name="ReadyPill" CornerRadius="9" Padding="8,2" Background="#2C2C32">
+                                <TextBlock x:Name="ReadyPillText" FontSize="11"/>
+                            </Border>
+                        </Grid>
+                        <StackPanel x:Name="MemberRows" Spacing="10"/>
+                        <Border Height="1" Background="#34343B"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Name="PermissionsText" Classes="caption" VerticalAlignment="Center"/>
+                            <ToggleSwitch Grid.Column="1" x:Name="Permissions" OnContent="" OffContent="" MinWidth="0" Padding="0" Margin="0,-6,-12,-6" ToolTip.Tip="{loc:T room.permissionsTip}" AutomationProperties.Name="{loc:T room.everyoneCanControl}"/>
+                        </Grid>
+                        <TextBlock x:Name="TimelineOnlyBadge" Classes="caption" Foreground="#E59A38" FontSize="11" Text="{loc:T room.timelineOnlyActive}" ToolTip.Tip="{loc:T room.timelineOnlyTooltip}" IsVisible="False"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="BandwidthTip" Classes="caption" IsVisible="False" Text="{loc:T room.bandwidthTip}"/>
                     <StackPanel x:Name="MatchTools" IsVisible="False" Spacing="7">
                         <TextBlock x:Name="Comparison" Classes="caption"/>
-                        <Button x:Name="LocateButton" Content="Load matching file" IsVisible="False"/>
+                        <Button x:Name="LocateButton" Content="{loc:T room.loadMatchingFile}" IsVisible="False"/>
                         <WrapPanel x:Name="MismatchActions">
-                            <Button x:Name="RequestMedia" Content="Request via P2P" Margin="0,0,5,0"/>
-                            <Button x:Name="OverrideMatch" Content="Play anyway"/>
+                            <Button x:Name="RequestMedia" Content="{loc:T room.requestViaP2p}" ToolTip.Tip="{loc:T room.requestViaP2pTip}" Margin="0,0,5,0"/>
+                            <Button x:Name="OverrideMatch" Content="{loc:T room.playAnyway}" ToolTip.Tip="{loc:T room.playAnywayTip}"/>
                         </WrapPanel>
-                        <Button x:Name="OffsetDisclosure" Classes="flat" Content="Manual sync offset…" FontSize="11" Foreground="#A0A5AE" Padding="2,2" HorizontalAlignment="Left" Focusable="False" IsVisible="False"/>
+                        <Button x:Name="OffsetDisclosure" Classes="flat" Content="{loc:T room.manualOffsetDisclosure}" ToolTip.Tip="{loc:T room.manualOffsetTip}" FontSize="11" Foreground="#A0A5AE" Padding="2,2" HorizontalAlignment="Left" Focusable="False" IsVisible="False"/>
                         <StackPanel x:Name="OffsetRow" Orientation="Horizontal" Spacing="5">
-                            <TextBlock Text="Offset" Classes="caption" VerticalAlignment="Center" Margin="0,0,2,0"/>
-                            <Button x:Name="OffsetMinus" Content="−" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="Shift guest offset −100 ms"/>
+                            <TextBlock Text="{loc:T room.offset}" Classes="caption" ToolTip.Tip="{loc:T room.manualOffsetTip}" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                            <Button x:Name="OffsetMinus" Content="−" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="{loc:T room.offsetMinusTip}"/>
                             <local:ScrubReadout x:Name="SyncOffset" FlowDirection="LeftToRight" Classes="mono" Width="68" ToolTip.Tip="{loc:T room.offsetReadoutTip}"/>
-                            <Button x:Name="OffsetPlus" Content="+" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="Shift guest offset +100 ms"/>
-                            <Button x:Name="ResetOffset" Content="Reset" Classes="flat" Focusable="False" Padding="6,2"/>
+                            <Button x:Name="OffsetPlus" Content="+" Focusable="False" Padding="7,2" FontSize="12" ToolTip.Tip="{loc:T room.offsetPlusTip}"/>
+                            <Button x:Name="ResetOffset" Content="{loc:T app.reset}" Classes="flat" Focusable="False" Padding="6,2"/>
                         </StackPanel>
-                        <Button x:Name="CompareButton" Content="Compare frame" ToolTip.Tip="Share a still of your current frame to check sync"/>
+                        <Button x:Name="CompareButton" Content="{loc:T room.compareFrame}" ToolTip.Tip="{loc:T room.compareFrameTip}"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="6" x:Name="Stills" IsVisible="False">
-                            <StackPanel><Image x:Name="LocalStill" Height="86"/><TextBlock Text="You" Classes="caption"/></StackPanel>
-                            <StackPanel Grid.Column="1"><Image x:Name="RemoteStill" Height="86"/><TextBlock Text="Peer" Classes="caption"/></StackPanel>
+                            <StackPanel><Image x:Name="LocalStill" Height="86"/><TextBlock Text="{loc:T room.you}" Classes="caption"/></StackPanel>
+                            <StackPanel Grid.Column="1"><Image x:Name="RemoteStill" Height="86"/><TextBlock Text="{loc:T room.peer}" Classes="caption"/></StackPanel>
                         </Grid>
                     </StackPanel>
-                    <Expander x:Name="RoomChatPanel" Header="Room chat" HorizontalAlignment="Stretch" IsVisible="False">
-                        <StackPanel Spacing="6">
+                    <Border x:Name="TransferCard" Classes="card" IsVisible="False" Padding="0">
+                      <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button x:Name="TransferHeader" Classes="flat" Padding="12,10" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Focusable="False" AutomationProperties.Name="{loc:T transfer.title}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                    <Path x:Name="TransferChevron" Data="M0,0 L4,4 L0,8" Stroke="#A0A5AE" StrokeThickness="1.5" Width="6" Height="9" VerticalAlignment="Center">
+                                        <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+                                    </Path>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Classes="cardtitle" Text="{loc:T transfer.title}"/>
+                                        <TextBlock x:Name="TransferSummary" Classes="caption"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <local:HelpLink Grid.Column="1" Topic="sending-files" VerticalAlignment="Top" Margin="0,10,12,0"/>
+                        </Grid>
+                        <StackPanel x:Name="TransferPanel" IsVisible="False" Spacing="8" Margin="12,2,12,12">
+                            <TextBlock x:Name="SeasonStatus" Classes="caption" IsVisible="False"/>
+                            <Button x:Name="PendingSeasonButton" Content="{loc:T transfer.sendSelectedSeason}" IsVisible="False"/>
+                            <TextBlock x:Name="TransferTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <ProgressBar x:Name="TransferProgress" Maximum="100" Height="4" MinWidth="0" VerticalAlignment="Center" Foreground="#E59A38"/>
+                                <Border Grid.Column="1" x:Name="UploadCapBadge" IsVisible="False" Background="#2B231A" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="8" Margin="8,0,0,0" Padding="7,2" FlowDirection="LeftToRight" ToolTip.Tip="{loc:T transfer.capBadgeTip}">
+                                    <TextBlock x:Name="UploadCapBadgeText" FontSize="11" Foreground="#F0C88A"/>
+                                </Border>
+                                <Border Grid.Column="2" x:Name="RouteBadge" IsVisible="False" Background="#343434" CornerRadius="8" Margin="8,0,0,0" Padding="7,2">
+                                    <TextBlock x:Name="RouteLabel" FontSize="11" Foreground="#D3D3D3"/>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Name="TransferInfo" Classes="caption" TextWrapping="Wrap"/>
+                            <StackPanel x:Name="ScopePanel" IsVisible="False" Spacing="4">
+                                <ComboBox x:Name="Scope" HorizontalAlignment="Stretch"/>
+                                <StackPanel x:Name="EpisodePicker" IsVisible="False" Spacing="5">
+                                    <Grid ColumnDefinitions="Auto,Auto,32,Auto,*,Auto" ColumnSpacing="4">
+                                        <TextBlock Text="{loc:T transfer.nextCount}" VerticalAlignment="Center"/>
+                                        <Button x:Name="FewerEpisodes" Grid.Column="1" Content="−" AutomationProperties.Name="{loc:T transfer.fewerEpisodes}"/>
+                                        <TextBlock x:Name="EpisodeCount" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Button x:Name="MoreEpisodes" Grid.Column="3" Content="+" AutomationProperties.Name="{loc:T transfer.moreEpisodes}"/>
+                                        <Button x:Name="NextFour" Grid.Column="4" Content="{loc:T transfer.next4}" Classes="flat"/>
+                                        <Button x:Name="ClearEpisodes" Grid.Column="5" Content="{loc:T app.clear}" Classes="flat"/>
+                                    </Grid>
+                                    <Border Background="#191919" CornerRadius="4" Padding="6,2">
+                                        <ScrollViewer MaxHeight="154" HorizontalScrollBarVisibility="Disabled">
+                                            <StackPanel x:Name="EpisodeChoices"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                    <TextBlock x:Name="SelectionSummary" Classes="caption"/>
+                                </StackPanel>
+                                <Button x:Name="RangeButton" Classes="flat" Content="{loc:T transfer.selectEpisodes}"/>
+                                <Grid x:Name="RangePicker" IsVisible="False" ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
+                                    <ComboBox x:Name="FirstEpisode" HorizontalAlignment="Stretch"/>
+                                    <TextBlock Grid.Column="1" Text="{loc:T transfer.to}" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="2" x:Name="LastEpisode" HorizontalAlignment="Stretch"/>
+                                </Grid>
+                            </StackPanel>
+                            <Expander x:Name="Options" AutomationProperties.Name="{loc:T transfer.options}" HorizontalAlignment="Stretch" Padding="10">
+                              <Expander.Header><TextBlock x:Name="OptionsSummary" Classes="caption" FontSize="11"/></Expander.Header>
+                              <StackPanel Spacing="5">
+                                <CheckBox x:Name="IncludeSubs" Content="{loc:T transfer.includeSubs}" ToolTip.Tip="{loc:T transfer.includeSubsTip}"/>
+                                <StackPanel x:Name="UploadCapRow" Spacing="4">
+                                    <TextBlock Classes="caption" FontSize="11" Text="{loc:T transfer.uploadCapLabel}" ToolTip.Tip="{loc:T transfer.uploadCapTip}"/>
+                                    <ComboBox x:Name="UploadCapPreset" HorizontalAlignment="Stretch" ToolTip.Tip="{loc:T transfer.uploadCapTip}" AutomationProperties.Name="{loc:T transfer.uploadCapLabel}"/>
+                                    <StackPanel x:Name="UploadCapCustomRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                                        <NumericUpDown x:Name="UploadCapCustom" FlowDirection="LeftToRight" Width="116" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="{loc:T transfer.uploadCapLabel}"/>
+                                        <TextBlock Classes="caption" Text="Mbps" FlowDirection="LeftToRight" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <NumericUpDown x:Name="UploadLimit" Width="126" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" Value="0" AutomationProperties.Name="{loc:T transfer.uploadCapLabel}"/>
+                                    <TextBlock x:Name="LimitLabel" Classes="caption" Text="{loc:T transfer.limitLabel}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel x:Name="EarlyOptions" IsVisible="False" Orientation="Horizontal" Spacing="6" ToolTip.Tip="{loc:T transfer.earlyStartTip}">
+                                    <CheckBox x:Name="EarlyStart" Content="{loc:T transfer.earlyStart}"/>
+                                    <NumericUpDown x:Name="EarlyPercent" Width="112" Minimum="1" Maximum="100" Value="25" Increment="5" FormatString="0" IsEnabled="{Binding #EarlyStart.IsChecked}"/>
+                                    <TextBlock Text="%" Classes="mono" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <CheckBox x:Name="PreferredSubs" Content="{loc:T transfer.preferredOnly}" ToolTip.Tip="{loc:T transfer.preferredOnlyTip}"/>
+                              </StackPanel>
+                            </Expander>
+                            <StackPanel x:Name="EarlyNotice" IsVisible="False" Spacing="6">
+                                <TextBlock x:Name="EarlyHint" Classes="caption"/>
+                                <Button x:Name="EnableEarlyButton" ToolTip.Tip="{loc:T transfer.earlyStartTip}" IsVisible="False"/>
+                                <Button x:Name="StartMovieButton" Classes="primary" Content="{loc:T transfer.startMovie}" IsVisible="False"/>
+                            </StackPanel>
+                            <WrapPanel>
+                                <Button x:Name="OfferButton" Classes="primary" Content="{loc:T transfer.sendMovie}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="MakeProxyButton" Content="{loc:T proxy.makeLighterCopy}" ToolTip.Tip="{loc:T proxy.makeLighterCopyTip}" IsVisible="False" Margin="0,0,5,5"/>
+                                <local:HelpLink Topic="lighter-copies" IsVisible="{Binding #MakeProxyButton.IsVisible}" Margin="2,0,5,5"/>
+                                <Button x:Name="DownloadButton" Classes="primary" Content="{loc:T transfer.saveTo}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="ChangeFolderButton" Content="{loc:T transfer.changeFolder}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="PauseTransferButton" Content="{loc:T player.pause}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="OpenTransferButton" Content="{loc:T transfer.openMovie}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="RelayButton" Classes="primary" Content="{loc:T transfer.useRelay}" ToolTip.Tip="{loc:T transfer.useRelayTip}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="AlwaysRelayButton" Content="{loc:T transfer.alwaysAllow}" ToolTip.Tip="{loc:T transfer.alwaysAllowTip}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="CancelTransferButton" Content="{loc:T app.cancel}" IsVisible="False" Margin="0,0,5,5"/>
+                            </WrapPanel>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                    <Expander x:Name="RoomChatPanel" Header="{loc:T chat.header}" HorizontalAlignment="Stretch" IsVisible="False">
+                        <StackPanel Spacing="8">
                             <StackPanel x:Name="InspectorReactionBar" Orientation="Horizontal" Spacing="2"/>
                             <StackPanel x:Name="InspectorQuickPings" Orientation="Horizontal" Spacing="4"/>
                             <Border Background="#19191D" BorderBrush="#2E2E35" BorderThickness="1" CornerRadius="4" Padding="8,6">
                                 <ScrollViewer x:Name="RoomChatScroll" MaxHeight="140" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Spacing="3">
-                                        <TextBlock x:Name="RoomChatEmpty" Classes="caption" Text="No messages yet. Press Enter during playback to chat."/>
+                                        <TextBlock x:Name="RoomChatEmpty" Classes="caption" Text="{loc:T chat.empty}"/>
                                         <StackPanel x:Name="RoomChatRows" Spacing="3"/>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Border>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                                <TextBox x:Name="RoomChatInput" MaxLength="240" Watermark="Message room…" FontFamily="Default" FontSize="12" Padding="7,4"/>
-                                <Button Grid.Column="1" x:Name="RoomChatSend" Content="Send" Focusable="False" Padding="10,4" FontSize="12"/>
+                                <TextBox x:Name="RoomChatInput" MaxLength="240" Watermark="{loc:T chat.placeholder}" FontFamily="Default" FontSize="12" Padding="7,4"/>
+                                <Button Grid.Column="1" x:Name="RoomChatSend" Content="{loc:T app.send}" Focusable="False" Padding="10,4" FontSize="12"/>
                             </Grid>
                         </StackPanel>
                     </Expander>
@@ -760,138 +918,61 @@
                             <StackPanel x:Name="PlaylistRows" Spacing="4"/>
                         </StackPanel>
                     </Expander>
-                    <TextBlock x:Name="TransferButton" Text="TRANSFER" Classes="caption" FontWeight="SemiBold" Margin="0,6,0,0" IsVisible="False"/>
-                    <TextBlock x:Name="SeasonStatus" Classes="caption" IsVisible="False"/>
-                    <Button x:Name="PendingSeasonButton" Content="Send selected season" IsVisible="False"/>
-                    <StackPanel x:Name="TransferPanel" IsVisible="False" Spacing="8">
-                        <TextBlock x:Name="TransferTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <Grid ColumnDefinitions="*,Auto,Auto">
-                            <ProgressBar x:Name="TransferProgress" Maximum="100" Height="4" VerticalAlignment="Center" Foreground="#E59A38"/>
-                            <Border Grid.Column="1" x:Name="UploadCapBadge" IsVisible="False" Background="#2B231A" BorderBrush="#66E59A38" BorderThickness="1" CornerRadius="8" Margin="8,0,0,0" Padding="7,2" FlowDirection="LeftToRight">
-                                <TextBlock x:Name="UploadCapBadgeText" FontSize="11" Foreground="#F0C88A"/>
-                            </Border>
-                            <Border Grid.Column="2" x:Name="RouteBadge" IsVisible="False" Background="#343434" CornerRadius="8" Margin="8,0,0,0" Padding="7,2">
-                                <TextBlock x:Name="RouteLabel" FontSize="11" Foreground="#D3D3D3"/>
-                            </Border>
-                        </Grid>
-                        <TextBlock x:Name="TransferInfo" Classes="caption" TextWrapping="Wrap"/>
-                        <StackPanel x:Name="ScopePanel" IsVisible="False" Spacing="4">
-                            <ComboBox x:Name="Scope" HorizontalAlignment="Stretch"/>
-                            <StackPanel x:Name="EpisodePicker" IsVisible="False" Spacing="5">
-                                <Grid ColumnDefinitions="Auto,Auto,32,Auto,*,Auto" ColumnSpacing="4">
-                                    <TextBlock Text="Next" VerticalAlignment="Center"/>
-                                    <Button x:Name="FewerEpisodes" Grid.Column="1" Content="−" AutomationProperties.Name="Fewer episodes"/>
-                                    <TextBlock x:Name="EpisodeCount" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Button x:Name="MoreEpisodes" Grid.Column="3" Content="+" AutomationProperties.Name="More episodes"/>
-                                    <Button x:Name="NextFour" Grid.Column="4" Content="Next 4" Classes="flat"/>
-                                    <Button x:Name="ClearEpisodes" Grid.Column="5" Content="Clear" Classes="flat"/>
-                                </Grid>
-                                <Border Background="#191919" CornerRadius="4" Padding="6,2">
-                                    <ScrollViewer MaxHeight="154" HorizontalScrollBarVisibility="Disabled">
-                                        <StackPanel x:Name="EpisodeChoices"/>
-                                    </ScrollViewer>
-                                </Border>
-                                <TextBlock x:Name="SelectionSummary" Classes="caption"/>
-                            </StackPanel>
-                            <Button x:Name="RangeButton" Classes="flat" Content="Select episodes…"/>
-                            <Grid x:Name="RangePicker" IsVisible="False" ColumnDefinitions="*,Auto,*" ColumnSpacing="6">
-                                <ComboBox x:Name="FirstEpisode" HorizontalAlignment="Stretch"/>
-                                <TextBlock Grid.Column="1" Text="to" VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="2" x:Name="LastEpisode" HorizontalAlignment="Stretch"/>
-                            </Grid>
-                        </StackPanel>
-                        <Expander x:Name="Options" AutomationProperties.Name="Transfer options" ToolTip.Tip="Shared tracks are optional. Early Start plays verified data while the download continues." HorizontalAlignment="Stretch" Padding="8" Background="#262626">
-                          <Expander.Header><TextBlock x:Name="OptionsSummary" Classes="mono caption" FontSize="11"/></Expander.Header>
-                          <StackPanel Spacing="5">
-                        <CheckBox x:Name="IncludeSubs" Content="Include subtitles"/>
-                        <StackPanel x:Name="UploadCapRow" Spacing="4">
-                            <TextBlock Classes="caption" FontSize="11" Text="{loc:T transfer.uploadCapLabel}"/>
-                            <ComboBox x:Name="UploadCapPreset" HorizontalAlignment="Stretch" AutomationProperties.Name="Upload bandwidth limit"/>
-                            <StackPanel x:Name="UploadCapCustomRow" Orientation="Horizontal" Spacing="6" IsVisible="False">
-                                <NumericUpDown x:Name="UploadCapCustom" FlowDirection="LeftToRight" Width="116" Minimum="1" Maximum="1000" Increment="1" FormatString="0" Value="25" AutomationProperties.Name="Custom upload limit Mbps"/>
-                                <TextBlock Classes="caption" Text="Mbps" FlowDirection="LeftToRight" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <NumericUpDown x:Name="UploadLimit" Width="126" Minimum="0" Maximum="1024" Increment="0.5" FormatString="0.##" Value="0" AutomationProperties.Name="Upload limit"/>
-                            <TextBlock x:Name="LimitLabel" Classes="caption" Text="MiB/s (0 unlimited)" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <StackPanel x:Name="EarlyOptions" IsVisible="False" Orientation="Horizontal" Spacing="6">
-                            <CheckBox x:Name="EarlyStart" Content="Early Start"/>
-                            <NumericUpDown x:Name="EarlyPercent" Width="112" Minimum="1" Maximum="100" Value="25" Increment="5" FormatString="0" IsEnabled="{Binding #EarlyStart.IsChecked}"/>
-                            <TextBlock Text="%" Classes="mono" VerticalAlignment="Center"/>
-                        </StackPanel>
-                            <CheckBox x:Name="PreferredSubs" Content="Preferred languages only"/>
-                          </StackPanel>
-                        </Expander>
-                        <StackPanel x:Name="EarlyNotice" IsVisible="False" Spacing="6">
-                            <TextBlock x:Name="EarlyHint" Classes="caption"/>
-                            <Button x:Name="EnableEarlyButton" Content="Enable Early Start (25%)" IsVisible="False"/>
-                            <Button x:Name="StartMovieButton" Classes="primary" Content="Start movie" IsVisible="False"/>
-                        </StackPanel>
-                        <WrapPanel>
-                            <Button x:Name="OfferButton" Classes="primary" Content="Send movie" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="MakeProxyButton" Content="{loc:T proxy.makeLighterCopy}" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="DownloadButton" Content="Save to…" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="ChangeFolderButton" Content="Change folder…" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="PauseTransferButton" Content="Pause" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="OpenTransferButton" Content="Open movie" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="RelayButton" Classes="primary" Content="Use relay" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="AlwaysRelayButton" Content="Always allow" IsVisible="False" Margin="0,0,5,5"/>
-                            <Button x:Name="CancelTransferButton" Content="Cancel" IsVisible="False" Margin="0,0,5,5"/>
-                        </WrapPanel>
-                    </StackPanel>
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
             <TabItem Header="{loc:T player.tabSyncFilters}">
               <ScrollViewer>
-                <StackPanel Margin="14,12" Spacing="10">
-                    <TextBlock FontWeight="SemiBold" Text="Track timing"/>
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
-                        <TextBlock x:Name="AudioOffset" Classes="mono" VerticalAlignment="Center" Text="Audio  0 ms"/>
-                        <Button x:Name="AudioMinus" Content="−" Grid.Column="1"/>
-                        <Button x:Name="AudioPlus" Content="+" Grid.Column="2"/>
-                        <Button x:Name="AudioReset" Content="Reset" Grid.Column="3"/>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
-                        <TextBlock x:Name="SubtitleOffset" Classes="mono" VerticalAlignment="Center" Text="Subtitle  0 ms"/>
-                        <Button x:Name="SubtitleMinus" Content="−" Grid.Column="1"/>
-                        <Button x:Name="SubtitlePlus" Content="+" Grid.Column="2"/>
-                        <Button x:Name="SubtitleReset" Content="Reset" Grid.Column="3"/>
-                    </Grid>
-                    <TextBlock x:Name="AlignmentHint" Classes="caption" Text="Mark a sound with Shift+H and its subtitle with Shift+J. Press Shift+K to align them."/>
-                    <Button x:Name="StyleButton" Content="Subtitle appearance…"/>
-
-                    <Separator/>
-                    <TextBlock FontWeight="SemiBold" Text="{loc:T dualSub.sectionTitle}"/>
-                    <TextBlock x:Name="SecondarySubName" Classes="caption" TextTrimming="CharacterEllipsis"/>
-                    <WrapPanel>
-                        <Button x:Name="LoadSecondarySubButton" Content="{loc:T dualSub.loadAction}" Padding="8,4" FontSize="11" Margin="0,0,5,4"/>
-                        <Button x:Name="ClearSecondarySubButton" Content="{loc:T dualSub.clearAction}" Padding="8,4" FontSize="11" IsEnabled="False" Margin="0,0,5,4"/>
-                    </WrapPanel>
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
-                        <TextBlock x:Name="SecondarySubOffset" Classes="mono" FlowDirection="LeftToRight" VerticalAlignment="Center" Text="0 ms"/>
-                        <Button x:Name="SecondarySubMinus" Content="−100" Grid.Column="1" Padding="7,3" FontSize="11" IsEnabled="False"/>
-                        <Button x:Name="SecondarySubPlus" Content="+100" Grid.Column="2" Padding="7,3" FontSize="11" IsEnabled="False"/>
-                        <Button x:Name="SecondarySubReset" Content="Reset" Grid.Column="3" Padding="7,3" FontSize="11" IsEnabled="False"/>
-                    </Grid>
-                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
-                        <TextBlock Text="{loc:T dualSub.positionLabel}" Classes="caption" VerticalAlignment="Center"/>
-                        <ComboBox Grid.Column="1" x:Name="DualSubPosCombo" HorizontalAlignment="Stretch"/>
-                        <TextBlock Grid.Row="1" Text="{loc:T dualSub.fontScaleLabel}" Classes="caption" VerticalAlignment="Center"/>
-                        <Slider Grid.Row="1" Grid.Column="1" x:Name="DualSubScaleSlider" FlowDirection="LeftToRight" Minimum="60" Maximum="200" Value="100"/>
-                        <TextBlock Grid.Row="2" Text="{loc:T dualSub.opacityLabel}" Classes="caption" VerticalAlignment="Center"/>
-                        <Slider Grid.Row="2" Grid.Column="1" x:Name="DualSubOpacitySlider" FlowDirection="LeftToRight" Minimum="0" Maximum="255" Value="180"/>
-                    </Grid>
-
-                    <Separator/>
+                <StackPanel Margin="12" Spacing="10">
+                    <Border Classes="card">
+                      <StackPanel Spacing="8">
+                        <TextBlock Classes="cardtitle" Text="{loc:T player.trackTiming}"/>
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+                            <TextBlock x:Name="AudioOffset" VerticalAlignment="Center" FontSize="12"/>
+                            <Button x:Name="AudioMinus" Content="−" Grid.Column="1" ToolTip.Tip="{loc:T player.audioEarlierTip}"/>
+                            <Button x:Name="AudioPlus" Content="+" Grid.Column="2" ToolTip.Tip="{loc:T player.audioLaterTip}"/>
+                            <Button x:Name="AudioReset" Content="{loc:T app.reset}" Grid.Column="3"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+                            <TextBlock x:Name="SubtitleOffset" VerticalAlignment="Center" FontSize="12"/>
+                            <Button x:Name="SubtitleMinus" Content="−" Grid.Column="1" ToolTip.Tip="{loc:T player.subtitleEarlierTip}"/>
+                            <Button x:Name="SubtitlePlus" Content="+" Grid.Column="2" ToolTip.Tip="{loc:T player.subtitleLaterTip}"/>
+                            <Button x:Name="SubtitleReset" Content="{loc:T app.reset}" Grid.Column="3"/>
+                        </Grid>
+                        <TextBlock x:Name="AlignmentHint" Classes="caption" Text="{loc:T player.alignmentHint}"/>
+                        <Button x:Name="StyleButton" Content="{loc:T menu.subtitleAppearance}" HorizontalAlignment="Left"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                      <StackPanel Spacing="8">
+                        <TextBlock Classes="cardtitle" Text="{loc:T dualSub.sectionTitle}"/>
+                        <TextBlock x:Name="SecondarySubName" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                        <WrapPanel>
+                            <Button x:Name="LoadSecondarySubButton" Content="{loc:T dualSub.loadAction}" Margin="0,0,5,4"/>
+                            <Button x:Name="ClearSecondarySubButton" Content="{loc:T dualSub.clearAction}" IsEnabled="False" Margin="0,0,5,4"/>
+                        </WrapPanel>
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+                            <TextBlock x:Name="SecondarySubOffset" Classes="mono" FlowDirection="LeftToRight" VerticalAlignment="Center" Text="0 ms"/>
+                            <Button x:Name="SecondarySubMinus" FlowDirection="LeftToRight" Content="−100" Grid.Column="1" Padding="7,3" IsEnabled="False"/>
+                            <Button x:Name="SecondarySubPlus" FlowDirection="LeftToRight" Content="+100" Grid.Column="2" Padding="7,3" IsEnabled="False"/>
+                            <Button x:Name="SecondarySubReset" Content="{loc:T app.reset}" Grid.Column="3" Padding="7,3" IsEnabled="False"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                            <TextBlock Text="{loc:T dualSub.positionLabel}" Classes="caption" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="DualSubPosCombo" HorizontalAlignment="Stretch"/>
+                            <TextBlock Grid.Row="1" Text="{loc:T dualSub.fontScaleLabel}" Classes="caption" VerticalAlignment="Center"/>
+                            <local:LevelSlider Grid.Row="1" Grid.Column="1" x:Name="DualSubScaleSlider" FlowDirection="LeftToRight" Origin="100" ToolTip.Tip="{loc:T player.levelTip}" Minimum="60" Maximum="200" Value="100"/>
+                            <TextBlock Grid.Row="2" Text="{loc:T dualSub.opacityLabel}" Classes="caption" VerticalAlignment="Center"/>
+                            <local:LevelSlider Grid.Row="2" Grid.Column="1" x:Name="DualSubOpacitySlider" FlowDirection="LeftToRight" Initial="180" ToolTip.Tip="{loc:T player.levelTip}" Minimum="0" Maximum="255" Value="180"/>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
                     <local:FilterPanel x:Name="Filters"/>
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
             <TabItem Header="{loc:T player.tabMediaInfo}">
-                <ScrollViewer><TextBlock x:Name="MediaInfo" Classes="mono" TextWrapping="Wrap" Margin="15" LineHeight="20"/></ScrollViewer>
+                <ScrollViewer><local:MediaInfoPanel x:Name="MediaInfo" Margin="12"/></ScrollViewer>
             </TabItem>
           </TabControl>
         </Border>

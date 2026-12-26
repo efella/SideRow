@@ -1,3 +1,4 @@
+using SideRow.Desktop.Localization;
 using Avalonia.Controls;
 using Avalonia.Media;
 using System.Text.Json;
@@ -27,7 +28,7 @@ public partial class MainWindow
     bool hostOnly;
     bool Group=>members.Length>2;
     bool CanControl=>host || !hostOnly;
-    string ReadySummary=>$"{members.Count(x=>x.Ready)}/{members.Length} Ready"+(members.All(x=>x.Ready)?" ✓":"");
+    string ReadySummary=>T("room.readySummary",("ready",members.Count(x=>x.Ready)),("total",members.Length))+(members.All(x=>x.Ready)?" ✓":"");
     void Decide(string op)
     {
         if(approvalId=="") return;
@@ -48,40 +49,90 @@ public partial class MainWindow
             timelineOnly = toEl.GetBoolean();
         if (value.TryGetProperty("roomLocked", out var rlEl))
             roomLocked = rlEl.GetBoolean();
-        Permissions.IsEnabled=host;
-        Permissions.IsChecked=hostOnly;
+        Permissions.IsVisible=host;
+        Permissions.IsChecked=!hostOnly;
+        ShowPermissions();
         SyncRoomOptionsUi();
         RefreshSecurityControlsUi();
         Participants.IsVisible=list.Length>1;
         if(list.SequenceEqual(members)) return;
         members=list;
         OnDiscordMembersChanged();
-        Participants.Header=ReadySummary+"  ·  Participants";
         RenderMembers();
         UpdateReadyCheckUi();
         UpdateShareSubtitleUi();
         RefreshPlaylistUi();
     }
+    void ShowPermissions()=>PermissionsText.Text=T(host || !hostOnly?"room.everyoneCanControl":"room.hostOnlyNotice");
+    static string TierName(string tier)=>T(tier switch {"Exact Match"=>"room.exactMatch","Compatible"=>"room.compatible","Mismatch"=>"room.mismatch",_=>"room.waiting"});
+    static IBrush TierBrush(string tier)=>tier switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,"Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
+    readonly Dictionary<string,MemberRow> memberRows=[];
     void RenderMembers()
     {
-        MemberRows.Children.Clear();
-        foreach(var m in members)
+        var everyone=members.Length>0 && members.All(x=>x.Ready);
+        ReadyPillText.Text=ReadySummary;
+        ReadyPillText.Foreground=everyone?Brush.Parse("#8FDCB0"):Brush.Parse("#C6CAD1");
+        ReadyPill.Background=Brush.Parse(everyone?"#1F3A2B":"#2C2C32");
+        ShowPermissions();
+        foreach(var id in memberRows.Keys.Except(members.Select(m=>m.PeerId)).ToArray())
         {
-            var row=new DockPanel();
-            if(host && m.Role=="guest")
-            {
-                var kick=new Button{Content="Kick",Focusable=false};
-                kick.Click+=(_,_)=>Kick(m.PeerId);
-                DockPanel.SetDock(kick,Dock.Right);
-                row.Children.Add(kick);
-            }
-            var readyBadge = ReadyBadgeForMember(m.PeerId);
-            var away = guests.TryGetValue(m.PeerId,out var guest) && guest.Gone;
-            var link = away ? Localization.Loc.Instance["room.reconnecting"] : $"{(routes.TryGetValue(m.PeerId,out var state)?RouteName(state)+" · ":"")}{m.RttMs} ms RTT · {m.OffsetMs:+0;-0;0} ms";
-            row.Children.Add(new TextBlock{Text=$"{m.Name} · {(m.Role=="host"?"Host":m.MatchTier)}{(m.Ready?" ✓":"")}{readyBadge}\n{link}"+(m.TransferProgress>0?$" · {m.TransferProgress}%":""),
-                TextTrimming=TextTrimming.CharacterEllipsis,FontSize=12});
-            MemberRows.Children.Add(row);
+            MemberRows.Children.Remove(memberRows[id]);
+            memberRows.Remove(id);
         }
+        for(var i=0;i<members.Length;i++)
+        {
+            var m=members[i];
+            if(!memberRows.TryGetValue(m.PeerId,out var row))
+            {
+                Action? remove=host && m.Role=="guest"?()=>Kick(m.PeerId):null;
+                memberRows[m.PeerId]=row=new MemberRow(m.Role=="host",remove,m.PeerId==selfId?EditName:null);
+            }
+            if(i>=MemberRows.Children.Count || MemberRows.Children[i]!=row)
+            {
+                MemberRows.Children.Remove(row);
+                MemberRows.Children.Insert(Math.Min(i,MemberRows.Children.Count),row);
+            }
+            row.Show(Describe(m));
+        }
+    }
+    MemberView Describe(Member m)
+    {
+        var self=m.PeerId==selfId;
+        var away=guests.TryGetValue(m.PeerId,out var guest) && guest.Gone || !host && m.Role=="host" && link.Waiting;
+        var tag=string.Join(" · ",new[]{m.Role=="host"?T("room.host"):"",self?T("room.you"):""}.Where(x=>x!=""));
+        // Everyone's file is compared with the host's.
+        var (status,color)=away?(T("room.reconnecting"),Brushes.Goldenrod):
+            m.Role=="host"?(T(m.Ready?"room.videoOpen":"room.noVideo"),m.Ready?Brushes.MediumSeaGreen:Brushes.Gray):
+            timelineOnly?(T(m.Ready?"room.videoOpen":"room.noVideo"),m.Ready?Brushes.MediumSeaGreen:Brushes.Gray):
+            (TierName(m.MatchTier),TierBrush(m.MatchTier));
+        var details=new List<string>();
+        if(!self && !away)
+        {
+            // The host's own row has no ping. For a guest it is the connection to the host.
+            var path=!host && m.Role=="host"?route:routes.GetValueOrDefault(m.PeerId,"");
+            var ping=!host && m.Role=="host"?clock.Ping:m.RttMs;
+            if(path!="") details.Add(RouteName(path));
+            if(ping>0) details.Add($"{ping} ms");
+        }
+        if(m.OffsetMs!=0) details.Add(T("room.memberOffset",("ms",$"{m.OffsetMs:+0;-0;0}")));
+        if(m.TransferProgress is >0 and <100) details.Add(T("playlist.receivingPercent",("percent",m.TransferProgress)));
+        var answer=ReadyReply(m.PeerId);
+        return new(m.Name,tag,status,color,Loc.Instance.Mark(string.Join(" · ",details)),
+            answer switch {null=>"",ReadyReplyState.Ready=>T("room.ready"),ReadyReplyState.NotYet=>T("room.notYet"),_=>T("room.waiting")},
+            answer switch {ReadyReplyState.Ready=>Brushes.MediumSeaGreen,ReadyReplyState.NotYet=>Brushes.IndianRed,_=>Brushes.Goldenrod});
+    }
+    void EditName(Button anchor)
+    {
+        var box=new TextBox{Text=prefs.DisplayName,MaxLength=32,Width=190,FontFamily=FontFamily.Default};
+        var save=new Button{Content=T("app.save"),Classes={"primary"}};
+        var flyout=new Flyout{Content=new StackPanel{Spacing=8,Children={
+            new TextBlock{Text=T("room.yourName"),FontWeight=FontWeight.SemiBold},
+            new StackPanel{Orientation=Avalonia.Layout.Orientation.Horizontal,Spacing=6,Children={box,save}}}}};
+        void Save() { flyout.Hide(); SetDisplayName(box.Text); }
+        save.Click+=(_,_)=>Save();
+        box.KeyDown+=(_,e)=>{ if(e.Key==Avalonia.Input.Key.Enter) { e.Handled=true; Save(); } };
+        flyout.Opened+=(_,_)=>{ box.Focus(); box.SelectAll(); };
+        flyout.ShowAt(anchor);
     }
     string Tier(Guest g)
     {

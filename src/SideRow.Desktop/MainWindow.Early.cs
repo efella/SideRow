@@ -55,7 +55,6 @@ public partial class MainWindow
         }
         preview=data;
         previewOpened=Now;
-        openedFromLibrary=false;
         try
         {
             LoadVideo(data.Url,data.Subs,data);
@@ -80,7 +79,6 @@ public partial class MainWindow
         ReleasePreview();
         identity="";
         Send(new("media"));
-        openedFromLibrary=false;
         SetLoaded(false);
         player.Stop();
         ReleasePlaybackMedia(player);
@@ -88,8 +86,8 @@ public partial class MainWindow
         EmptyState.IsVisible=true;
         Title="SideRow";
         requestedThreshold=0;
-        TransferPanel.IsVisible=true;
-        Banner("Early playback ended. Open the complete file once verified.");
+        OpenTransferSection();
+        Banner(T("player.earlyEnded"));
         discordLastKnownDuration=0;
         NotifyDiscordPresence();
     }

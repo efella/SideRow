@@ -34,9 +34,9 @@ public partial class TrackEditor : Window
         Workspace.IsEnabled = true;
         Opened += async (_, _) => { if (source != null) await Open(source, attached); };
         Browse.Click += async (_, _) => await Open(null);
-        AddTrack.Click += async (_, _) => await work.Run("Adding tracks…", async token =>
+        AddTrack.Click += async (_, _) => await work.Run(T("tools.workingTracks"), async token =>
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Add subtitles or audio", AllowMultiple = true });
+            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = T("tools.addTrack").TrimStart('+', ' '), AllowMultiple = true });
             await AddFiles(files.Select(f => f.TryGetLocalPath()).OfType<string>(), token);
         });
         DragDrop.SetAllowDrop(this,true);
@@ -56,11 +56,11 @@ public partial class TrackEditor : Window
             if (job == null)
             {
                 var video = files.FirstOrDefault(p => Videos.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase));
-                if (video == null) { work.Update("Open a video before adding tracks."); return; }
+                if (video == null) { work.Update(T("tools.openVideoFirst")); return; }
                 await Open(video);
                 files.Remove(video);
             }
-            if (job != null && files.Count != 0) await work.Run("Adding tracks…", token => AddFiles(files, token));
+            if (job != null && files.Count != 0) await work.Run(T("tools.workingTracks"), token => AddFiles(files, token));
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         Rows.SelectionChanged += (_,_) => Inspect((Rows.SelectedItem as Control)?.Tag as MuxTrack);
@@ -78,10 +78,10 @@ public partial class TrackEditor : Window
             if (t.TrackType == "audio") t.AudioAction = Mode.SelectedIndex == 1 ? new { kind="convertAac", bitrateKbps=192 } : null;
             if (t.TrackType == "subtitle") t.SubtitleMode = Mode.SelectedIndex == 1 ? "burnIn" : "soft";
         });
-        Replace.IsCheckedChanged += (_,_) => Preview.Content = Replace.IsChecked == true ? "Replace Original" : "Save As…";
-        ToolTip.SetTip(Details, "Video and audio are copied unless conversion is selected. Click to review compatibility and the FFmpeg command.");
-        Details.Click += async (_,_) => { if (job != null) await work.Run("Checking compatibility…", PreviewPlan); };
-        Preview.Click += async (_, _) => await work.Run("Checking compatibility…", async token =>
+        Replace.IsCheckedChanged += (_,_) => Preview.Content = Replace.IsChecked == true ? T("tools.replaceOriginal") : T("tools.saveAs");
+        ToolTip.SetTip(Details, T("tools.compatTip"));
+        Details.Click += async (_,_) => { if (job != null) await work.Run(T("tools.checkingCompat"), PreviewPlan); };
+        Preview.Click += async (_, _) => await work.Run(T("tools.checkingCompat"), async token =>
         {
             await PreviewPlan(token);
             if (issues) return;
@@ -90,7 +90,7 @@ public partial class TrackEditor : Window
             if (Replace.IsChecked == true) await ReplaceFile(token);
             else await Save(token);
         });
-        SaveCopy.Click += async (_, _) => await work.Run("Choose a new file…", Save);
+        SaveCopy.Click += async (_, _) => await work.Run(T("tools.saveAs"), Save);
         Back.Click += (_, _) => { Review.IsVisible = false; Edit.IsVisible = true; work.Update(""); };
     }
 
@@ -130,17 +130,17 @@ public partial class TrackEditor : Window
             Rows.SelectedIndex = first;
             Rows.ScrollIntoView(first);
         }
-        work.Update(skipped.Count == 0 ? "" : "Could not read external files · " + string.Join(", ", skipped));
+        work.Update(skipped.Count == 0 ? "" : T("tools.externalUnreadable") + " · " + string.Join(", ", skipped));
     }
 
-    Task Open(string? path, string[]? attached = null) => work.Run("Reading streams…", async token =>
+    Task Open(string? path, string[]? attached = null) => work.Run(T("tools.workingTracks"), async token =>
     {
         if (path == null)
         {
             var files = await StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = "Choose a video",
-                FileTypeFilter = [new FilePickerFileType("Video") { Patterns = Videos.Select(v => "*" + v).ToArray() }]
+                Title = T("tools.chooseVideo"),
+                FileTypeFilter = [new FilePickerFileType(T("mediaInfo.video")) { Patterns = Videos.Select(v => "*" + v).ToArray() }]
             });
             path = files.FirstOrDefault()?.TryGetLocalPath();
         }
@@ -153,7 +153,7 @@ public partial class TrackEditor : Window
         refresh.Clear();
         foreach (var track in job.Tracks) AddRow(track);
         Empty.IsVisible = false;
-        DropTitle.Text = "Drop to add tracks";
+        DropTitle.Text = T("tools.dropTracks");
         Rows.SelectedIndex = 0;
         Replace.IsChecked = false;
         Replace.IsEnabled = replacement != null && job.SourceId.Length > 0;
@@ -171,12 +171,12 @@ public partial class TrackEditor : Window
         Chapters.Text = chapterText = string.Join("\n", job.Chapters!.Select(c => $"{c.StartMs} {c.Title}"));
         Pages.SelectedIndex = 0;
         Pages.IsEnabled = AddTrack.IsEnabled = Preview.IsEnabled = true;
-        work.Update("Checking for external tracks…");
+        work.Update(T("tools.workingTracks"));
         var companions = await Task.Run(() => Sidecar.Find(path).Concat(Sidecar.FindAudio(path))
             .Concat((attached ?? []).Where(p => File.Exists(p) && !EmbeddedSubtitleRegistry.Suppressed(path,p))
                 .Select(Sidecar.Describe)).ToArray(), token);
         await Import(companions, token, automatic: true);
-        if (!keep) work.Update(("This input cannot be saved in its original container. MKV is selected. " + Status.Text).TrimEnd());
+        if (!keep) work.Update((T("tools.mkvSelected") + " " + Status.Text).TrimEnd());
         UpdateMode();
     });
 
@@ -192,8 +192,8 @@ public partial class TrackEditor : Window
     {
         if (job == null) return;
         var active = job.Tracks.Where(t => t.Enabled);
-        ModeHint.Text = active.Any(t => t.SubtitleMode == "burnIn") ? "Re-encoding video" :
-            active.Any(t => t.AudioAction != null) ? "Re-encoding audio" : "Lossless · Fast";
+        ModeHint.Text = active.Any(t => t.SubtitleMode == "burnIn") ? T("tools.reencodingVideo") :
+            active.Any(t => t.AudioAction != null) ? T("tools.reencodingAudio") : T("tools.losslessFast");
     }
 
     void Inspect(MuxTrack? track)
@@ -219,7 +219,7 @@ public partial class TrackEditor : Window
             Standard.IsChecked = track.IsDefault;
             Forced.IsChecked = track.IsForced;
             Hearing.IsChecked = track.IsHearingImpaired;
-            Mode.ItemsSource = sub ? new[] { "Soft subtitle", "Burn in" } : new[] { "Stream copy", "AAC 192 kb/s" };
+            Mode.ItemsSource = sub ? new[] { T("tools.softSubtitle"), T("tools.burnIn") } : new[] { T("tools.streamCopy"), "AAC 192 kb/s" };
             Mode.SelectedIndex = track.AudioAction != null || track.SubtitleMode == "burnIn" ? 1 : 0;
         }
         finally { binding = false; }
@@ -252,7 +252,7 @@ public partial class TrackEditor : Window
         }
         static TextBlock Text(string text) => new() { Text=text, TextTrimming=TextTrimming.CharacterEllipsis, VerticalAlignment=VerticalAlignment.Center };
         var enabled = new CheckBox { IsChecked=t.Enabled };
-        Avalonia.Automation.AutomationProperties.SetName(enabled, "Include " + t.TrackType + " " + t.Index);
+        Avalonia.Automation.AutomationProperties.SetName(enabled, T("tools.colUse") + " · " + t.TrackType + " " + t.Index);
         Put(enabled,0);
         var (type,fg,bg) = t.TrackType switch
         {
@@ -271,9 +271,9 @@ public partial class TrackEditor : Window
             var badge = new Border
             {
                 Background=Brush.Parse("#403421"), CornerRadius=new(4), Padding=new(7,2),
-                Child=new TextBlock { Text="External", Foreground=Brush.Parse("#F2BB69"), FontSize=11 }
+                Child=new TextBlock { Text=T("tools.external"), Foreground=Brush.Parse("#F2BB69"), FontSize=11 }
             };
-            ToolTip.SetTip(badge, $"Separate file · {Path.GetFileName(t.SourcePath)}\nIncluded in the output only when checked and saved.");
+            ToolTip.SetTip(badge, Path.GetFileName(t.SourcePath) + "\n" + T("tools.externalTip"));
             DockPanel.SetDock(badge,Dock.Right);
             description.Children.Add(badge);
         }
@@ -299,13 +299,13 @@ public partial class TrackEditor : Window
             var title = t.Title?.Trim();
             var stem = Path.GetFileNameWithoutExtension(t.SourcePath);
             if (string.IsNullOrEmpty(title) || title.Equals(stem,StringComparison.OrdinalIgnoreCase) || title.Equals(Path.GetFileName(t.SourcePath),StringComparison.OrdinalIgnoreCase))
-                title = (t.TrackType switch { "video"=>"Video", "audio"=>"Audio", "subtitle"=>"Subtitle", _=>"Attachment" }) +
+                title = (t.TrackType switch { "video"=>T("mediaInfo.video"), "audio"=>T("player.audioLabel"), "subtitle"=>T("mediaInfo.subtitles"), _=>T("tools.attachment") }) +
                     " " + (1 + job!.Tracks.TakeWhile(x => x!=t).Count(x=>x.TrackType==t.TrackType));
             label.Text = $"{title}   ·   {Summary(t)}";
             lang.Text = t.TrackType is "audio" or "subtitle" ? TrackLanguage.Find(t.Language).Name : "—";
             tags.Children.Clear();
-            if (t.IsDefault) Tag("Default");
-            if (t.IsForced) Tag("Forced");
+            if (t.IsDefault) Tag(T("tools.flagDefault"));
+            if (t.IsForced) Tag(T("tools.flagForced"));
             label.Opacity = lang.Opacity = t.Enabled ? 1 : .45;
         };
         refresh[t]();
@@ -319,7 +319,7 @@ public partial class TrackEditor : Window
         if (!t.IsOriginal)
         {
             var remove = new Button { Content="×", FontSize=17, Padding=new(7,0), Background=Brushes.Transparent };
-            ToolTip.SetTip(remove,"Remove added track");
+            ToolTip.SetTip(remove,T("tools.removeTrack"));
             remove.Click += (_,_) =>
             {
                 int index = job!.Tracks.IndexOf(t);
@@ -341,7 +341,7 @@ public partial class TrackEditor : Window
     Func<Window, MuxCoordinator, MuxJob, CancellationToken, Action<double,string>, Task<string>>? replacement;
 
     static int? Number(string? value) => string.IsNullOrWhiteSpace(value) ? null :
-        int.TryParse(value, out int n) && n >= 0 ? n : throw new FormatException("Season and episode must be non-negative integers.");
+        int.TryParse(value, out int n) && n >= 0 ? n : throw new FormatException(T("tools.errorNumbers"));
 
     async Task PreviewPlan(CancellationToken token)
     {
@@ -352,7 +352,7 @@ public partial class TrackEditor : Window
             {
                 Pages.SelectedIndex = 0;
                 Rows.SelectedIndex = job!.Tracks.IndexOf(track);
-                throw new FormatException("Enter a whole number for delay in milliseconds.");
+                throw new FormatException(T("tools.errorDelay"));
             }
             track.DelayMs = ms;
         }
@@ -372,7 +372,7 @@ public partial class TrackEditor : Window
                 var parts = line.Split(' ', 2);
                 if (parts.Length != 2 || !long.TryParse(parts[0], out long ms) || ms < 0 ||
                     (job.TotalDurationMs > 0 && ms >= job.TotalDurationMs) || (chapters.Count > 0 && chapters[^1].StartMs >= ms))
-                    throw new FormatException("Use ascending chapter starts within the video, followed by a space and title.");
+                    throw new FormatException(T("tools.errorChapters"));
                 chapters.Add(new(chapters.Count.ToString(), parts[1], ms, null));
             }
             job.Chapters = chapters.ToArray();
@@ -393,14 +393,14 @@ public partial class TrackEditor : Window
         ReplaceButton.IsEnabled = SaveCopy.IsEnabled = !plan.HasBlockingErrors;
         Edit.IsVisible = false;
         Review.IsVisible = true;
-        work.Update(plan.HasBlockingErrors ? "Resolve conflicts or choose MKV." : "");
+        work.Update(plan.HasBlockingErrors ? T("tools.resolveConflicts") : "");
     }
 
     internal void EnableReplacement(Func<Window, MuxCoordinator, MuxJob, CancellationToken, Action<double, string>, Task<string>> replace)
     {
         replacement = replace;
         Replace.IsEnabled = true;
-        ReplaceButton.Click += async (_, _) => await work.Run("Review replacement…", ReplaceFile);
+        ReplaceButton.Click += async (_, _) => await work.Run(T("tools.replaceOriginal"), ReplaceFile);
     }
 
     async Task ReplaceFile(CancellationToken token)
@@ -409,14 +409,14 @@ public partial class TrackEditor : Window
         var target = Path.ChangeExtension(job!.PrimaryInput, job.OutputContainer);
         var prompt = new Window
         {
-            Title = "Replace original",
+            Title = T("tools.replaceOriginal"),
             Width = 500,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark
         };
-        var yes = new Button { Content = "Replace original" };
-        var no = new Button { Content = "Cancel" };
+        var yes = new Button { Content = T("tools.replaceOriginal") };
+        var no = new Button { Content = T("app.cancel") };
         yes.Click += (_, _) => prompt.Close(true);
         no.Click += (_, _) => prompt.Close(false);
         prompt.Content = new StackPanel
@@ -424,17 +424,17 @@ public partial class TrackEditor : Window
             Margin = new(20),
             Spacing = 14,
             Children ={
-            new TextBlock{Text=$"Replace {job.PrimaryInput} with the verified output at {target}? The backup is removed after success. Transfer preferences apply to newly embedded subtitles.",TextWrapping=TextWrapping.Wrap},
+            new TextBlock{Text=T("tools.replaceQuestion", ("source", job.PrimaryInput), ("target", target)),TextWrapping=TextWrapping.Wrap},
             new StackPanel{Orientation=Avalonia.Layout.Orientation.Horizontal,Spacing=10,Children={no,yes}}}
         };
-        if (!await prompt.ShowDialog<bool>(this)) { work.Update("Replacement cancelled."); return; }
+        if (!await prompt.ShowDialog<bool>(this)) { work.Update(T("tools.cancelled")); return; }
         work.StartMux();
-        var path = await replacement(this, mux, job, token, (p, s) => work.Update($"Merging   ·   {p:F1}%   {s}", p));
+        var path = await replacement(this, mux, job, token, (p, s) => work.Update($"{T("tools.saving")} · {p:F1}%   {s}", p));
         ReplaceButton.IsEnabled = SaveCopy.IsEnabled = false;
         Edit.IsVisible = false;
         Review.IsVisible = true;
         Back.IsEnabled = false;
-        work.Update("Saved " + path, 100);
+        work.Update(T("tools.savedTo", ("path", path)), 100);
     }
 
     async Task Save(CancellationToken token)
@@ -442,16 +442,16 @@ public partial class TrackEditor : Window
         var ext = job!.OutputContainer;
         var file = await StorageProvider.SaveFilePickerAsync(new()
         {
-            Title = "Save a new copy",
+            Title = T("tools.saveAs"),
             SuggestedFileName = Path.GetFileName(job.OutputPath),
             DefaultExtension = ext,
             FileTypeChoices = [new FilePickerFileType(ext.ToUpperInvariant()) { Patterns = ["*." + ext] }]
         });
-        if (file?.TryGetLocalPath() is not { } path) { work.Update("Save As cancelled."); return; }
-        if (!Path.GetExtension(path).Equals("." + ext, StringComparison.OrdinalIgnoreCase)) throw new IOException("Use the reviewed ." + ext + " extension.");
+        if (file?.TryGetLocalPath() is not { } path) { work.Update(T("tools.cancelled")); return; }
+        if (!Path.GetExtension(path).Equals("." + ext, StringComparison.OrdinalIgnoreCase)) throw new IOException(T("tools.errorExtension", ("extension", "." + ext)));
         job.OutputPath = path;
         work.StartMux();
-        await mux.SaveAs(job, token, (p, s) => work.Update($"Saving   ·   {p:F1}%   {s}", p));
-        work.Update("Saved " + path, 100);
+        await mux.SaveAs(job, token, (p, s) => work.Update($"{T("tools.saving")} · {p:F1}%   {s}", p));
+        work.Update(T("tools.savedTo", ("path", path)), 100);
     }
 }

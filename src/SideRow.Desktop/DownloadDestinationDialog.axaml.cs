@@ -35,7 +35,7 @@ public partial class DownloadDestinationDialog : Window
             {
                 var folders = await StorageProvider.OpenFolderPickerAsync(new()
                 {
-                    Title = "Choose download directory",
+                    Title = T("transfer.chooseDownloadDir"),
                     AllowMultiple = false
                 });
                 if (folders.FirstOrDefault()?.TryGetLocalPath() is string dir)
@@ -44,7 +44,7 @@ public partial class DownloadDestinationDialog : Window
                     ErrorText.Text = "";
                 }
             }
-            catch (Exception) { ErrorText.Text = "Unable to open folder picker."; }
+            catch (Exception) { ErrorText.Text = T("errors.folderPickerFailed"); }
         };
         CancelButton.Click += (_, _) => Close(null);
         ConfirmButton.Click += (_, _) =>
@@ -52,7 +52,7 @@ public partial class DownloadDestinationDialog : Window
             var raw = PathBox.Text?.Trim() ?? "";
             if (raw.Length == 0 || !Path.IsPathFullyQualified(raw) || raw.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
             {
-                ErrorText.Text = "Choose an absolute folder path.";
+                ErrorText.Text = T("prefs.errorFolder");
                 PathBox.Focus();
                 return;
             }
@@ -66,7 +66,7 @@ public partial class DownloadDestinationDialog : Window
         if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
         {
             PreviewLabel.IsVisible = false;
-            PreviewText.Text = "Downloads are organized inside a SideRow folder (Movies/ and Series/).";
+            PreviewText.Text = T("prefs.managedSubfolder");
             ToolTip.SetTip(PreviewBox, null);
             return;
         }
@@ -81,7 +81,7 @@ public partial class DownloadDestinationDialog : Window
         else
         {
             PreviewLabel.IsVisible = false;
-            PreviewText.Text = "Downloads are organized inside a SideRow folder (Movies/ and Series/).";
+            PreviewText.Text = T("prefs.managedSubfolder");
             ToolTip.SetTip(PreviewBox, null);
         }
     }

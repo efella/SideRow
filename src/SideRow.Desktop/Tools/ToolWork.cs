@@ -43,7 +43,7 @@ internal sealed class ToolWork
         cancel.IsEnabled = true;
         Update(label);
         try { await action(cts.Token); }
-        catch (OperationCanceledException) { Update("Cancelled. Originals are unchanged."); }
+        catch (OperationCanceledException) { Update(T("tools.cancelled")); }
         catch (Exception ex) { Update(ex.Message); }
         finally
         {

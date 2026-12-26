@@ -17,7 +17,7 @@ public partial class MainWindow
     {
         if (Following is not {} next || !CanSendFollowing(next)) return;
         var path = next.Files![0];
-        if (!File.Exists(path)) { Notice("The next episode is no longer available."); return; }
+        if (!File.Exists(path)) { Notice(T("errors.fileGone")); return; }
         if (transfer.State == "received") ShowTransfer(new());
         SendNext.IsVisible = false;
         RestoreFocus();
@@ -67,9 +67,9 @@ public partial class MainWindow
 
     private string FollowingStatus(QueueItem next, string status)
     {
-        if (peer == null) return "Ready";
-        if (NeedsNextRelay(next)) return $"Encrypted relay · {Bytes(transfer.RelayBytes ?? Math.Max(0, transfer.Total - transfer.Done))} left";
-        return status == "Send" ? "Not sent" : status;
+        if (peer == null) return T("room.ready");
+        if (NeedsNextRelay(next)) return T("playlist.relayLeft", ("size", Bytes(transfer.RelayBytes ?? Math.Max(0, transfer.Total - transfer.Done))));
+        return status;
     }
 
     private string waitingVideo = "";
@@ -94,9 +94,9 @@ public partial class MainWindow
         }
         var state = Flow(currentIndex);
         var send = epoch != "" && state.CanSend && transfer.State is "idle" or "sent" or "received";
-        WaitingTitle.Text = $"Waiting for room · {Episode.Parse(MediaName).Token}";
-        WaitingStatus.Text = send ? (Group ? "Some guests need this episode." : "Your guest needs this episode.") :
-            state.CanSend ? "Waiting for connection or current transfer" : EpisodeStatus(currentIndex);
+        WaitingTitle.Text = T("playlist.waitingForRoomTitle", ("token", Episode.Parse(MediaName).Token));
+        WaitingStatus.Text = send ? (Group ? T("playlist.guestsNeedEpisode") : T("playlist.guestNeedsEpisode")) :
+            state.CanSend ? T("playlist.waitingTransfer") : EpisodeStatus(currentIndex);
         SendCurrent.IsVisible = send;
         ChooseWaiting.IsVisible = send && queue.Length > 1;
     }

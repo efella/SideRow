@@ -108,7 +108,7 @@ public partial class MainWindow
     private async Task OpenUpdateReleasePageAsync()
     {
         if (startupUpdate != null && !await UpdateChecker.DownloadAsync(this, startupUpdate))
-            Notice("Couldn't open the release page");
+            Notice(T("updater.openReleaseFailed"));
     }
 
     private async void CheckOnStartup()
@@ -168,7 +168,7 @@ public partial class MainWindow
         var cts = new CancellationTokenSource();
         updateCts = cts;
         updateState = UpdateBannerState.Downloading;
-        updateStatusMessage = $"Downloading SideRow v{release.Version}…";
+        updateStatusMessage = T("updater.downloading", ("version", release.Version));
         updatePercent = 0;
         updateIndeterminate = true;
         RefreshUpdateBanner();
@@ -185,12 +185,12 @@ public partial class MainWindow
                     var percent = Math.Clamp((int)Math.Round(p.BytesReceived * 100d / total), 0, 100);
                     updatePercent = percent;
                     updateIndeterminate = false;
-                    updateStatusMessage = $"Downloading SideRow v{release.Version}… {percent}% ({downloadedMb:0.0} / {totalMb:0.0} MB)";
+                    updateStatusMessage = T("updater.downloadingProgress", ("version", release.Version), ("percent", percent), ("done", $"{downloadedMb:0.0}"), ("total", $"{totalMb:0.0}"));
                 }
                 else
                 {
                     updateIndeterminate = true;
-                    updateStatusMessage = $"Downloading SideRow v{release.Version}… ({downloadedMb:0.0} MB)";
+                    updateStatusMessage = T("updater.downloadingUnknown", ("version", release.Version), ("done", $"{downloadedMb:0.0}"));
                 }
                 RefreshUpdateBanner();
             });
@@ -208,7 +208,7 @@ public partial class MainWindow
                     if (closed || updateCts != cts) return;
                     updateState = UpdateBannerState.Verifying;
                     updateIndeterminate = true;
-                    updateStatusMessage = "Verifying SHA-256 checksum…";
+                    updateStatusMessage = T("updater.verifying");
                     RefreshUpdateBanner();
                 }));
 
@@ -220,7 +220,7 @@ public partial class MainWindow
 
             updateState = UpdateBannerState.Verifying;
             updateIndeterminate = true;
-            updateStatusMessage = "Verifying SHA-256 checksum…";
+            updateStatusMessage = T("updater.verifying");
             RefreshUpdateBanner();
 
             var prepared = await UpdateInstaller.PrepareAsync(plan, release.Version, stagingDir, packagePath, cts.Token);
@@ -270,14 +270,14 @@ public partial class MainWindow
         {
             if (closed) return;
             updateState = UpdateBannerState.Error;
-            updateStatusMessage = $"Download failed: {ex.Message}";
+            updateStatusMessage = T("updater.downloadFailed", ("error", ex.Message));
             RefreshUpdateBanner();
         }
         catch (Exception)
         {
             if (closed) return;
             updateState = UpdateBannerState.Error;
-            updateStatusMessage = "Update could not be applied automatically.";
+            updateStatusMessage = T("updater.failedAuto");
             RefreshUpdateBanner();
         }
         finally
@@ -295,7 +295,7 @@ public partial class MainWindow
         var prepared = pendingPreparedUpdate;
         updateState = UpdateBannerState.Applying;
         updateIndeterminate = true;
-        updateStatusMessage = "Installing update and restarting…";
+        updateStatusMessage = T("updater.applying");
         RefreshUpdateBanner();
 
         var launched = await UpdateInstaller.ExecuteInstallHandoffAsync(
@@ -332,7 +332,7 @@ public partial class MainWindow
                 Video.IsVisible = false;
                 EmptyState.IsVisible = true;
                 updateState = UpdateBannerState.Error;
-                updateStatusMessage = "Update could not be applied automatically.";
+                updateStatusMessage = T("updater.failedAuto");
                 RefreshUpdateBanner();
             });
 

@@ -24,7 +24,7 @@ public sealed class VolumeWedge : RangeBase
         Height=28;
         VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center;
         Cursor=new Cursor(StandardCursorType.Hand);
-        ToolTip.SetTip(this,"Drag up to 125% · ↑ / ↓ adjust up to 200%");
+        Bind(ToolTip.TipProperty,(Avalonia.Data.Binding)new Localization.TExtension("player.volumeWedgeTip").ProvideValue(null!));
     }
 
     public override void Render(DrawingContext context)

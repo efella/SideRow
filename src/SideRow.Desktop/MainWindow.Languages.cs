@@ -36,7 +36,7 @@ public partial class MainWindow
         var result = new Dictionary<int, SubtitleChoice>();
         foreach (var (id, name) in entries)
         {
-            var label = TrackLabel(id, name);
+            var label = TrackKey(id, name);
             var codes = languages[id].Distinct().ToArray();
             result[id] = new(label, id >= 0 && codes.Length == 1 ? codes[0] : "und");
         }
@@ -55,8 +55,11 @@ public partial class MainWindow
         return null;
     }
 
+    /// <summary>The name saved for a series. It stays the same in every app language.</summary>
+    private static string TrackKey(int id, string? name) => id < 0 ? "Off" : string.IsNullOrWhiteSpace(name) ? $"Track {id}" : name;
+
     private static string TrackLabel(int id, string? name) =>
-        id < 0 ? "Off" : string.IsNullOrWhiteSpace(name) ? $"Track {id}" : name;
+        id < 0 ? T("app.off") : string.IsNullOrWhiteSpace(name) ? T("player.trackNumber", ("number", id)) : name;
 
     private void SelectSubtitleTrack(int id)
     {
@@ -98,7 +101,7 @@ public partial class MainWindow
         try
         {
             var desc = player.AudioTrackDescription?.FirstOrDefault(t => t.Id == id);
-            if (id >= 0 && desc != null) label = TrackLabel(id, desc.Value.Name);
+            if (id >= 0 && desc != null) label = TrackKey(id, desc.Value.Name);
             using var media = player.Media;
             code = media?.Tracks?
                 .Where(t => t.TrackType == TrackType.Audio && t.Id == id)
@@ -143,7 +146,7 @@ public partial class MainWindow
                     {
                         foreach (var candidate in player.AudioTrackDescription ?? [])
                         {
-                            if (candidate.Id >= 0 && string.Equals(TrackLabel(candidate.Id, candidate.Name), spAudio.AudioLabel, StringComparison.OrdinalIgnoreCase))
+                            if (candidate.Id >= 0 && string.Equals(TrackKey(candidate.Id, candidate.Name), spAudio.AudioLabel, StringComparison.OrdinalIgnoreCase))
                             {
                                 player.SetAudioTrack(candidate.Id);
                                 seriesAudioApplied = true;

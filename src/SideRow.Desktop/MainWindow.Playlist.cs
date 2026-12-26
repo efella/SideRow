@@ -1,3 +1,4 @@
+using SideRow.Desktop.Localization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -42,7 +43,7 @@ public partial class MainWindow
         e.Handled = true;
         if (!CanControl)
         {
-            Notice("Only the host can modify the room playlist.");
+            Notice(T("playlist.hostOnlyModify"));
             return;
         }
         var items = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
@@ -57,14 +58,14 @@ public partial class MainWindow
     {
         if (!CanControl)
         {
-            Notice("Only the host can modify the room playlist.");
+            Notice(T("playlist.hostOnlyModify"));
             return;
         }
         var items = await StorageProvider.OpenFilePickerAsync(new()
         {
-            Title = "Add videos to room playlist",
+            Title = T("playlist.addVideosTitle"),
             AllowMultiple = true,
-            FileTypeFilter = [new FilePickerFileType("Videos") { Patterns = MovieExtensions.Select(ext => "*" + ext).ToArray() }]
+            FileTypeFilter = [new FilePickerFileType(T("mediaInfo.video")) { Patterns = MovieExtensions.Select(ext => "*" + ext).ToArray() }]
         });
         if (closed || items.Count == 0) return;
         var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>()
@@ -371,12 +372,12 @@ public partial class MainWindow
         var item = queue[index];
         if (item.Files is not { Length: > 0 } files || !File.Exists(files[0]))
         {
-            Notice("Local file is not available to send.");
+            Notice(T("errors.fileGone"));
             return;
         }
         if (epoch == "" || transfer.State is not ("idle" or "sent" or "received"))
         {
-            Notice("Connect and finish any current transfer before sending.");
+            Notice(T("transfer.finishFirst"));
             return;
         }
         if (transfer.State == "received") ShowTransfer(new());
@@ -385,7 +386,7 @@ public partial class MainWindow
             : null;
         if (targets is { Length: 0 })
         {
-            Notice("Everyone already has this item.");
+            Notice(T("transfer.summaryEveryoneHasIt"));
             return;
         }
         _ = StartUpload([files[0]], 0, true, prefs.PreferredOnly, targets, upNext: item.Hash.Length == 64 ? item.Hash : null);
@@ -416,7 +417,7 @@ public partial class MainWindow
             var status = isUrlItem
                 ? "URL"
                 : peer == null
-                    ? (item.Available ? "Ready" : "Missing")
+                    ? T(item.Available ? "playlist.ready" : "playlist.missing")
                     : EpisodeStatus(i);
             var canSend = !isUrlItem && peer != null && epoch != "" && item.Files is { Length: > 0 } && (!Group || host) &&
                           Flow(i).CanSend && transfer.State is "idle" or "sent" or "received";
@@ -449,11 +450,11 @@ public partial class MainWindow
             if (!string.IsNullOrEmpty(status)) metaParts.Add(status);
             var metaText = new TextBlock
             {
-                Text = string.Join(" · ", metaParts),
+                Text = Loc.Instance.Mark(string.Join(" · ", metaParts)),
                 FontSize = 10,
-                Foreground = status.Contains("Ready", StringComparison.OrdinalIgnoreCase)
+                Foreground = !isUrlItem && (peer == null ? item.Available : PartnerHas(i))
                     ? Brushes.MediumSeaGreen
-                    : status.Contains("Missing", StringComparison.OrdinalIgnoreCase) || status.Contains("Not sent", StringComparison.OrdinalIgnoreCase)
+                    : !isUrlItem && (peer == null || OffersEpisode(i))
                         ? Brushes.IndianRed
                         : Brushes.LightGray,
                 TextTrimming = TextTrimming.CharacterEllipsis
@@ -464,7 +465,7 @@ public partial class MainWindow
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
             if (canSend)
             {
-                var sendBtn = new Button { Content = "Send", Padding = new Thickness(5, 1), FontSize = 10, Focusable = false };
+                var sendBtn = new Button { Content = T("playlist.send"), Padding = new Thickness(5, 1), FontSize = 10, Focusable = false };
                 sendBtn.Classes.Add("drawer-send");
                 sendBtn.Click += (_, _) => SendPlaylistItemToMissing(idx);
                 actions.Children.Add(sendBtn);

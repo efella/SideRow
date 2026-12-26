@@ -100,20 +100,20 @@ public partial class MainWindow
     {
         if (!loaded || closed) return;
         bool remote=actor!=""?actor!=selfId:origin!="" && origin!=Role;
-        var who=members.FirstOrDefault(m=>m.PeerId==actor)?.Name??"Guest";
+        var who=members.FirstOrDefault(m=>m.PeerId==actor)?.Name??T("room.guest");
         var (icon,text)=action switch
         {
-            "pause" => ("PauseIcon",remote ? $"{who} paused" : "You paused"),
-            "play" => ("PlayIcon",remote ? $"{who} pressed play" : "Play"),
-            "seek" => (position<player.Time ? "BackIcon" : "ForwardIcon",(remote?$"{who} sought to ":"")+Clock(position,Duration>=3600000)),
+            "pause" => ("PauseIcon",remote ? T("player.peerPaused",("name",who)) : T("player.youPaused")),
+            "play" => ("PlayIcon",remote ? T("player.peerPressedPlay",("name",who)) : T("player.play")),
+            "seek" => (position<player.Time ? "BackIcon" : "ForwardIcon",remote?T("player.peerSought",("name",who),("time",Clock(position,Duration>=3600000))):Clock(position,Duration>=3600000)),
             "volume" => (position==0 ? "MutedIcon" : "VolumeIcon",$"{position}%"),
-            "end" => ("StopIcon",IsSeries?"End of episode":"End of movie"),
-            "hold" => ("PauseIcon","Buffering…"),
-            "refill" when playing => ("PlayIcon","Resuming together"),
+            "end" => ("StopIcon",T(IsSeries?"player.endOfEpisode":"player.endOfMovie")),
+            "hold" => ("PauseIcon",T("player.buffering")),
+            "refill" when playing => ("PlayIcon",T("player.resumingTogether")),
             "lost" => ("PauseIcon",Localization.Loc.Instance["player.connectionLost"]),
-            "offline" => ("PauseIcon","Room closed · Rejoin to continue"),
-            "waiting" => ("PauseIcon","Paused · Waiting for room"),
-            "stall" => ("PauseIcon","Paused · Playback stalled"),
+            "offline" => ("PauseIcon",T("player.roomClosedRejoin")),
+            "waiting" => ("PauseIcon",T("player.pausedWaiting")),
+            "stall" => ("PauseIcon",T("player.pausedStalled")),
             _ => ("","")
         };
         if (icon=="") return;

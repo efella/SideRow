@@ -32,7 +32,7 @@ public partial class MainWindow
 
     private void SetupSeriesDetail()
     {
-        SeriesOpenFolderLabel.Text = OperatingSystem.IsMacOS() ? "Reveal in Finder" : "Open folder";
+        SeriesOpenFolderLabel.Text = T("mediaInfo.showInFolder");
         SeriesBackButton.Click += (_, _) => CloseSeriesDetail();
         SeriesRefreshButton.Click += (_, _) =>
         {
@@ -60,13 +60,13 @@ public partial class MainWindow
             var items = new List<MenuItem>();
             if (state.WatchedEpisodes < state.TotalEpisodes)
             {
-                var markAll = new MenuItem { Header = "Mark show watched" };
+                var markAll = new MenuItem { Header = T("library.markWatched") };
                 markAll.Click += (_, _) => SetWatchedStatus(allPaths, true);
                 items.Add(markAll);
             }
             if (state.WatchedEpisodes > 0)
             {
-                var unmarkAll = new MenuItem { Header = "Mark show unwatched" };
+                var unmarkAll = new MenuItem { Header = T("library.markUnwatched") };
                 unmarkAll.Click += (_, _) => SetWatchedStatus(allPaths, false);
                 items.Add(unmarkAll);
             }
@@ -144,7 +144,7 @@ public partial class MainWindow
                     },
                     new TextBlock
                     {
-                        Text = "Watched",
+                        Text = T("library.watched"),
                         FontSize = fontSize,
                         FontWeight = FontWeight.Medium,
                         Foreground = watchedBadgeTextBrush,
@@ -260,8 +260,8 @@ public partial class MainWindow
         }
 
         SeriesMarkSeasonButton.Content = selectedSeason.AllWatched
-            ? "Mark season unwatched"
-            : "Mark season watched";
+            ? T("library.markUnwatched")
+            : T("library.markWatched");
 
         var allSeriesPaths = state.Seasons.SelectMany(s => s.Episodes).Select(e => e.Path).ToArray();
         var toParse = new List<SeriesEpisodeInfo>();
@@ -305,30 +305,30 @@ public partial class MainWindow
             parts.Add("CC");
 
         if (hasExternalAudio)
-            parts.Add("Ext Audio");
+            parts.Add(T("player.audioLabel"));
 
-        return parts.Count > 0 ? string.Join("  ·  ", parts) : "Ready to play";
+        return parts.Count > 0 ? string.Join("  ·  ", parts) : T("transfer.readyToPlay");
     }
 
     private MenuItem[] BuildEpisodeRowMenuItems(SeriesEpisodeInfo ep, string[] allSeriesPaths)
     {
         var items = new List<MenuItem>();
-        var play = new MenuItem { Header = ep.IsInProgress ? "Resume" : "Play" };
+        var play = new MenuItem { Header = T(ep.IsInProgress ? "library.resume" : "player.play") };
         play.Click += async (_, _) => await OpenLibraryPathAsync(ep.Path, allSeriesPaths, startFromBeginning: false, autoPlay: true);
         items.Add(play);
 
         if (ep.IsInProgress || ep.Watched || ep.Position > 0)
         {
-            var restart = new MenuItem { Header = "Start from beginning" };
+            var restart = new MenuItem { Header = T("library.startOver") };
             restart.Click += async (_, _) => await OpenLibraryPathAsync(ep.Path, allSeriesPaths, startFromBeginning: true, autoPlay: true);
             items.Add(restart);
         }
 
-        var toggleWatched = new MenuItem { Header = ep.Watched ? "Mark as unwatched" : "Mark as watched" };
+        var toggleWatched = new MenuItem { Header = T(ep.Watched ? "library.markUnwatched" : "library.markWatched") };
         toggleWatched.Click += (_, _) => SetWatchedStatus([ep.Path], !ep.Watched);
         items.Add(toggleWatched);
 
-        var reveal = new MenuItem { Header = OperatingSystem.IsMacOS() ? "Reveal in Finder" : "Open folder" };
+        var reveal = new MenuItem { Header = T("mediaInfo.showInFolder") };
         reveal.Click += (_, _) => PlatformFiles.RevealInFileManager(ep.Path);
         items.Add(reveal);
 
@@ -344,6 +344,7 @@ public partial class MainWindow
         var placeholder = new Avalonia.Controls.Shapes.Path
         {
             Data = (Geometry)this.FindResource("PlayIcon")!,
+            FlowDirection = Avalonia.Media.FlowDirection.LeftToRight,
             Fill = amberBrush,
             Width = 16,
             Height = 18,
@@ -374,6 +375,7 @@ public partial class MainWindow
             Child = new Avalonia.Controls.Shapes.Path
             {
                 Data = (Geometry)this.FindResource("PlayIcon")!,
+                FlowDirection = Avalonia.Media.FlowDirection.LeftToRight,
                 Fill = amberBrush,
                 Width = 11,
                 Height = 13,
@@ -461,7 +463,7 @@ public partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
-                    Text = "Downloaded",
+                    Text = T("app.downloaded"),
                     FontSize = 10,
                     FontWeight = FontWeight.Medium,
                     Foreground = badgeTextBrush
@@ -499,7 +501,7 @@ public partial class MainWindow
             Cursor = new Cursor(StandardCursorType.Hand),
             VerticalAlignment = VerticalAlignment.Center
         };
-        ToolTip.SetTip(moreBtn, "Episode actions");
+        ToolTip.SetTip(moreBtn, T("library.moreActions"));
         moreBtn.PointerEntered += (_, _) =>
         {
             moreBtn.Background = moreHoverBrush;

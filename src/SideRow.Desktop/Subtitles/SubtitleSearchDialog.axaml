@@ -1,13 +1,10 @@
 <Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="using:SideRow.Desktop.Localization"
+        xmlns:loc="using:SideRow.Desktop.Localization" xmlns:app="using:SideRow.Desktop"
         x:Class="SideRow.Desktop.SubtitleSearchDialog"
         Title="{loc:T openSub.dialogTitle}" Width="740" Height="560" MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
         Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
-    <Window.Resources>
-        <Color x:Key="SystemAccentColor">#E59A38</Color>
-    </Window.Resources>
     <Window.Styles>
         <Style Selector="Button">
             <Setter Property="CornerRadius" Value="4"/>
@@ -30,10 +27,13 @@
     </Window.Styles>
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,16" RowSpacing="10">
         <StackPanel Spacing="6">
-            <TextBlock Text="{loc:T openSub.dialogTitle}" FontSize="19" FontWeight="SemiBold"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="{loc:T openSub.dialogTitle}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <app:HelpLink Grid.Column="1" Topic="opensubtitles-setup"/>
+            </Grid>
             <Grid ColumnDefinitions="*,140,Auto" ColumnSpacing="8">
-                <TextBox x:Name="QueryBox" Watermark="{loc:T openSub.queryPlaceholder}" AutomationProperties.Name="Search query"/>
-                <TextBox Grid.Column="1" x:Name="LanguagesBox" FlowDirection="LeftToRight" Watermark="tr, en" AutomationProperties.Name="Languages"/>
+                <TextBox x:Name="QueryBox" Watermark="{loc:T openSub.queryPlaceholder}" AutomationProperties.Name="{loc:T openSub.queryPlaceholder}"/>
+                <TextBox Grid.Column="1" x:Name="LanguagesBox" FlowDirection="LeftToRight" Watermark="tr, en" AutomationProperties.Name="{loc:T tools.colLanguage}"/>
                 <Button Grid.Column="2" x:Name="SearchButton" Content="{loc:T openSub.searchAction}" Classes="primary" IsDefault="True"/>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">

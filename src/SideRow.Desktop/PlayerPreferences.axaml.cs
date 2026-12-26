@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 
@@ -16,45 +17,23 @@ public partial class PlayerPreferences : Window
 
     private UpdateRelease? availableUpdate;
     private static readonly SubtitleStyle Defaults = new();
-    private static readonly Choice<int>[] Sizes =
-    [
-        new("50% · Tiny", 50), new("65% · Extra Small", 65), new("75% · Small", 75), new("85% · Compact", 85),
-        new("100% · Normal", 100), new("120% · Large", 120), new("140% · Larger", 140), new("165% · Huge", 165),
-        new("Custom", 0),
-    ];
-    private static readonly Choice<int>[] Colors =
-    [
-        new("White", 0xFFFFFF), new("Yellow", 0xFFFF00), new("Light cyan", 0xCCFFFF),
-        new("Light green", 0xCCFFCC), new("Light pink", 0xFFCCDD),
-    ];
-    private static readonly Choice<int>[] Outlines =
-    [
-        new("None", 0), new("Thin", 2), new("Medium", 4), new("Thick", 6),
-    ];
-    private static readonly Choice<int>[] Encodings =
-    [
-        new("Automatic", 0), new("Windows Turkish (1254)", 1254),
-        new("Windows Western European (1252)", 1252),
-    ];
-    private static readonly Choice<DiscordPresenceMode>[] DiscordModes =
-    [
-        new("Off", DiscordPresenceMode.Off),
-        new("Activity only (hide title)", DiscordPresenceMode.ActivityOnly),
-        new("Full (show title and episode)", DiscordPresenceMode.Full),
-    ];
+    // Built again when the language changes.
+    private Choice<int>[] Sizes = [], Colors = [], Outlines = [], Encodings = [];
+    private Choice<DiscordPresenceMode>[] DiscordModes = [];
 
     private readonly AppPreferences _current;
-    private readonly Choice<string>[] _fonts;
-    private readonly Func<string> _summary;
+    private readonly string[] _fontNames;
+    private Choice<string>[] _fonts = [];
+    private readonly Func<(string Text, bool Any)> _summary;
     private readonly Func<Window, bool, Task<string>> _cleanup;
     private int _percent = 100;
     private bool _saved;
 
-    public PlayerPreferences() : this(new(), () => "", (_, _) => Task.FromResult(""), false)
+    public PlayerPreferences() : this(new(), () => ("", false), (_, _) => Task.FromResult(""), false)
     {
     }
 
-    internal PlayerPreferences(AppPreferences current, Func<string> summary,
+    internal PlayerPreferences(AppPreferences current, Func<(string Text, bool Any)> summary,
         Func<Window, bool, Task<string>> cleanup, bool series,
         Action<UpdateRelease>? onUpdateFound = null,
         Action<UpdateRelease>? onInstallUpdate = null)
@@ -62,7 +41,6 @@ public partial class PlayerPreferences : Window
         InitializeComponent();
         FlowDirection = Localization.Loc.Instance.FlowDirection;
         DesktopKeys.ConfigureDialog(this);
-        if (OperatingSystem.IsMacOS() && CleanupChoice.Items[1] is ComboBoxItem trash) trash.Content = Localization.Loc.Instance["prefs.cleanupTrash"];
         _current = current;
         _summary = summary;
         _cleanup = cleanup;
@@ -84,8 +62,10 @@ public partial class PlayerPreferences : Window
             {
                 Localization.Loc.Instance.SetLanguage(picked.Value);
                 FlowDirection = Localization.Loc.Instance.FlowDirection;
-                UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
-                PopulateUploadCapPresets();
+                UpdateVersion.Text = $"SideRow {UpdateChecker.CurrentVersion}";
+                LocalizeChoices();
+                UpdateFolderPreview();
+                RefreshStorageSummary();
                 RefreshProxyCacheSummary();
                 if (StorePackage.IsPackaged)
                     UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
@@ -95,17 +75,10 @@ public partial class PlayerPreferences : Window
         var fonts = FontManager.Current.SystemFonts.Select(font => font.Name);
         if (!string.IsNullOrEmpty(current.Style.Font))
             fonts = fonts.Append(current.Style.Font);
-        _fonts = fonts.Distinct(StringComparer.OrdinalIgnoreCase)
+        _fontNames = fonts.Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(name => new Choice<string>(name, name))
-            .Prepend(new Choice<string>("System default", ""))
             .ToArray();
-
-        FontChoice.ItemsSource = _fonts;
-        SizeChoice.ItemsSource = Sizes;
-        ColorChoice.ItemsSource = Colors;
-        OutlineChoice.ItemsSource = Outlines;
-        EncodingChoice.ItemsSource = Encodings;
+        LocalizeChoices();
         SizeChoice.SelectionChanged += (_, _) =>
         {
             if (SizeChoice.SelectedItem is Choice<int> { Value: > 0 } selected)
@@ -129,11 +102,11 @@ public partial class PlayerPreferences : Window
         NightChoice.IsChecked = current.Night;
         AutoCropChoice.IsChecked = current.AutoCropBlackBars;
         RememberChoice.IsChecked = current.Remember;
-        UpdateVersion.Text = Localization.Loc.Instance.Format("prefs.updatesHeader", ("version", UpdateChecker.CurrentVersion));
+        UpdateVersion.Text = $"SideRow {UpdateChecker.CurrentVersion}";
         if (StorePackage.IsPackaged)
         {
             CheckUpdates.IsVisible = false;
-            AutomaticUpdates.IsVisible = false;
+            AutomaticUpdatesRow.IsVisible = false;
             GetUpdate.IsVisible = false;
             UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
         }
@@ -143,18 +116,18 @@ public partial class PlayerPreferences : Window
             CheckUpdates.Click += async (_, _) =>
             {
                 CheckUpdates.IsEnabled = GetUpdate.IsVisible = false;
-                UpdateStatus.Text = "Checking…";
+                UpdateStatus.Text = T("prefs.checkingUpdates");
                 try
                 {
                     availableUpdate = await UpdateChecker.CheckAsync();
                     UpdateStatus.Text = availableUpdate == null
-                        ? $"You're up to date (v{UpdateChecker.CurrentVersion})"
-                        : $"Update available: v{availableUpdate.Version}";
+                        ? T("prefs.upToDate", ("version", UpdateChecker.CurrentVersion))
+                        : T("prefs.updateAvailable", ("version", availableUpdate.Version));
                     if (availableUpdate != null)
                     {
                         onUpdateFound?.Invoke(availableUpdate);
                         var canAuto = UpdateInstaller.ResolvePlan(availableUpdate).CanAutoUpdate;
-                        GetUpdate.Content = canAuto ? "Update now" : "Open release";
+                        GetUpdate.Content = T(canAuto ? "updater.updateNow" : "updater.openRelease");
                         GetUpdate.IsVisible = true;
                     }
                     else
@@ -162,7 +135,7 @@ public partial class PlayerPreferences : Window
                         GetUpdate.IsVisible = false;
                     }
                 }
-                catch (Exception) { UpdateStatus.Text = "Couldn't check right now"; }
+                catch (Exception) { UpdateStatus.Text = T("prefs.checkFailed"); }
                 finally { CheckUpdates.IsEnabled = true; }
             };
             GetUpdate.Click += async (_, _) =>
@@ -176,7 +149,7 @@ public partial class PlayerPreferences : Window
                     return;
                 }
                 if (!await UpdateChecker.DownloadAsync(this, release))
-                    UpdateStatus.Text = "Couldn't open the release page";
+                    UpdateStatus.Text = T("updater.openReleaseFailed");
             };
         }
         EmbedChoice.IsChecked=current.EmbedBeforeSend;
@@ -187,7 +160,6 @@ public partial class PlayerPreferences : Window
         PreferredChoice.IsChecked = current.PreferredOnly;
         EarlyChoice.IsChecked = current.Early;
         AutoRelayChoice.IsChecked = current.AutoAllowRelayTransfers;
-        PopulateUploadCapPresets();
         var capMbps = UploadCapPresets.ClampMbps(current.UploadLimitMbps);
         var capPresetIndex = UploadCapPresets.PresetIndex(capMbps);
         UploadCapPresetChoice.SelectedIndex = capPresetIndex;
@@ -211,7 +183,6 @@ public partial class PlayerPreferences : Window
         RoomChatOverlayChoice.IsChecked = current.ShowRoomChatOverlay;
         FloatingReactionsChoice.IsChecked = current.ShowFloatingReactions;
         PrefetchNextChoice.IsChecked = current.PrefetchNextQueueItem;
-        DiscordPresenceChoice.ItemsSource = DiscordModes;
         var initialDiscordMode = Enum.IsDefined(current.DiscordPresence) ? current.DiscordPresence : DiscordPresenceMode.ActivityOnly;
         DiscordPresenceChoice.SelectedItem = DiscordModes.First(c => c.Value == initialDiscordMode);
         DiscordInvitesChoice.IsChecked = current.DiscordAllowInvites;
@@ -228,24 +199,52 @@ public partial class PlayerPreferences : Window
         FollowChoice.IsChecked = current.AutoFollow;
         LongChoice.Value = Math.Clamp(current.LongSeconds, 0, (int)LongChoice.Maximum);
         ShortChoice.Value = Math.Clamp(current.ShortSeconds, 0, (int)ShortChoice.Maximum);
-        SeriesTab.IsVisible = series;
-        if (series)
-            RemoveWatched.Content = "Remove watched episodes…";
+        RemoveWatched.Bind(ContentProperty, (Avalonia.Data.Binding)new Localization.TExtension(series ? "prefs.removeWatchedEpisodes" : "prefs.removeWatchedFiles").ProvideValue(null!));
         SetupSubtitlesTab(current);
         RefreshStorageSummary();
         RefreshProxyCacheSummary();
     }
 
-    internal void SelectSubtitlesTab() => Sections.SelectedItem = SubtitlesTab;
+    /// <summary>For people who came here to enter their OpenSubtitles or translation key.</summary>
+    internal void SelectSubtitlesTab()
+    {
+        Sections.SelectedItem = SubtitlesTab;
+        Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
+            () => OpenSubtitlesCard.BringIntoView(new Avalonia.Rect(0, 0, 1, SubtitlesTab.Bounds.Height + 2000)), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Fills every list with names in the current language and keeps what was selected.</summary>
+    private void LocalizeChoices()
+    {
+        static void Fill<TItem>(ComboBox box, TItem[] items)
+        {
+            var index = box.SelectedIndex;
+            box.ItemsSource = items;
+            box.SelectedIndex = index < items.Length ? index : -1;
+        }
+        _fonts = [new(T("app.systemDefault"), ""), .._fontNames.Select(name => new Choice<string>(name, name))];
+        Sizes = [..new[] { 50, 65, 75, 85, 100, 120, 140, 165 }.Select(value => new Choice<int>($"{value}%", value)), new(T("prefs.sizeCustom"), 0)];
+        Colors = [new(T("prefs.colorWhite"), 0xFFFFFF), new(T("prefs.colorYellow"), 0xFFFF00), new(T("prefs.colorCyan"), 0xCCFFFF), new(T("prefs.colorGreen"), 0xCCFFCC), new(T("prefs.colorPink"), 0xFFCCDD)];
+        Outlines = [new(T("prefs.outlineNone"), 0), new(T("prefs.outlineThin"), 2), new(T("prefs.outlineMedium"), 4), new(T("prefs.outlineThick"), 6)];
+        Encodings = [new(T("prefs.encodingAuto"), 0), new(T("prefs.encodingTurkish"), 1254), new(T("prefs.encodingWestern"), 1252)];
+        DiscordModes = [new(T("prefs.discordOff"), DiscordPresenceMode.Off), new(T("prefs.discordActivityOnly"), DiscordPresenceMode.ActivityOnly), new(T("prefs.discordFull"), DiscordPresenceMode.Full)];
+        Fill(FontChoice, _fonts);
+        Fill(SizeChoice, Sizes);
+        Fill(ColorChoice, Colors);
+        Fill(OutlineChoice, Outlines);
+        Fill(EncodingChoice, Encodings);
+        Fill(DiscordPresenceChoice, DiscordModes);
+        Fill(ContainerChoice, [T("prefs.containerKeep"), T("prefs.containerMkv"), T("prefs.containerMp4")]);
+        Fill(CleanupChoice, [T("prefs.cleanupKeep"), T(OperatingSystem.IsMacOS() ? "prefs.cleanupTrash" : "prefs.cleanupRecycle"), T("prefs.cleanupOriginalFolder")]);
+        Fill(DualSubPosPrefChoice, [T("dualSub.positionTop"), T("dualSub.positionAbovePrimary")]);
+        Fill(TranslateProviderChoice, [T("translate.providerNone"), "DeepL API", T("translate.providerOpenAi")]);
+        Fill(UploadCapPresetChoice, [T("transfer.capUnlimited"), T("transfer.capVoiceSafe"), T("transfer.capMedium"), T("transfer.capLow"), T("transfer.capCustom")]);
+        if (UiLanguageChoice.ItemsSource is List<Choice<string>> languages)
+            languages[0] = new(T("app.systemDefault"), Localization.Loc.SystemCode);
+    }
 
     private void SetupSubtitlesTab(AppPreferences current)
     {
-        var L = Localization.Loc.Instance;
-        DualSubPosPrefChoice.ItemsSource = new[]
-        {
-            L["dualSub.positionTop"],
-            L["dualSub.positionAbovePrimary"]
-        };
         DualSubPosPrefChoice.SelectedIndex =
             string.Equals(current.DualSubPosition, "AbovePrimary", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         DualSubScalePrefChoice.Value = Math.Clamp(current.DualSubFontScale <= 0 ? 100 : current.DualSubFontScale, 60, 200);
@@ -266,12 +265,6 @@ public partial class PlayerPreferences : Window
             catch { }
         };
 
-        TranslateProviderChoice.ItemsSource = new[]
-        {
-            L["translate.providerNone"],
-            "DeepL API",
-            L["translate.providerOpenAi"]
-        };
         TranslateProviderChoice.SelectedIndex = current.SubtitleTranslationProvider?.Trim().ToLowerInvariant() switch
         {
             "deepl" => 1,
@@ -294,7 +287,7 @@ public partial class PlayerPreferences : Window
         ClearProxyCacheButton.Click += (_, _) =>
         {
             var removed = ProxyTranscoder.ClearCache();
-            ProxyCacheStatus.Text = Localization.Loc.Instance.Format("proxy.cacheCleared", ("count", removed));
+            ProxyCacheStatus.Text = T("prefs.filesRemovedCount", ("count", removed));
             RefreshProxyCacheSummary();
         };
     }
@@ -302,8 +295,7 @@ public partial class PlayerPreferences : Window
     private void RefreshProxyCacheSummary()
     {
         var stats = ProxyTranscoder.GetCacheStats();
-        ProxyCacheSummary.Text = Localization.Loc.Instance.Format(
-            "proxy.cacheSummary",
+        ProxyCacheSummary.Text = T("prefs.fileCount",
             ("count", stats.FileCount),
             ("size", ProxyTranscodeDialog.FormatBytes(stats.TotalBytes)));
         ClearProxyCacheButton.IsEnabled = stats.FileCount > 0;
@@ -313,22 +305,6 @@ public partial class PlayerPreferences : Window
     {
         if(select) Sections.SelectedItem=ToolsTab;
         ToolOptions.Configure(this,discovery,_current.ToolFolder);
-    }
-
-    private void PopulateUploadCapPresets()
-    {
-        var L = Localization.Loc.Instance;
-        var prevIdx = UploadCapPresetChoice.SelectedIndex;
-        UploadCapPresetChoice.ItemsSource = new[]
-        {
-            L["transfer.capUnlimited"],
-            L["transfer.capVoiceSafe"],
-            L["transfer.capMedium"],
-            L["transfer.capLow"],
-            L["transfer.capCustom"],
-        };
-        if (prevIdx >= 0 && prevIdx < 5)
-            UploadCapPresetChoice.SelectedIndex = prevIdx;
     }
 
     private void SetSize(int value)
@@ -366,7 +342,7 @@ public partial class PlayerPreferences : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new()
             {
-                Title = "Choose a download folder",
+                Title = T("prefs.pickDownloadFolder"),
                 AllowMultiple = false,
             });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
@@ -377,7 +353,7 @@ public partial class PlayerPreferences : Window
         }
         catch (Exception)
         {
-            ErrorNotice.Text = "Unable to choose this folder. Try another location.";
+            ErrorNotice.Text = T("prefs.pickFolderFailed");
         }
     }
 
@@ -392,17 +368,17 @@ public partial class PlayerPreferences : Window
         var raw = FolderChoice.Text?.Trim() ?? "";
         if (raw.Length == 0 || !Path.IsPathFullyQualified(raw))
         {
-            FolderPreview.Text = "No default folder set. You will be asked where to save each transfer.";
+            FolderPreview.Text = T("prefs.noDefaultFolder");
             return;
         }
         try
         {
             var resolved = DownloadOrganizer.ResolveManagedRoot(raw);
-            FolderPreview.Text = $"Managed folder: {resolved}";
+            FolderPreview.Text = T("prefs.managedFolder", ("path", resolved));
         }
         catch (Exception)
         {
-            FolderPreview.Text = "Downloads are organized inside a SideRow subfolder.";
+            FolderPreview.Text = T("prefs.managedSubfolder");
         }
     }
 
@@ -410,12 +386,11 @@ public partial class PlayerPreferences : Window
     {
         try
         {
-            StorageSummary.Text = _summary();
-            CleanupActions.IsVisible=PlatformFiles.Supported && !StorageSummary.Text.StartsWith("0 registered");
+            (StorageSummary.Text, CleanupActions.IsVisible) = _summary();
         }
         catch (Exception)
         {
-            StorageSummary.Text = "Storage information is unavailable.";
+            StorageSummary.Text = T("prefs.storageUnavailable");
         }
     }
 
@@ -429,7 +404,7 @@ public partial class PlayerPreferences : Window
         }
         catch (Exception)
         {
-            StorageStatus.Text = "Unable to complete storage cleanup.";
+            StorageStatus.Text = T("prefs.cleanupFailed");
         }
         finally
         {
@@ -441,9 +416,10 @@ public partial class PlayerPreferences : Window
 
     private void Cancel(object? sender, RoutedEventArgs e) => Close(null);
 
-    private void ShowError(int tab, Control field, string message)
+    private void ShowError(Control field, string message)
     {
-        Sections.SelectedIndex = tab;
+        Sections.SelectedItem = field.FindLogicalAncestorOfType<TabItem>();
+        UpdateLayout();
         ErrorNotice.Text = message;
         field.BringIntoView();
         field.Focus();
@@ -455,34 +431,33 @@ public partial class PlayerPreferences : Window
         var subtitles = LanguageCodes(SubtitleChoice.Text);
         if (audio.Contains("und"))
         {
-            ShowError(0, AudioChoice, "Enter valid audio language codes or names.");
+            ShowError(AudioChoice, T("prefs.errorAudioLanguages"));
             return;
         }
 
         if (subtitles.Contains("und"))
         {
-            ShowError(0, SubtitleChoice, "Enter valid subtitle language codes or names.");
+            ShowError(SubtitleChoice, T("prefs.errorSubtitleLanguages"));
             return;
         }
 
         var folder = FolderChoice.Text?.Trim() ?? "";
         if (folder.Length > 0 && (!Path.IsPathFullyQualified(folder) || folder.IndexOfAny(Path.GetInvalidPathChars()) >= 0))
         {
-            ShowError(1, FolderChoice, "Enter an absolute download folder path or leave it blank.");
+            ShowError(FolderChoice, T("prefs.errorFolder"));
             return;
         }
 
         var hostPort = (int)Math.Round(HostPortChoice.Value ?? 0);
-        var networkTabIndex = Sections.Items.IndexOf(NetworkTab);
         if (!NetworkConfig.IsValidHostPort(hostPort))
         {
-            ShowError(networkTabIndex, HostPortChoice, "Enter 0 for automatic port selection, or a UDP port from 1024 to 65535.");
+            ShowError(HostPortChoice, T("prefs.errorPort"));
             return;
         }
 
-        if (!NetworkConfig.TryNormalizeRelayUrl(RelayChoice.Text, out var relay, out var relayError))
+        if (!NetworkConfig.TryNormalizeRelayUrl(RelayChoice.Text, out var relay, out _))
         {
-            ShowError(networkTabIndex, RelayChoice, relayError);
+            ShowError(RelayChoice, T("prefs.errorRelay"));
             return;
         }
 
@@ -528,7 +503,7 @@ public partial class PlayerPreferences : Window
             Threshold = (int)Math.Round(ThresholdChoice.Value ?? 25),
             Folder = folder,
             ToolFolder = ToolOptions.Folder,
-            DisplayName=string.IsNullOrWhiteSpace(NameChoice.Text)?new AppPreferences().DisplayName:NameChoice.Text.Trim(),
+            DisplayName=DisplayNames.Clean(NameChoice.Text),
             UiLanguage = (UiLanguageChoice.SelectedItem as Choice<string>)?.Value ?? Localization.Loc.SystemCode,
             Capacity=(int)(CapacityChoice.Value??8), UploadStreams=(int)(StreamsChoice.Value??3),
             HostOnly=ControlChoice.IsChecked==true,

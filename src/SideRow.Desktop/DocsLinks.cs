@@ -8,6 +8,12 @@ internal static class DocsLinks
 {
     public const string RoomsAndCodes = "rooms-and-codes";
     public const string DirectVsRelay = "direct-vs-relay";
+    public const string SendingFiles = "sending-files";
+    public const string LighterCopies = "lighter-copies";
+    public const string OpenSubtitles = "opensubtitles-setup";
+    public const string SubtitleTranslation = "subtitle-translation";
+    public const string QuickFingerprint = "quick-fingerprint";
+    public const string TrackEditor = "track-and-mux-editor";
 
     internal sealed record Locale(string Path);
     internal sealed record Translation(string? Slug, string? Title);
