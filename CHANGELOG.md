@@ -35,6 +35,7 @@ All notable changes to SideRow are documented in this file.
 - YouTube and similar sites now play in up to 1080p by default. Before, YouTube stopped at 360p. You can choose another limit in **Preferences → Tools**.
 - In a room, everyone opens the same page on their own computer. When someone's video has to load, the room waits and goes on by itself.
 - You can update yt-dlp in **Preferences → Tools**. Many YouTube videos also need a JavaScript runtime. SideRow uses Deno, Node.js 22 or QuickJS if you have one, and can download QuickJS.
+- When the site stops serving a video in the middle, SideRow gets a new address and continues from the same time.
 - When a link does not open, the message says what the problem is and offers the download or update that fixes it.
 
 ### Player and settings
@@ -43,11 +44,12 @@ All notable changes to SideRow are documented in this file.
 - **Media Info** shows the video, audio and subtitle tracks with readable names. You can show the file in its folder and copy its quick fingerprint.
 - Fixed the equalizer handles being cut off at the right edge. The equalizer and picture sliders have a new look.
 - Brought back the button that returns to the library. In a room, SideRow asks first, and you stay connected.
+- Fixed a freeze on macOS when another video was opened right after one had started.
 - Added tooltips to buttons that were hard to guess, and **?** links that open the docs.
 
 ### Languages
 
-- The new text is available in all 20 languages. Many older labels that were always in English, such as **Send movie** and **Participants**, are now translated too.
+- The new text is available in all 20 languages. Many older labels that were always in English, such as **Send movie** and **Participants**, are now translated too. So are the Discord status and the messages about downloading FFmpeg, yt-dlp and QuickJS.
 - Fixed the Arabic and Urdu layout. The video covered the side panel, the controls over the video did not show, and the rewind and forward icons were swapped.
 
 ### Linux

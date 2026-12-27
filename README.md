@@ -65,10 +65,12 @@ Show two subtitle files at once. Good for a group that doesn't share a language,
 ## Also good on your own
 
 - **Your shows, in order.** Add a folder and SideRow sorts it into series and seasons, remembers where you stopped, and lines up the next episode.
+- **Find something to watch.** Filter the library by year, genre or what you haven't seen. If you turn it on, SideRow downloads IMDb's public ratings and shows them there. You can also import your own ratings and watchlist from Letterboxd.
 - **Find missing subtitles.** Search OpenSubtitles without leaving the player. You need your own free API key.
+- **Fix subtitle timing.** When lines come too early or too late, SideRow can correct them by comparing the file with another subtitle for the same video.
 - **Translate subtitles.** Use your DeepL key, or an AI model running on your own computer through Ollama.
 - **Hear what they're saying.** Dialogue Boost lifts voices, and Night Mode keeps explosions from waking the house.
-- **Play a link.** Open a direct video link or a public video page. In a room, everyone loads it on their own computer.
+- **Play a link.** Open a direct video link or a public video page such as YouTube, which needs the free tool yt-dlp. SideRow offers to download it. In a room, everyone loads the page on their own computer.
 - **Keep it in the corner.** The mini-player stays on top while you do something else.
 - **Fix the file itself.** Add or remove subtitle and audio tracks, rename them, and correct their timing in the Track & Mux Editor.
 
@@ -123,7 +125,7 @@ dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --n
 | --- | --- |
 | [`src/SideRow.Desktop`](src/SideRow.Desktop) | The app: .NET and Avalonia, with LibVLC for playback |
 | [`native/peer-core`](native/peer-core) | Rooms and file transfers: Rust and Iroh |
-| [`subbs-core`](subbs-core) | Reading and editing media tracks: Rust |
+| [`subbs-core`](subbs-core) | Reading and editing media tracks, and comparing subtitle timing: Rust |
 | [`packaging`](packaging) | Installers and packages for each system |
 | [`tests`](tests) | Playback, room and transfer tests |
 

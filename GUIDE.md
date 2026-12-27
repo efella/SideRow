@@ -12,9 +12,9 @@ Under **Preferences → Tools**, point SideRow to an existing FFmpeg and ffprobe
 
 ### Replacing a video or embedding before sending
 
-**Replace original...** in the editor checks the merged file before swapping it into place. If that video is open in SideRow, playback pauses so the decoder releases the file lock. If prompted, close any other program holding the file, or use **Save As** to keep the original untouched. SideRow keeps a backup through reload, and if a swap is interrupted, restart SideRow so it can recover from its journal. Leave any unresolved backup alone until recovery finishes.
+**Replace original...** in the editor checks the merged file before swapping it into place. If that video is open in SideRow, playback pauses so the decoder releases the file lock. If prompted, close any other program holding the file, or use **Save As** to keep the original untouched. SideRow keeps a backup until the new file has opened and then deletes it, so make a copy first if you might want the old file. If a swap is interrupted, restart SideRow so it can recover from its journal. Leave any unresolved backup alone until recovery finishes.
 
-**Preferences → Transfer & SideRow** has two separate opt-in settings, both off by default. Turn on **Embed subtitles into 1 file before sending** to merge selected subtitles into the video for upload, and turn on **Replace my local file with the merged copy** as well to keep that merged version in place. With local replacement off, uploads use a temporary copy. If there are no eligible subtitles to embed and the file is already in the chosen container, the app sends your existing video directly.
+**Preferences → Transfers** has two separate opt-in settings, both off by default. Turn on **Embed subtitles into 1 file before sending** to merge selected subtitles into the video for upload, and turn on **Replace my local file with the merged copy** as well to keep that merged version in place. With local replacement off, uploads use a temporary copy. If there are no eligible subtitles to embed and the file is already in the chosen container, the app sends your existing video directly.
 
 - Container mode can be **Keep original**, **Always MKV**, or **Always MP4 faststart**. **Keep original** switches to MKV when embedding into AVI, TS, or WebM. MP4 can drop ASS formatting, so stick to MKV for styled text or image-based subtitles.
 - After a successful local replacement, **Keep** leaves sidecar files where they are and hides matching embedded duplicates during playback. The other cleanup choices send newly embedded sidecars to the Recycle Bin or Trash, or move them into `_original_subs/`. Shared sidecar files are left untouched.
@@ -22,7 +22,7 @@ Under **Preferences → Tools**, point SideRow to an existing FFmpeg and ffprobe
 
 ## Watching together
 
-Click **Create or join room** on the landing screen or **Watch Together** in the title bar. Under **Preferences → Transfer & SideRow**, you can change your display name (it defaults to your OS account name, so check it before joining), the room size (8 people including the host by default, up to 16), playback permissions, simultaneous upload slots (default 3), room chat overlay visibility, and Discord Rich Presence settings.
+Click **Create or join room** on the landing screen or **Watch Together** in the title bar. Under **Preferences → Rooms**, you can change your display name (it defaults to your OS account name, so check it before joining), the room size (8 people including the host by default, up to 16), playback permissions, room chat overlay visibility, and Discord Rich Presence settings. The number of simultaneous uploads (default 3) is under **Preferences → Transfers**.
 
 Everyone joins with the same 12-character room code. Anyone who has it can join by default. To accept each guest yourself, turn on **Approve before joining**. **Lock room** stops new people from joining, and **Rotate code** replaces the code without disconnecting anyone. Someone already in the room can reconnect after a rotation without the new code. A guest who drops out while the room is locked cannot return until you unlock it. Expand **Participants** to see display names, file match status, and transfer progress, switch playback control to **Host only**, or kick a guest (kicking blocks that peer for the rest of the session). New guests catch up to the host automatically. In multi-person rooms, the host sends files directly to guests, and **Send to missing** in the Episodes list sends an episode only to guests who do not have it yet. Upload slots are shared across guests. Each guest needs to accept or decline a season offer so the queue can move on; if a grouped or temporary upload disconnects, send it again to resume from verified chunks.
 
@@ -58,30 +58,50 @@ A connection often starts on a relay and changes to direct within a few seconds.
 
 ### Room chat, ready check, subtitle sharing, and Discord
 
-- **Room chat and quick pings:** Press `Enter` during playback to open the chat input bar above the controls, or use **Room chat** inside **Room & Transfer**. Quick pings (`Wait`, `Ready`, `Haha`, `Nice`) send a one-click note to the room. Turn the overlay feed on or off in **Preferences → Transfer & SideRow** or from the command palette.
+- **Room chat and quick pings:** Press `Enter` during playback to open the chat input bar above the controls, or use **Room chat** inside **Room & Transfer**. Quick pings (`Wait`, `Ready`, `Haha`, `Nice`) send a one-click note to the room. Turn the overlay feed on or off in **Preferences → Rooms** or from the command palette.
 - **Ready check:** In a room with at least one guest, the host can click **Ready check** in **Room & Transfer** (or the command palette). Guests get a **Ready / Not yet** prompt. The check times out after 35 seconds and cancels automatically if the host starts playback.
 - **Direct subtitle sharing:** Any viewer in a room can click **Share subtitle** (or use **Subtitles → Share subtitle to room** / **Share subtitle file…**) to send an `.srt`, `.ass`, `.ssa`, or `.vtt` file up to 25 MiB over `siderow/files/1`. Guests validate and auto-load the received subtitle; in group rooms, the host relays it to the rest of the room.
-- **Discord Rich Presence:** Under **Preferences → Transfer & SideRow → Discord**, choose **Off**, **Activity only (hide title)** (default), or **Full (show title and episode)**. With **Allow Discord room invites** enabled, hosts publish compact binary `SR1-` invites (up to 128 characters) via Discord `secrets.join` and auto-renew them before expiry. Direct P2P reveals your IP address to accepted peers, so avoid posting invites in public servers.
+- **Discord Rich Presence:** Under **Preferences → Rooms → Discord**, choose **Off**, **Activity only (hide title)** (default), or **Full (show title and episode)**. With **Allow Discord room invites** enabled, hosts publish compact binary `SR1-` invites (up to 128 characters) via Discord `secrets.join` and auto-renew them before expiry. Direct P2P reveals your IP address to accepted peers, so avoid posting invites in public servers.
 
 ## Sending and receiving files
 
 1. After pairing, open **Room & Transfer → Transfer options** on the sender. Check **Include subtitles** if desired, set an upload speed limit in MiB/s (`0` means unlimited), and click **Send movie**. Only the currently open video and explicitly included external files are sent (embedded subtitles are already part of the video).
 2. On the receiver, opt into or skip the included external subtitles, click **Save to...**, and pick a parent folder. SideRow creates a managed `SideRow/` subfolder (indexed with `.siderow-library.json`) to keep this transfer separate. Pick a trusted local folder with enough free space (NTFS is recommended on Windows).
 3. Keep the sender open and do not change the source files while the transfer runs. Either side can pause or resume. During a network outage, leave both windows open so the app can reconnect and recheck saved chunks on its own. If you quit or cancel, pair again and send the same package with the same subtitle option and destination folder to reuse verified data. Cancelling keeps partial files on disk; to remove them, close the transfer and delete only that download subfolder.
-4. SideRow tries a direct connection for 2.75 seconds and keeps trying while the relay prompt is open; if a direct path opens, the prompt closes automatically. Otherwise, choose **Use relay** for this transfer, **Always allow** for this device, or **Cancel** to stop. Both peers have to allow relay use for it to engage, and you can change **Automatically allow relay fallback for file transfers** in Preferences at any time. The badge next to progress shows the transfer path. Public relays can be slow or rate-limited, and reconnecting to a room resets relay approvals. Video and subtitle bytes never travel on the `siderow/1` control connection.
+4. SideRow tries a direct connection for 2.75 seconds and keeps trying while the relay prompt is open; if a direct path opens, the prompt closes automatically. Otherwise, choose **Use relay** for this transfer, **Always allow** for this device, or **Cancel** to stop. Both peers have to allow relay use for it to engage, and you can change **Automatically allow relay fallback for file transfers** in **Preferences → Transfers** at any time. A file has its own connection, so SideRow can ask about a relay even when the room itself is direct. The badge next to progress shows the transfer path. Public relays can be slow or rate-limited, and reconnecting to a room resets relay approvals. Video and subtitle bytes never travel on the `siderow/1` control connection.
 5. For a full download, click **Open movie** on the receiver after verification completes. You can then choose embedded tracks, use **Subtitles → Add subtitle file** for another language, or turn subtitles off.
 
 ## Series and shared queues
 
-Open a folder with `Ctrl+Shift+O` (Windows and Linux) or `⇧⌘O` (macOS). If a standalone movie is already open, loading an episode reveals the season selector, episode drawer, and Series preferences. Episode numbers such as `S01E02`, `1x02`, and `E02` sort naturally. The library remembers playback progress on your computer for Continue Watching, while in a room both players start paused on the shared timeline.
+Open a folder with `Ctrl+Shift+O` (Windows and Linux) or `⇧⌘O` (macOS). If a standalone movie is already open, loading an episode reveals the season selector and the episode drawer. Episode numbers such as `S01E02`, `1x02`, and `E02` sort naturally. The library remembers playback progress on your computer for Continue Watching, while in a room both players start paused on the shared timeline.
 
 - Place external captions alongside the video as `Show.S01E02.tr.srt`, under `Subs/S01E02.en.forced.ass`, or inside `Subtitles/Show.S01E02/2_English.srt`. SSA and VTT files also work.
-- In **Preferences → Playback & Subtitles**, set language priorities such as `tr, en, off`. Track choices saved for a specific file take precedence when you reopen it, and series episodes also share saved audio, subtitle, and crop choices across the show via `series-tracks.json`. Automatic detection for legacy Turkish and Western text encodings is approximate, so if text looks wrong, pick an encoding override and reopen the file; SideRow converts a temporary copy and leaves the original file intact.
+- In **Preferences → Playback** and **Preferences → Subtitles**, set language priorities such as `tr, en, off`. Track choices saved for a specific file take precedence when you reopen it, and series episodes also share saved audio, subtitle, and crop choices across the show via `series-tracks.json`. Automatic detection for legacy Turkish and Western text encodings is approximate, so if text looks wrong, pick an encoding override and reopen the file; SideRow converts a temporary copy and leaves the original file intact.
 - Expand **Send season or episode range**, pick the group, range, and starting episode, then click **Send selection**. Preferred-languages mode uses the sender's subtitle priority list up to `Off` (an empty list sends no external captions in that mode).
 - On the receiver, choose a trusted destination folder. SideRow scans subfolders there for reusable local media by size and SHA-256. Transfers send selected external subtitles first, followed by the starting episode, later episodes, and finally any earlier episodes. A transfer package supports up to 128 episodes, 32 external tracks per video, 1,024 files, and 512 GiB total.
-- Up Next detects `Credits`, `Ending`, and `Outro` chapters in the final 15% of the video, or uses the configured remaining time (90 seconds for videos over 20 minutes, 45 seconds otherwise). The countdown requires Up Next enabled and everyone in the room ready; for videos shorter than the threshold, it waits until the end. Clicking Cancel dismisses it for the room.
+- Up Next detects `Credits`, `Ending`, and `Outro` chapters in the final 15% of the video, or uses the configured remaining time (90 seconds for videos over 20 minutes, 45 seconds otherwise). You can change both times in **Preferences → Playback**. The countdown requires Up Next enabled and everyone in the room ready; for videos shorter than the threshold, it waits until the end. Clicking Cancel dismisses it for the room.
 - Hosts can choose **Next episode** before a transfer finishes; the episode opens paused and shows transfer progress. For an unsent episode, pick **Send this episode** or **Choose episodes...**. The receiver opens the host's matching episode once it is playable. Background downloads never advance playback on their own; if you are still watching an episode, finish it or press `Space` to join the host.
 - **Preferences → Storage** previews matching app-created files before permanent removal. Files count as watched at 90% or the end, and cleanup skips reused local files, changed files, active playback, and partial downloads kept for resume.
+
+## Finding something in the Library
+
+The search box looks through titles and file names. **Filters** narrows the list by watch status, year and genre, and you can sort by recently watched, recently added, title, year or rating. After you finish an episode, the next one appears in **Continue Watching** as **Up next**, also when it is in the next season.
+
+### IMDb ratings and genres
+
+Under **Preferences → Library**, choose **Movies and series** (a download of about 230 MiB) or **Movies, series and episodes** (about 285 MiB) and click **Download**. SideRow builds an index of about 50 MiB from IMDb's public datasets and deletes the downloaded files. It only downloads when you click **Download** or **Update**, and **Delete** removes the index. IMDb allows these files for personal and non-commercial use.
+
+Titles are matched on your computer by the title and year in the file or folder name. Without a year, SideRow shows a rating only when one title is far better known than the others with the same name. Once a movie is matched, its menu has **Open on IMDb** and **Open on Letterboxd**. Series have the IMDb link only.
+
+### Letterboxd
+
+Export your data on the Letterboxd website under **Settings → Data**, then choose the ZIP with **Import ZIP…** in **Preferences → Library**. SideRow reads `watched.csv`, `ratings.csv` and `watchlist.csv`. You can then filter by your watchlist or by what you haven't logged, and sort by your own rating. The import does not update by itself, so import a new export when your account has changed.
+
+## Watching from a link
+
+`Ctrl+U` (`⌘U` on macOS) opens a direct video link or a public video page. Pages need yt-dlp, which SideRow offers to download the first time. Many YouTube videos also need a JavaScript runtime: SideRow uses Deno, Node.js 22 or newer, or QuickJS if you have one, and can download QuickJS. **Preferences → Tools** installs and updates both and sets the highest quality, 1080p at first. Videos behind a login, payment or copy protection do not open.
+
+In a room, everyone's computer opens the same page address, so each person needs yt-dlp. When someone's video has to load, the room waits and goes on by itself. If the site stops serving the video in the middle, SideRow asks it for a new address and continues from the same time.
 
 ## Early Start
 
@@ -92,6 +112,12 @@ The partial video opens paused. When everyone in the room is ready, any permitte
 The threshold counts contiguous verified movie bytes from the start of the file, while total transfer progress also includes subtitles and the tail of the video. Verification rounds up to 4 MiB chunk boundaries, so very short files can finish before Early Start triggers; in that case, click **Open movie** after verification.
 
 The receiver verifies the authenticated manifest and each downloaded chunk before playback, then checks the entire movie once the download finishes. Buffer time is an estimate based on duration and verified byte ranges, so variable bitrate, slow links, and unusual container indexes can cause extra pauses. Seeking into an undownloaded area fetches that section next. Both players pause on a low buffer and resume together after refill (press `Space` during a hold to cancel automatic resume). If a partial file cannot open, wait for the download to finish and open the verified file.
+
+## Fixing subtitle timing
+
+**Subtitles → Fix timing automatically** compares the subtitle with another one for the same video and corrects a constant shift or a different frame rate (23.976, 24 or 25). It compares when lines appear, not the words, so the two can be in different languages. The other subtitle can be a track inside the video or a file you have open. FFmpeg is needed to read tracks inside MP4 files, but not for MKV.
+
+SideRow shows how many lines start together. Below 75% it asks you to check a few lines, and when too few fit it changes nothing. It cannot fix a subtitle made for a different cut. The subtitle file stays as it is: SideRow remembers the correction, **Undo** removes it, and a subtitle you share with the room is sent with the corrected times. To do this after each OpenSubtitles download, turn on **Fix the timing of downloaded subtitles** in **Preferences → Subtitles**.
 
 ## Local player settings
 
@@ -111,8 +137,8 @@ Opening a folder scans recursively for supported video files and skips inaccessi
 SideRow stores local settings and state in these directories:
 
 - **Windows preferences:** `%APPDATA%\SideRow` (`preferences.json`)
-- **Windows data, playback history, logs, and caches:** `%LOCALAPPDATA%\SideRow` (`playback`, `series-tracks.json`, `library-index.json`)
-- **macOS preferences and app data:** `~/Library/Application Support/SideRow`
+- **Windows data, playback history, logs, and caches:** `%LOCALAPPDATA%\SideRow` (`playback`, `series-tracks.json`, `library-index.json`, `subtitle-timing.json`, `imdb.index`, `letterboxd.json`, `tools`)
+- **macOS preferences and app data:** `~/Library/Application Support/SideRow`, with the same file names
 - **macOS caches:** `~/Library/Caches/SideRow`
 - **Linux preferences:** `~/.config/SideRow` (or `$XDG_CONFIG_HOME/SideRow`)
 - **Linux data and playback history:** `~/.local/share/SideRow` (or `$XDG_DATA_HOME/SideRow`)
@@ -124,7 +150,7 @@ Managed download folders registered for cleanup are scanned automatically by the
 
 Per-file positions, track IDs, and delays are stored locally under `playback`, identified by file path, size, and modification time. Positions near the beginning and end are discarded, position restore only runs in solo playback, and partial downloads are excluded.
 
-GitHub Releases builds check for updates at most once every 12 hours unless turned off in **Preferences → Playback & Subtitles**.
+GitHub Releases builds check for updates at most once every 12 hours unless turned off in **Preferences → General**.
 
 Play, pause, and seek briefly show an icon over the video. Each player shows who paused using the local subtitle font, color, and scaled text size, even when subtitles are turned off. Buffering, stalled playback, and reconnecting each have their own status message; after reconnecting, wait for both players to be ready and press `Space`.
 

@@ -15,7 +15,7 @@
       "tipKey": "help.roomsAndCodesTip",
       "title": "Rooms and codes",
       "covers": [
-        "12-character room codes that change every hour",
+        "12-character room codes. A code works until the room closes or the host rotates it",
         "SR1- direct codes for when the lookup fails",
         "Host approval before someone joins",
         "Resuming the host's saved position for everyone in the room",
@@ -124,7 +124,7 @@
       "tipKey": "help.trackEditorTip",
       "title": "Track & Mux Editor",
       "covers": [
-        "Adding, removing and reordering audio and subtitle tracks without re-encoding the video",
+        "Adding and removing audio and subtitle tracks without re-encoding the video",
         "Language, default and forced flags, and delays",
         "Saving a new file or replacing the original",
         "Embedding subtitles into a whole season"

@@ -7,7 +7,7 @@ SideRow `1.1.0` is a desktop application for Windows x64 (`SideRow.Desktop.exe`)
     SideRow.slnx                  Solution file
     src/SideRow.Desktop/          Avalonia UI, LibVLC playback, library, room sync, Discord IPC
     native/peer-core/             Rust room engine: Iroh networking, room codes and transfers
-    subbs-core/                   Rust media inspection and muxing helper
+    subbs-core/                   Rust helper for media inspection, muxing and subtitle timing
     packaging/                    Platform build scripts, Inno Setup installer, licenses
     docs/docs-anchors.json        Help topics shared by the app and the docs site
     tests/                        Unit, mux, playback, room and cross-machine tests
@@ -17,7 +17,7 @@ SideRow `1.1.0` is a desktop application for Windows x64 (`SideRow.Desktop.exe`)
 
 - **Desktop process (`src/SideRow.Desktop`):** .NET 10, Avalonia UI, LibVLCSharp.Avalonia 3.10.2, and dynamically loaded LibVLC (3.0.24 is bundled on Windows and macOS; Linux uses the system `libvlc`). Owns UI state, local playback, media fingerprinting, library indexing, room coordination, and Discord IPC.
 - **Room engine (`native/peer-core`):** A Rust library loaded into the desktop process (`siderow_peer.dll`, `libsiderow_peer.dylib` or `libsiderow_peer.so`), built on the `iroh` 1.2.0 and `mainline` 8.0.1 crates. Up to version 1.0 this was a separate Node.js process. Rooms run inside the app, so SideRow has no helper process while you watch together. See [The room engine](#the-room-engine).
-- **Track & Mux Editor helper (`subbs-core`):** Bundled Rust binary (`subbs-core.exe` on Windows, `subbs-core` on macOS and Linux) derived from `efella/Subbs`, invoked for stream inspection, subtitle encoding detection, and mux planning. FFmpeg and ffprobe are external, optional CLI tools configured or downloaded explicitly under **Preferences → Tools**.
+- **Media helper (`subbs-core`):** Bundled Rust binary (`subbs-core.exe` on Windows, `subbs-core` on macOS and Linux) derived from `efella/Subbs`, invoked for stream inspection, subtitle encoding detection, subtitle timing, and mux planning. It runs for one request and exits. FFmpeg and ffprobe are external, optional CLI tools configured or downloaded explicitly under **Preferences → Tools**.
 
 Local state paths:
 
@@ -104,6 +104,10 @@ Local state paths:
 
 - **Subtitle appearance:** Saved in local preferences JSON; changing style recreates LibVLC on the next media open. Delay, equalizer, crop, aspect ratio, and zoom never emit room intents.
 - **Series memory & auto-crop:** `SeriesTrackStore.cs` stores per-series audio, subtitle, and crop choices in `series-tracks.json` (separate from `playback/<hash>.json`). `VideoCropDetector.cs` samples keyframes via FFmpeg `cropdetect` and takes the bounding-box union so dark scenes do not over-crop.
+- **Library filters and ratings (`Library/`):** `LibraryQuery.cs` filters and sorts. `ImdbIndex.cs` turns IMDb's `title.basics`, `title.ratings` and, if chosen, `title.episode` files into one compact index (`imdb.index`), and `MediaTitle.cs` reads the title and year from file and folder names. A title without a year only matches when it has at least 1,000 votes and five times as many as the next one with that name. `LetterboxdExport.cs` reads three CSV files from the user's export ZIP. Nothing about the library is sent anywhere.
+- **Subtitle timing (`subbs-core/src/timing`):** `align.rs` compares the start times of two subtitles, tries the ratios between 23.976, 24 and 25 fps and shifts of up to 20 minutes, and returns the shift, the ratio and the share of matching lines. `matroska.rs` reads text tracks from MKV without FFmpeg. `Aligner.cs` calls it, and `SubtitleTiming.cs` stores the result in `subtitle-timing.json`. The subtitle file is not changed.
+- **Video links:** `YtDlpManager.cs` runs yt-dlp on each viewer's computer, and `JsRuntime.cs` finds or installs the JavaScript runtime it needs for YouTube. A room exchanges the page address, never the media address. `LinkStream.cs` serves the separate video and audio streams to LibVLC. When the site stops serving a stream, the app resolves the page again and continues from the same time.
+- **Switching videos on macOS:** VLC's picture setup waits for the main thread, so waiting there for the player to stop can hang the app. `StopVideoOnMac` lets the old player stop in the background and continues with a new one.
 - **Discord IPC:** `DiscordIpcClient.cs` and `DiscordIpcFrame.cs` speak Discord's local IPC socket/named-pipe protocol (opcode + u32 LE length, 1 MiB cap). `DiscordMediaFormatter.cs` defaults to `ActivityOnly` (hiding titles and filenames) and switches to `type: 0` with `instance: true` only when the host attaches an active compact `SR1-` invite secret.
 - **Safe local file replacement:** After validating a muxed temporary file, SideRow saves player state, stops playback, disposes the media handle, probes file locks, preserves file attributes (temporarily clearing `ReadOnly` if needed), swaps with a recoverable backup, invalidates cached media identities, and rehashes before resuming. When connected in a room, replacement waits up to 1.5 s for aggregate pause acknowledgment (ending early on disconnect).
 
