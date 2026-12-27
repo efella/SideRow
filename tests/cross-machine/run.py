@@ -200,10 +200,10 @@ class App:
         self.log(f"{self.role}: {what} · {self.state['time']} ms")
         return self.state
 
-    def peer_address(self):
+    def peer_address(self, which=-1):
         """Where the other computer's packets last came from. Empty while only a relay is open."""
         lines = [x for x in self.errors.read_text("utf-8", "replace").splitlines() if x.startswith("path ")]
-        return lines[-1][5:] if lines else ""
+        return lines[which][5:] if lines else ""
 
     def close(self):
         try:
@@ -320,13 +320,15 @@ def upgrade(options):
         room.guest.until("direct", lambda s: s["route"] == "Direct" and s["pill"].startswith("Direct"), 45)
         room.host.until("direct", lambda s: s["route"] == "Direct", 10)
         routes, pills = room.guest.state["routes"], room.guest.state["pills"]
-        require(routes[:1] == ["Relay"], f"the relay came first, but the app saw {routes}")
-        require("Relay" in pills and pills[-1] == "Direct", f"connection button showed {pills}")
+        # On a fast network the direct path can open before the room lets the guest in. The log of the engine shows it.
+        early = routes == ["Direct"] and room.guest.peer_address(0) != ""
+        require(early or routes[:1] == ["Relay"], f"the relay came first, but the app saw {routes}")
+        require((early or "Relay" in pills) and pills[-1] == "Direct", f"connection button showed {pills}")
         # The relay stays open as a spare. The label must not go back to it.
         time.sleep(5)
         after = room.guest("state")["routes"]
         require(after == routes, f"the label changed again: {after}")
-        return " → ".join(routes) + f", direct to {room.guest.peer_address()}"
+        return ("Direct before the room opened" if early else " → ".join(routes)) + f", direct to {room.guest.peer_address()}"
 
 
 def drops(options):
@@ -548,7 +550,7 @@ def link(options):
     with Pair(options, "link") as room:
         room.join()
         for app in room.apps:
-            app("quality", height=360)
+            app("quality", height=options.quality)
         for app in room.apps:
             app.machine.tools(f"data-{app.role}")
             app("urldialog", url=PAGE)
@@ -619,6 +621,7 @@ def main():
     parser.add_argument("--guest", choices=["win", "mac"], default="win")
     parser.add_argument("--only", nargs="+", choices=SCENARIOS, default=list(SCENARIOS))
     parser.add_argument("--at-once", type=int, default=2, help="scenarios to run side by side")
+    parser.add_argument("--quality", type=int, default=360, help="highest quality for the link scenario, 1080 is what the app starts with")
     parser.add_argument("--interface", nargs="+", default=[], metavar="win=ADDRESS",
                         help="network interface for each computer, to keep a VPN they share out of the test")
     options = parser.parse_args()

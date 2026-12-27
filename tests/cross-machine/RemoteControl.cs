@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LibVLCSharp.Shared;
 
 namespace SideRow.Desktop;
@@ -167,6 +170,12 @@ public partial class MainWindow
             case "section":
                 OwnedWindows.OfType<PlayerPreferences>().Single().Sections.SelectedIndex = (int)Number("index");
                 OwnedWindows.OfType<PlayerPreferences>().Single().UpdateLayout();
+                break;
+            case "press":
+                // Any button on screen by its name, or a "?" by its topic, in every window.
+                // It presses like a screen reader, because a "?" does not listen to the click event.
+                ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(OwnedWindows.Append(this).SelectMany(w => w.GetVisualDescendants()).OfType<Button>()
+                    .First(b => b.IsEffectivelyVisible && (b.Name == Text("button") || b is HelpLink help && help.Topic == Text("button"))))).Invoke();
                 break;
             case "picture": TakePicture(Text("path")); break;
             case "reset": actions.Clear(); pills.Clear(); seenRoutes.Clear(); playedAt = longestStop = 0; break;
