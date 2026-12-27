@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../AppSource.props" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -9,8 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="MuxUiChecks.cs;EmbedTransferSmoke.cs"/>
-    <Compile Exclude="../../src/SideRow.Desktop/Platform/WindowsFocus.cs" Include="../../src/SideRow.Desktop/Platform/*.cs;../../src/SideRow.Desktop/Tools/MediaReplacement.cs;../../src/SideRow.Desktop/Tools/ReplacementJournal.cs;../../src/SideRow.Desktop/Tools/EmbeddedSubtitleRegistry.cs;../../src/SideRow.Desktop/Tools/EpisodeEmbedQueue.cs;../../src/SideRow.Desktop/AppPreferences.cs;../../src/SideRow.Desktop/Episode.cs;../../src/SideRow.Desktop/MediaIdentity.cs"/>
-    <Compile Include="../../src/SideRow.Desktop/Tools/Dependency*.cs;../../src/SideRow.Desktop/Tools/SubbsClient*.cs;../../src/SideRow.Desktop/Tools/MuxCoordinator*.cs" Exclude="../../src/SideRow.Desktop/Tools/DependencyPanel*.cs"/>
     <None Include="../../bin/$(CoreName)" Link="bin/$(CoreName)" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>

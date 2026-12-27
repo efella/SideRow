@@ -435,7 +435,7 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                         : null;
                     var display = !string.IsNullOrWhiteSpace(globalName)
                         ? globalName!
-                        : (!string.IsNullOrWhiteSpace(username) ? username! : "Discord user");
+                        : (!string.IsNullOrWhiteSpace(username) ? username! : "");
 
                     ActivityJoinRequestReceived?.Invoke(userId, display);
                 }

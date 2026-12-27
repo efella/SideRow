@@ -96,7 +96,7 @@ internal static partial class ToolPlatform
     {
         using var file = File.OpenRead(path);
         Span<byte> header = stackalloc byte[32];
-        void Invalid() => throw new InvalidDataException($"Expected a macOS ARM64 executable: {path}");
+        void Invalid() => throw new ToolException("tools.errorRun");
         const uint arm = 0x0100000c;
         static bool IsArm(ReadOnlySpan<byte> h) =>
             BinaryPrimitives.ReadUInt32LittleEndian(h) == 0xfeedfacf &&
@@ -129,7 +129,7 @@ internal static partial class ToolPlatform
     {
         using var stream = File.OpenRead(path);
         using var image = new PEReader(stream);
-        if (image.PEHeaders.CoffHeader.Machine != Machine.Amd64) throw new InvalidDataException("Expected Windows x64 binaries.");
+        if (image.PEHeaders.CoffHeader.Machine != Machine.Amd64) throw new ToolException("tools.errorRun");
     }
 
     /// <summary>Starts a program that must not wait for input.</summary>

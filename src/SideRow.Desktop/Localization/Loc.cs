@@ -69,6 +69,8 @@ public sealed class Loc : INotifyPropertyChanged
         get
         {
             if (string.IsNullOrEmpty(key)) return "";
+            // Such as "Show in Finder" for "Show in folder".
+            if (OperatingSystem.IsMacOS() && _active.TryGetValue(key + ".mac", out var mac)) return Mark(mac);
             if (_active.TryGetValue(key, out var val)) return Mark(val);
             if (_english.TryGetValue(key, out var fallback)) return fallback;
             return key;

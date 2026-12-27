@@ -68,7 +68,7 @@ public partial class MainWindow
             }
             RestoreFocus();
         }
-        catch (Exception ex) { if (!closed) Notice(ex.Message); }
+        catch (Exception ex) { if (!closed) Notice(ErrorText.Describe(ex)); }
     }
 
     async Task OpenTools(bool batch)
@@ -107,6 +107,6 @@ public partial class MainWindow
             if(editor is TrackEditor track) track.EnableReplacement(ReplaceVideo);
             await editor.ShowDialog(this);
         }
-        catch (Exception ex) { if (!closed) Notice(ex.Message); }
+        catch (Exception ex) { if (!closed) Notice(ErrorText.Describe(ex)); }
     }
 }

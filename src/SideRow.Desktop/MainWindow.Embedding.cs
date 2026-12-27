@@ -143,7 +143,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            if (embedQueue == pipeline) ShowTransfer(new("idle", ex is OperationCanceledException ? T("transfer.preparationCancelled") : ex.Message));
+            if (embedQueue == pipeline) ShowTransfer(new("idle", ex is OperationCanceledException ? T("transfer.preparationCancelled") : ErrorText.Describe(ex)));
         }
     }
 
@@ -160,7 +160,7 @@ public partial class MainWindow
         {
             if (embedQueue != pipeline) return;
             peer?.Send(new { op = "transfer", action = "cancel" });
-            Notice(ex.Message);
+            Notice(ErrorText.Describe(ex));
         }
     }
 

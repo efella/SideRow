@@ -20,6 +20,7 @@ public partial class MainWindow
         if (closed) return;
         ApplyFlowDirection();
         RefreshLocalizedUi();
+        NotifyDiscordPresence(force: true);
     }
 
     private void ApplyFlowDirection()

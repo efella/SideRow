@@ -28,7 +28,7 @@ public partial class DependencyPanel : UserControl
                 { Title = T("tools.pickToolFolder") });
                 if (selection.FirstOrDefault()?.TryGetLocalPath() is { } dir) await Resolve(dir, false);
             }
-            catch (Exception ex) { Status.Text = ex.Message; }
+            catch (Exception ex) { Status.Text = ErrorText.Describe(ex); }
         };
     }
 
@@ -39,7 +39,7 @@ public partial class DependencyPanel : UserControl
         owner.Closing += (_, e) => { if (work != null) { e.Cancel = true; work.Cancel(); } };
         var current = revision;
         try { var pair = await discovery; if (current == revision) Describe(pair); }
-        catch (Exception ex) { if (current == revision) Status.Text = ex.Message; }
+        catch (Exception ex) { if (current == revision) Status.Text = ErrorText.Describe(ex); }
     }
 
     void Describe(ToolPair? pair) => Status.Text = pair == null ? T("tools.notFound") :
@@ -70,7 +70,7 @@ public partial class DependencyPanel : UserControl
             Describe(pair);
         }
         catch (OperationCanceledException) { Status.Text = T(cts.IsCancellationRequested ? "tools.cancelled" : "tools.timedOut"); }
-        catch (Exception ex) { Status.Text = T("tools.setupFailed", ("error", ex.Message)); }
+        catch (Exception ex) { Status.Text = T("tools.setupFailed", ("error", download ? ErrorText.DescribeDownload(ex) : ErrorText.Describe(ex))); }
         finally
         {
             work = null;

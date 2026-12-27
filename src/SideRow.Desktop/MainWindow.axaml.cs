@@ -337,7 +337,7 @@ public partial class MainWindow : Window
             }
             Banner("");
         }
-        catch (Exception ex) { Banner(ex.Message); }
+        catch (Exception ex) { Banner(ErrorText.Describe(ex)); }
     }
 
     private Media? playbackMedia;

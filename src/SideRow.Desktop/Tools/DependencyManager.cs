@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace SideRow.Desktop;
 
+/// <summary>A problem with a program the user chose or downloaded, with its text in the app's language.</summary>
+internal sealed class ToolException(string key) : IOException(T(key));
+
 internal sealed record ToolPair(string Ffmpeg, string Ffprobe, string Version, bool BurnIn);
 
 internal static class DependencyManager
@@ -63,11 +66,12 @@ internal static class DependencyManager
             try { await child.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException) { if (!child.HasExited) child.Kill(true); await child.WaitForExitAsync(); throw; }
             var result = await stdout + await stderr;
-            if (child.ExitCode != 0) throw new InvalidDataException($"Unable to verify {file}");
+            if (child.ExitCode != 0) throw new ToolException("tools.errorRun");
             return result;
         }
         var ff = ToolPlatform.Encoder(dir);
         var probe = ToolPlatform.Probe(dir);
+        if (!File.Exists(ff) || !File.Exists(probe)) throw new ToolException("tools.notFound");
         string? version = null;
         foreach (var file in new[] { ff, probe })
         {
@@ -76,17 +80,17 @@ internal static class DependencyManager
             var report = await Run(file, "-version");
             var match = Regex.Match(report, "^" + Path.GetFileNameWithoutExtension(file) + @" version (\S+)");
             if (!match.Success || (version != null && version != match.Groups[1].Value))
-                throw new InvalidDataException("Choose matching ffmpeg and ffprobe binaries.");
+                throw new ToolException("tools.errorPair");
             version = match.Groups[1].Value;
             if (lgpl && (report.Contains("--enable-gpl") || report.Contains("--enable-nonfree") ||
                 !(await Run(file, "-L")).Contains("GNU Lesser General Public License")))
-                throw new InvalidDataException("Expected an LGPL build.");
+                throw new ToolException("tools.errorRelease");
         }
         var encoders = await Run(ff, "-encoders");
         var muxers = await Run(ff, "-muxers");
         static bool Has(string report, string name) => Regex.IsMatch(report, @"(?m)^\s*\S+\s+" + name + @"\s");
         if (!Has(encoders, "mov_text") || !Has(encoders, "srt") || !Has(muxers, "matroska") || !Has(muxers, "mp4"))
-            throw new InvalidDataException("Missing MP4, Matroska or subtitle support.");
+            throw new ToolException("tools.errorFormats");
         var burn = Has(encoders, "libx264") && Has(await Run(ff, "-filters"), "subtitles");
         return new(ff, probe, version!, burn);
     }

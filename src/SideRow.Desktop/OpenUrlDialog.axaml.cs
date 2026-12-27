@@ -178,7 +178,7 @@ public partial class OpenUrlDialog : Window
         }
         catch (OperationCanceledException) { retry = false; }
         catch (UpdateChecksumException ex) { problem = ex.Message; }
-        catch (Exception ex) { problem = L.Format("url.errorToolDownload", ("error", ex.Message)); }
+        catch (Exception ex) { problem = L.Format("url.errorToolDownload", ("error", Desktop.ErrorText.DescribeDownload(ex))); }
         finally
         {
             _activeCts = null;

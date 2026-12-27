@@ -270,7 +270,7 @@ public partial class MainWindow
         {
             if (closed) return;
             updateState = UpdateBannerState.Error;
-            updateStatusMessage = T("updater.downloadFailed", ("error", ex.Message));
+            updateStatusMessage = T("updater.downloadFailed", ("error", ErrorText.DescribeDownload(ex)));
             RefreshUpdateBanner();
         }
         catch (Exception)

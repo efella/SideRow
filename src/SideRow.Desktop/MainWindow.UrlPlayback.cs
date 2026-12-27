@@ -162,7 +162,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            Notice(ex.Message);
+            Notice(ErrorText.Describe(ex));
         }
     }
 

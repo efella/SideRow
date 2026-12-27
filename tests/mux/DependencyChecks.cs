@@ -31,7 +31,7 @@ static class DependencyChecks
             bytes[^28]=7; // Intel CPU in the thin image or mislabeled ARM64 slice.
             File.WriteAllBytes(path,bytes);
             try { ToolPlatform.RequireArm64(path); throw new Exception("Accepted Intel slice"); }
-            catch(InvalidDataException) {}
+            catch(ToolException) {}
         }
     }
 

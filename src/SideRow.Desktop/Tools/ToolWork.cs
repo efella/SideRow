@@ -44,7 +44,7 @@ internal sealed class ToolWork
         Update(label);
         try { await action(cts.Token); }
         catch (OperationCanceledException) { Update(T("tools.cancelled")); }
-        catch (Exception ex) { Update(ex.Message); }
+        catch (Exception ex) { Update(ErrorText.Describe(ex)); }
         finally
         {
             activity.Hide();

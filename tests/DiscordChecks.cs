@@ -363,21 +363,21 @@ internal static class DiscordChecks
             DiscordPresenceMode.ActivityOnly, true, secretPath, true, false, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 2, EpisodeCount: 12, SeasonNumber: 1, SeasonCount: 3))!;
-        Require(hiddenMulti.Details == "Watching a series" && hiddenMulti.State == "Season 1/3 · Episode 2/12",
+        Require(hiddenMulti.Details == "Watching a series" && hiddenMulti.State == "Season 1 of 3 · Episode 2 of 12",
             $"hiddenMulti got '{hiddenMulti.Details}' / '{hiddenMulti.State}'");
 
         var hiddenSingleSeason = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, secretPath, true, false, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 2, EpisodeCount: 12, SeasonNumber: 1, SeasonCount: 1))!;
-        Require(hiddenSingleSeason.Details == "Watching a series" && hiddenSingleSeason.State == "Season 1 · Episode 2/12",
+        Require(hiddenSingleSeason.Details == "Watching a series" && hiddenSingleSeason.State == "Season 1 · Episode 2 of 12",
             $"hiddenSingleSeason got '{hiddenSingleSeason.State}'");
 
         var hiddenEpOnly = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, "[SubsPlease] SecretAnime - 05 (1080p).mkv", false, true, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 5, EpisodeCount: 24, SeasonNumber: null, SeasonCount: null))!;
-        Require(hiddenEpOnly.Details == "Watching a series" && hiddenEpOnly.State == "Paused · Episode 5/24",
+        Require(hiddenEpOnly.Details == "Watching a series" && hiddenEpOnly.State == "Paused · Episode 5 of 24",
             $"hiddenEpOnly got '{hiddenEpOnly.State}'");
 
         var hiddenStandalone = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(

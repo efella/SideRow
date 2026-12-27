@@ -385,14 +385,14 @@ internal static class DiscordMediaFormatter
             {
                 return new DiscordActivityPayload(
                     Type: activityType,
-                    Details: "In a watch room",
-                    State: "Waiting for a movie",
+                    Details: T("discord.inRoom"),
+                    State: T("discord.waitingForMovie"),
                     StartUnix: null,
                     EndUnix: null,
                     LargeImage: LargeImageKey,
                     LargeText: LargeImageText,
                     SmallImage: SmallRoomKey,
-                    SmallText: "In a room",
+                    SmallText: T("discord.inRoom"),
                     PartyId: partyId,
                     PartyCurrent: partyCurrent,
                     PartyMax: partyMax,
@@ -402,8 +402,8 @@ internal static class DiscordMediaFormatter
 
             return new DiscordActivityPayload(
                 Type: 3,
-                Details: "Browsing library",
-                State: "Idle",
+                Details: T("discord.browsing"),
+                State: T("discord.idle"),
                 StartUnix: null,
                 EndUnix: null,
                 LargeImage: LargeImageKey,
@@ -439,23 +439,23 @@ internal static class DiscordMediaFormatter
 
         if (snapshot.Mode == DiscordPresenceMode.ActivityOnly)
         {
-            var statusWord = snapshot.IsBuffering ? "Buffering" : (!activelyPlaying ? "Paused" : (snapshot.InRoom ? "Watching together" : "Playing"));
+            var statusWord = snapshot.IsBuffering ? T("discord.buffering") : (!activelyPlaying ? T("discord.paused") : (snapshot.InRoom ? T("discord.together") : T("discord.playing")));
             var smallImg = activelyPlaying ? SmallPlayKey : SmallPauseKey;
-            var smallTxt = activelyPlaying ? "Playing" : (snapshot.IsBuffering ? "Buffering" : "Paused");
+            var smallTxt = activelyPlaying ? T("discord.playing") : (snapshot.IsBuffering ? T("discord.buffering") : T("discord.paused"));
 
             if (isSeries)
             {
                 string hiddenState;
                 if (hasEpCount)
                 {
-                    var core = hasMultiSeason
-                        ? $"Season {seasonNum!.Value}/{snapshot.SeasonCount!.Value} · Episode {snapshot.EpisodeIndex!.Value}/{snapshot.EpisodeCount!.Value}"
-                        : (seasonNum is int sNum && sNum > 0
-                            ? $"Season {sNum} · Episode {snapshot.EpisodeIndex!.Value}/{snapshot.EpisodeCount!.Value}"
-                            : $"Episode {snapshot.EpisodeIndex!.Value}/{snapshot.EpisodeCount!.Value}");
+                    var core = T("transfer.episodeOf", ("number", snapshot.EpisodeIndex!.Value), ("total", snapshot.EpisodeCount!.Value));
+                    if (hasMultiSeason)
+                        core = $"{T("discord.seasonOf", ("number", seasonNum!.Value), ("total", snapshot.SeasonCount!.Value))} · {core}";
+                    else if (seasonNum is int sNum && sNum > 0)
+                        core = $"{T("library.seasonNumber", ("number", sNum))} · {core}";
                     hiddenState = activelyPlaying
                         ? core
-                        : $"{(snapshot.IsBuffering ? "Buffering" : "Paused")} · {core}";
+                        : $"{statusWord} · {core}";
                 }
                 else
                 {
@@ -468,7 +468,7 @@ internal static class DiscordMediaFormatter
 
                 return new DiscordActivityPayload(
                     Type: activityType,
-                    Details: "Watching a series",
+                    Details: T("discord.series"),
                     State: ClampField(hiddenState, statusWord),
                     StartUnix: startUnix,
                     EndUnix: endUnix,
@@ -485,7 +485,7 @@ internal static class DiscordMediaFormatter
 
             return new DiscordActivityPayload(
                 Type: activityType,
-                Details: isMovie ? "Watching a movie" : "Watching a video",
+                Details: isMovie ? T("discord.movie") : T("discord.video"),
                 State: statusWord,
                 StartUnix: startUnix,
                 EndUnix: endUnix,
@@ -502,7 +502,7 @@ internal static class DiscordMediaFormatter
 
         var detailsFallback = media.IsSeries && !string.IsNullOrEmpty(media.EpisodeTag)
             ? media.EpisodeTag
-            : (isSeries ? "Watching a series" : (isMovie ? "Watching a movie" : "Watching a video"));
+            : (isSeries ? T("discord.series") : (isMovie ? T("discord.movie") : T("discord.video")));
         var details = ClampField(media.Title, detailsFallback);
 
         string state;
@@ -533,15 +533,15 @@ internal static class DiscordMediaFormatter
             if (activelyPlaying)
             {
                 smallImage = SmallPlayKey;
-                state = ClampField(baseEp, snapshot.InRoom ? "Watching together" : "Watching solo");
+                state = ClampField(baseEp, snapshot.InRoom ? T("discord.together") : T("discord.solo"));
                 smallText = Math.Abs(rate - 1.0) > 0.001
                     ? string.Format(CultureInfo.InvariantCulture, "{0:0.##}×", rate)
-                    : "Playing";
+                    : T("discord.playing");
             }
             else
             {
                 smallImage = SmallPauseKey;
-                var statusPrefix = snapshot.IsBuffering ? "Buffering" : "Paused";
+                var statusPrefix = snapshot.IsBuffering ? T("discord.buffering") : T("discord.paused");
                 state = ClampField(!string.IsNullOrEmpty(baseEp) ? $"{statusPrefix} · {baseEp}" : statusPrefix, statusPrefix);
                 smallText = statusPrefix;
             }
@@ -549,21 +549,21 @@ internal static class DiscordMediaFormatter
         else if (activelyPlaying)
         {
             smallImage = SmallPlayKey;
-            state = snapshot.InRoom ? "Watching together" : "Watching solo";
-            smallText = "Playing";
+            state = snapshot.InRoom ? T("discord.together") : T("discord.solo");
+            smallText = T("discord.playing");
         }
         else
         {
             smallImage = SmallPauseKey;
             if (snapshot.IsBuffering)
             {
-                state = "Buffering";
-                smallText = "Buffering";
+                state = T("discord.buffering");
+                smallText = T("discord.buffering");
             }
             else
             {
-                state = "Paused";
-                smallText = "Paused";
+                state = T("discord.paused");
+                smallText = T("discord.paused");
             }
         }
 

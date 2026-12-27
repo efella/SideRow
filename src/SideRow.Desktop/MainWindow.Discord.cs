@@ -415,7 +415,7 @@ public partial class MainWindow
             discordClient?.CloseActivityRequest(discordPromptUserId);
 
         var safeName = new string(displayName.Where(c => !char.IsControl(c)).ToArray()).Trim();
-        if (safeName.Length == 0) safeName = "A friend";
+        if (safeName.Length == 0) safeName = T("discord.someone");
         if (safeName.Length > 32) safeName = safeName[..32] + "…";
 
         discordPromptKind = DiscordPromptKind.JoinRequest;

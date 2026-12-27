@@ -113,7 +113,7 @@ public partial class ProxyTranscodeDialog : Window
         }
         catch (Exception ex)
         {
-            ErrorText.Text = ex.Message;
+            ErrorText.Text = Desktop.ErrorText.Describe(ex);
             ErrorText.IsVisible = true;
             ProgressPanel.IsVisible = false;
         }

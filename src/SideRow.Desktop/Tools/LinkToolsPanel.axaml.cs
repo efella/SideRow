@@ -78,7 +78,7 @@ public partial class LinkToolsPanel : UserControl
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         catch (UpdateChecksumException ex) { message = ex.Message; }
-        catch (Exception ex) { message = T("url.errorToolDownload", ("error", ex.Message)); }
+        catch (Exception ex) { message = T("url.errorToolDownload", ("error", ErrorText.DescribeDownload(ex))); }
         work = null;
         await Look();
         Result.Text = message;
