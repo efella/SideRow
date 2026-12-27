@@ -45,6 +45,7 @@ All notable changes to SideRow are documented in this file.
 - Fixed the equalizer handles being cut off at the right edge. The equalizer and picture sliders have a new look.
 - Brought back the button that returns to the library. In a room, SideRow asks first, and you stay connected.
 - Fixed a freeze on macOS when another video was opened right after one had started.
+- Fixed a rare case on macOS where SideRow stayed in the Dock after its window had closed.
 - Added tooltips to buttons that were hard to guess, and **?** links that open the docs.
 
 ### Languages

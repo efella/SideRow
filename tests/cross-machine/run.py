@@ -208,9 +208,10 @@ class App:
     def close(self):
         try:
             self("quit", wait=5)
-            self.process.wait(10)
+            return self.process.wait(10)
         except (Failure, OSError, subprocess.TimeoutExpired):
             self.process.kill()
+            return "none, it had to be killed"
 
 
 class Pair:
@@ -241,9 +242,9 @@ class Pair:
     def __exit__(self, kind, error, _):
         if error:
             self.log(f"FAILED {error}")
-        for app in self.apps:
-            app.close()
+        codes = {app.role: app.close() for app in self.apps}
         self.file.close()
+        require(error or not any(codes.values()), f"did not close cleanly, exit codes {codes}")
 
     def join(self, by_code=False):
         """Joins with the code when the DHT is part of the test, otherwise with the SR1- invite."""

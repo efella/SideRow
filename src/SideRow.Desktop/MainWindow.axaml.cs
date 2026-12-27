@@ -171,6 +171,7 @@ public partial class MainWindow : Window
             player.Dispose();
             engine.Dispose();
             subtitles.Dispose();
+            if (OperatingSystem.IsMacOS()) ExitSoon();
         };
     }
 

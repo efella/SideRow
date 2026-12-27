@@ -48,6 +48,16 @@ public partial class MainWindow
         });
     }
 
+    /// <summary>
+    /// Once in a while macOS doesn't leave the main loop after the window has closed, and SideRow stays in the Dock with no window.
+    /// By then everything is saved. A normal exit ends this thread long before it wakes up.
+    /// </summary>
+    private static void ExitSoon() => new Thread(() =>
+    {
+        Thread.Sleep(3000);
+        Environment.Exit(0);
+    }) { IsBackground = true }.Start();
+
     private bool SyncMacOverlay()
     {
         if (!loaded || !Video.IsEffectivelyVisible || WindowState == WindowState.Minimized ||

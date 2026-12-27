@@ -39,6 +39,7 @@ public partial class MainWindow
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
             watch.Tick += (_, _) => WatchPlayback();
             watch.Start();
+            Closing += (_, _) => watch.Stop();
             _ = Task.Run(ReadCommands);
         };
     }
