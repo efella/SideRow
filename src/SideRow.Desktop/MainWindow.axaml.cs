@@ -342,6 +342,17 @@ public partial class MainWindow : Window
 
     private Media? playbackMedia;
 
+    private void StopVideo()
+    {
+        if (OperatingSystem.IsMacOS() && player.State is VLCState.Opening or VLCState.Buffering or VLCState.Playing or VLCState.Paused)
+        {
+            StopVideoOnMac();
+            return;
+        }
+        player.Stop();
+        ReleasePlaybackMedia(player);
+    }
+
     private void ReleasePlaybackMedia(MediaPlayer instance)
     {
         if (playbackMedia == null) return;
@@ -385,8 +396,7 @@ public partial class MainWindow : Window
         browser.Cancel();
         feedbackMotion.Reset(); wasPlaying=false;
         if (peer != null && !reloading) PauseRoom(notifyGroup: !IsSeries);
-        player.Stop();
-        ReleasePlaybackMedia(player);
+        StopVideo();
         if (!reloading) OpenLinkStream(remoteUrl);
         subtitleChoices.Clear();
         chooseAudio=chooseSubs=pending==null;

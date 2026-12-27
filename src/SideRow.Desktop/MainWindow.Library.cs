@@ -885,8 +885,7 @@ public partial class MainWindow
         ResetNext();
         if (WindowState == WindowState.FullScreen) Fullscreen();
         if (minimal) Minimal();
-        player.Stop();
-        ReleasePlaybackMedia(player);
+        StopVideo();
         movie = "";
         ClearActiveUrl(broadcastIfHost: peer != null);
         // The room playlist and a season being sent belong to everyone.

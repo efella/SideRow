@@ -80,8 +80,7 @@ public partial class MainWindow
         identity="";
         Send(new("media"));
         SetLoaded(false);
-        player.Stop();
-        ReleasePlaybackMedia(player);
+        StopVideo();
         Video.IsVisible=false;
         EmptyState.IsVisible=true;
         Title="SideRow";

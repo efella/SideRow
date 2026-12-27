@@ -47,13 +47,18 @@ public partial class MainWindow
         if(!string.IsNullOrWhiteSpace(style.Font)) args.Add("--freetype-font="+style.Font);
         args.AddRange(NightOptions());
         var next=new LibVLC(args.ToArray());
-        var instance=new MediaPlayer(next) {EnableHardwareDecoding=true, EnableKeyInput=false, EnableMouseInput=false};
         Video.MediaPlayer=null;
         player?.Dispose();
         engine?.Dispose();
         engineNightMode=nightMode;
         engine=next;
         engineStyle=style;
+        CreatePlayer();
+    }
+
+    private void CreatePlayer()
+    {
+        var instance=new MediaPlayer(engine) {EnableHardwareDecoding=true, EnableKeyInput=false, EnableMouseInput=false};
         player=instance;
         ApplyDesiredAudio(instance);
         audioSync.ArmReapply();

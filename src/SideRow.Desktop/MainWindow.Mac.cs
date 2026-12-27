@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
+using LibVLCSharp.Shared;
 
 namespace SideRow.Desktop;
 
@@ -27,6 +28,24 @@ public partial class MainWindow
         WakePointer();
         if (WindowState == WindowState.FullScreen && !Inspector.IsVisible && !browser.IsVisible)
             FloatingBar.IsVisible = true;
+    }
+
+    /// <summary>
+    /// VLC waits for the main thread while it sets up the picture. If the main thread waits for VLC to stop at that moment,
+    /// the app freezes. So the old player stops in the background, and a new one takes its place.
+    /// </summary>
+    private void StopVideoOnMac()
+    {
+        var (old, media) = (player, playbackMedia);
+        playbackMedia = null;
+        Video.MediaPlayer = null;
+        CreatePlayer();
+        Task.Run(() =>
+        {
+            old.Stop();
+            old.Dispose();
+            media?.Dispose();
+        });
     }
 
     private bool SyncMacOverlay()
