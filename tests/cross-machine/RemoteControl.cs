@@ -93,6 +93,20 @@ public partial class MainWindow
             case "open":
                 OpenFiles([await StorageProvider.TryGetFileFromPathAsync(Text("path")) ?? throw new FileNotFoundException(Text("path"))]);
                 break;
+            case "switch":
+                // On a Mac, VLC waits for this window while it sets up the picture. The short busy time catches it there.
+                var files = new[] { (await StorageProvider.TryGetFileFromPathAsync(Text("path")))!, (await StorageProvider.TryGetFileFromPathAsync(Text("other")))! };
+                for (var wait = Number("from"); wait <= Number("to"); wait += Number("step"))
+                    foreach (var file in files)
+                    {
+                        OpenFiles([file]);
+                        // VLC sets up the picture when the video first plays.
+                        while (player.Length <= 0) await Task.Delay(5);
+                        player.SetPause(false);
+                        await Task.Delay((int)wait);
+                        Thread.Sleep(50);
+                    }
+                break;
             case "history":
                 PlaybackHistory.SavePlayback(HistoryRoot, Text("path"),
                     new PlaybackMemory(Number("position"), -1, -1, 0, 0, false, 1, Number("duration")));
@@ -117,6 +131,7 @@ public partial class MainWindow
                 SaveMovie(Text("folder"));
                 break;
             case "relay": Click(RelayButton); break;
+            case "quality": prefs = prefs with { LinkMaxHeight = (int)Number("height") }; break;
             case "cap":
                 prefs = prefs with { UploadLimitMbps = (int)Number("mbps") };
                 peer?.SetUploadLimitMbps(prefs.UploadLimitMbps);
@@ -191,14 +206,14 @@ public partial class MainWindow
             ["reconnecting"] = Reconnecting, ["route"] = route, ["pill"] = PillText.Text,
             ["pillTip"] = ToolTip.GetTip(RoomButton)?.ToString() ?? "",
             ["status"] = RoomStatus.IsVisible ? RoomStatus.Text : "", ["banner"] = StatusText.Text, ["help"] = RoomHelp.Text,
-            ["members"] = members.Length, ["guests"] = guests.Count,
+            ["members"] = members.Length, ["names"] = JsonSerializer.SerializeToNode(members.Select(m => m.Name)), ["transferOpen"] = TransferPanel.IsVisible, ["guests"] = guests.Count,
             ["code"] = activeShortCode, ["invite"] = directInviteCode, ["dht"] = dhtStatus,
             ["offer"] = ResumeCard.IsVisible, ["offerText"] = ResumeForEveryone.Content?.ToString() ?? "",
             ["transfer"] = transfer.State, ["percent"] = transfer.Total > 0 ? 100.0 * transfer.Done / transfer.Total : 0,
             ["transferRoute"] = transfer.Route, ["canRelay"] = transfer.CanRelay, ["files"] = JsonSerializer.SerializeToNode(transfer.Files),
             ["subtitle"] = player.Spu, ["subtitleDelay"] = player.SpuDelay / 1000, ["subtitleTracks"] = JsonSerializer.SerializeToNode((player.SpuDescription ?? []).Select(t => t.Name)),
             ["timing"] = AutoTimeStatus.Text, ["audioTracks"] = player.AudioTrackCount, ["videoHeight"] = videoHeight, ["title"] = Title,
-            ["shown"] = player?.Media?.Statistics.DisplayedPictures, ["lost"] = player?.Media?.Statistics.LostPictures, ["heard"] = player?.Media?.Statistics.PlayedAudioBuffers, ["holding"] = holding, ["cache"] = linkCache, ["waiting"] = linkStream?.Waiting, ["link"] = activeUrl, ["linkHeight"] = activeResolvedUrl?.Height, ["linkSound"] = activeResolvedUrl?.AudioStreamUrl != null, ["dialog"] = urlDialog == null ? null : string.Join(" | ", new[] { "PromptText", "YtDlpStatusText", "ErrorText" }.Select(name => urlDialog.FindControl<TextBlock>(name)).Where(text => text is { IsEffectivelyVisible: true }).Select(text => text!.Text)), ["imdb"] = Ratings.Updating ? Ratings.Progress : Ratings.Imdb?.Titles ?? -1, ["imdbProblem"] = Ratings.Problem, ["cards"] = JsonSerializer.SerializeToNode(libraryQuery.Apply(librarySnapshot.Cards).Select(c => $"{c.Title} | {c.Status} | {c.ReleaseYear} | {c.Imdb?.Id} {c.Imdb?.Title} {c.Imdb?.Year} {c.Imdb?.Rating} {string.Join("/", c.Imdb?.Genres ?? [])} | {c.Letterboxd}")),
+            ["shown"] = player?.Media?.Statistics.DisplayedPictures, ["lost"] = player?.Media?.Statistics.LostPictures, ["heard"] = player?.Media?.Statistics.PlayedAudioBuffers, ["holding"] = holding, ["cache"] = linkCache, ["waiting"] = linkStream?.Waiting, ["link"] = activeUrl, ["linkHeight"] = activeResolvedUrl?.Height, ["linkSound"] = activeResolvedUrl?.AudioStreamUrl != null, ["dialog"] = urlDialog == null ? null : string.Join(" | ", new[] { "PromptText", "YtDlpStatusText", "ErrorText" }.Select(name => urlDialog.FindControl<TextBlock>(name)).Where(text => text is { IsEffectivelyVisible: true }).Select(text => text!.Text)), ["dialogButtons"] = urlDialog == null ? null : JsonSerializer.SerializeToNode(new[] { "DownloadYtDlpButton", "DownloadRuntimeButton", "CancelDownloadButton", "ConfirmButton" }.Where(name => urlDialog.FindControl<Button>(name)!.IsEffectivelyVisible)), ["imdb"] = Ratings.Updating ? Ratings.Progress : Ratings.Imdb?.Titles ?? -1, ["imdbProblem"] = Ratings.Problem, ["cards"] = JsonSerializer.SerializeToNode(libraryQuery.Apply(librarySnapshot.Cards).Select(c => $"{c.Title} | {c.Status} | {c.ReleaseYear} | {c.Imdb?.Id} {c.Imdb?.Title} {c.Imdb?.Year} {c.Imdb?.Rating} {string.Join("/", c.Imdb?.Genres ?? [])} | {c.Letterboxd}")),
             ["continue"] = JsonSerializer.SerializeToNode(librarySnapshot.ContinueWatching.Select(c => $"{c.Title} | {c.Badge} | {c.Position} | {c.UpNext}")),
             ["early"] = preview != null && !previewComplete
         };

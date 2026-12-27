@@ -12,6 +12,9 @@
 | `episodes` | A guest who opened one file gets the next episode and the next season |
 | `transfer` | A transfer with Early Start, cut on the way, then compared by SHA-256 |
 | `kick` | A changed code doesn't lock out a guest, and a guest removed while away stays out |
+| `names` | A name changed in the room reaches the other person and stays after a reconnect |
+| `link` | Both computers open the same YouTube page and stay in step. Downloads yt-dlp and QuickJS through the app if they are missing |
+| `switching` | Another video opens while the last one is still starting, while the window is busy |
 
 ## On one Windows PC
 

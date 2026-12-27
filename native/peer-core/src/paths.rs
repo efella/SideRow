@@ -88,18 +88,25 @@ pub async fn watch(conn: Connection, changed: impl Fn(Route)) {
     // Subscribe before the first read, so a change in between is seen by one or the other.
     let mut events = conn.path_events();
     let mut current = route_of(&conn);
+    #[cfg(feature = "test-hooks")]
+    log_address(&conn);
     changed(current);
     // The event itself is only a wake-up. Reading the list again is also right after `Lagged`.
     while events.next().await.is_some() {
-        // For run.py, which checks that "Direct" did not go through a VPN both computers share.
         #[cfg(feature = "test-hooks")]
-        eprintln!("path {}", observed_address(&conn).unwrap_or_default());
+        log_address(&conn);
         let next = route_of(&conn);
         if next != current {
             current = next;
             changed(next);
         }
     }
+}
+
+/// For run.py, which checks that "Direct" did not go through a VPN both computers share.
+#[cfg(feature = "test-hooks")]
+fn log_address(conn: &Connection) {
+    eprintln!("path {}", observed_address(conn).unwrap_or_default());
 }
 
 #[cfg(test)]

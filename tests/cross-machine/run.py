@@ -25,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "artifacts" / "cross-machine"
 MEDIA = RUNS / "media"
 LOST = "Connection lost"
+# Big Buck Bunny, on the channel of the Blender Foundation.
+PAGE = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
 SHOW = {
     # Both computers have these. The second set has the same length and frame rate but other bytes.
     "Show/Season 1/Show.S01E01.mp4": "clip.mp4",
@@ -86,6 +88,9 @@ class Windows:
         return subprocess.Popen([str(self.app)], env=env, cwd=self.folder, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=errors, encoding="utf-8")
 
+    def tools(self, data, keep=False):
+        pass
+
     def processes(self, pid):
         """The names of the app's child processes, and its memory in MiB."""
         script = (f"(Get-CimInstance Win32_Process -Filter 'ParentProcessId={pid}').Name -join ',';"
@@ -139,6 +144,13 @@ class Mac:
                    f"SIDEROW_TEST_HOOKS='{json.dumps(hooks)}' exec '{self.app}'")
         return subprocess.Popen(["ssh", "mac", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=errors, encoding="utf-8")
+
+    def tools(self, data, keep=False):
+        """yt-dlp and QuickJS are downloaded once and then cloned for each run."""
+        source, target = self.absolute / "tools", self.path(data, "tools")
+        if keep:
+            source, target = target, source
+        self.run(f"[ ! -d '{source}' ] || [ -e '{target}' ] || cp -Rc '{source}' '{target}'")
 
     def processes(self, pid):
         children = self.run(f"pgrep -P {pid} -l || true").split("\n")
@@ -511,7 +523,93 @@ def kick(options):
         return "came back after a code change, stayed out after a kick"
 
 
-SCENARIOS = {f.__name__: f for f in (discovery, upgrade, drops, pause_in_gap, resume, episodes, transfer, kick)}
+def names(options):
+    """A name changed in a room reaches the other person, and nothing else moves."""
+    with Pair(options, "names") as room:
+        room.join()
+        room.both("both names", lambda s: sorted(s["names"]) == ["Guest", "Host"])
+        room.open_both("Movie.mp4")
+        require(not room.host("state")["transferOpen"], "Transfer is open although both have the file", room.host.state)
+        room.play()
+        revision, epoch = room.host.state["revision"], room.host.state["epoch"]
+        for app, other, name in ((room.host, room.guest, "Zoë 映画"), (room.guest, room.host, "أحمد")):
+            app("rename", name=name)
+            for side in (app, other):
+                side.until(f"{app.role} is now {name}", lambda s, name=name: name in s["names"], 10)
+        room.both("still playing", lambda s: s["playing"] and s["revision"] == revision and s["epoch"] == epoch)
+        room.guest("outage", kind="cut", ms=2000)
+        room.guest.until("away", lambda s: s["reconnecting"], 5)
+        room.both("names after a reconnect", lambda s: s["epoch"] and not s["reconnecting"] and sorted(s["names"]) == ["Zoë 映画", "أحمد"], 10)
+        return "both names changed while playing and stayed after a reconnect"
+
+
+def link(options):
+    """Both computers open the same public page. Downloads yt-dlp and QuickJS through the app if they are missing."""
+    with Pair(options, "link") as room:
+        room.join()
+        for app in room.apps:
+            app("quality", height=360)
+        for app in room.apps:
+            app.machine.tools(f"data-{app.role}")
+            app("urldialog", url=PAGE)
+            # The window looks for a runtime after it has opened.
+            time.sleep(2)
+            for button in ("DownloadYtDlpButton", "DownloadRuntimeButton"):
+                if button in app("state")["dialogButtons"]:
+                    app("clickdialog", button=button)
+                    app.until(f"{button} is done", lambda s: s["dialogButtons"] and button not in s["dialogButtons"]
+                              and "CancelDownloadButton" not in s["dialogButtons"], 180)
+            app("clickdialog", button="CancelButton")
+            app.machine.tools(f"data-{app.role}", keep=True)
+        started = time.monotonic()
+        room.host("url", url=PAGE)
+        room.both("page opened", lambda s: s["link"] and s["ready"], 60)
+        opened = time.monotonic() - started
+        require(room.host.state["link"] == room.guest.state["link"], "different addresses", room.host.state, room.guest.state)
+        room.press_play()
+        room.both("playing", lambda s: s["playing"] and s["time"] > 1500, 30)
+
+        def everyone_at(position, wait=25):
+            began = time.monotonic()
+            while True:
+                states = [app("state") for app in room.apps]
+                if all(s["playing"] and not s["holding"] and 500 < s["time"] - position < 25000 for s in states):
+                    break
+                require(time.monotonic() - began < wait, f"stuck after a jump to {position}", *states)
+                time.sleep(0.2)
+            room.in_sync()
+            return time.monotonic() - began
+
+        jumps = [f"{(room.host('seek', position=200000) and everyone_at(200000)):.1f} s",
+                 f"{(room.guest('seek', position=90000) and everyone_at(90000)):.1f} s"]
+        room.guest("toggle")
+        room.both("paused", lambda s: s["paused"], 5)
+        require(abs(room.host("state")["time"] - room.guest("state")["time"]) < 400, "paused at different places", room.host.state, room.guest.state)
+        room.host("toggle")
+        room.both("playing again", lambda s: s["playing"] and not s["holding"], 20)
+        room.reset()
+        room.guest("outage", kind="cut", ms=2500)
+        room.guest.until("away", lambda s: s["reconnecting"], 5)
+        room.both("back", lambda s: s["epoch"] and not s["reconnecting"] and s["playing"], 12)
+        room.in_sync()
+        return f"opened in {opened:.1f} s, {room.host.state['linkHeight']}p and {room.guest.state['linkHeight']}p, jumps {' and '.join(jumps)}"
+
+
+def switching(options):
+    """Another video opens while the last one is still starting, over and over, on each computer by itself."""
+    with Pair(options, "switching") as pair:
+        for app, machine in zip(pair.apps, (pair.on_host, pair.on_guest)):
+            films = [machine.place(MEDIA / "clip.mp4", name) for name in ("One.mp4", "Two.mp4")]
+            app("switch", path=films[0], other=films[1], **{"from": 0, "to": 300, "step": 20}, wait=60)
+            app("library")
+            app("open", path=films[0])
+            app.until("open and paused", lambda s: s["duration"] > 0 and s["paused"])
+            app("toggle")
+            app.until("playing", lambda s: s["playing"] and s["time"] > 500)
+        return "32 quick changes on both"
+
+
+SCENARIOS = {f.__name__: f for f in (discovery, upgrade, drops, pause_in_gap, resume, episodes, transfer, kick, names, link, switching)}
 
 
 def main():
