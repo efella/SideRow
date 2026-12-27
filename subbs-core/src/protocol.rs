@@ -1,4 +1,5 @@
 use crate::muxer_core::{builder, companion, models::*, probe, runner};
+use crate::timing;
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
@@ -34,6 +35,16 @@ async fn execute(id: &str, r: Value, stop: Arc<AtomicBool>) -> Result<Value, Fai
             }
             let binaries: BinaryPaths = serde_json::from_value(r["binaries"].clone())?;
             Ok(json!(probe::probe_media(&binaries.ffprobe, path)?))
+        }
+        "subtitles" | "align" => {
+            let path = Path::new(r["path"].as_str().ok_or("Missing path")?);
+            // Only needed for containers other than Matroska.
+            let ffprobe = r["binaries"]["ffprobe"].as_str().map(Path::new);
+            if r["command"] == "subtitles" {
+                return Ok(json!(timing::embedded_tracks(path, ffprobe, false)?));
+            }
+            let request: timing::Request = serde_json::from_value(r["align"].clone())?;
+            Ok(json!(timing::align_file(path, &request, ffprobe)?))
         }
         "plan" | "mux" => {
             let mut job: MuxJobSpec = serde_json::from_value(r["job"].clone())?;
