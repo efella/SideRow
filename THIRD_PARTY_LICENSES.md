@@ -35,6 +35,16 @@ The room library (`native/peer-core`) is written in Rust and links its dependenc
 
 `licenses/PeerCore-LICENSES.txt` lists every crate in the library with its version, license and notice. `packaging/peer-licenses.py` generates it from `native/peer-core/Cargo.lock`.
 
+## Videos from a link
+
+**[yt-dlp](https://github.com/yt-dlp/yt-dlp)** and **[QuickJS-NG](https://github.com/quickjs-ng/quickjs)** are separate command-line tools. Neither ships with SideRow. Users can supply them or request a download from their GitHub releases. yt-dlp's source code is released under the Unlicense, and its standalone programs include components under other licenses, listed in its [third-party licenses](https://github.com/yt-dlp/yt-dlp/blob/master/THIRD_PARTY_LICENSES.txt). QuickJS-NG is MIT, copyright Fabrice Bellard, Charlie Gordon and the QuickJS-NG contributors.
+
+## IMDb data
+
+Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+
+SideRow does not ship IMDb data. Users can request a download of the [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/), which are for personal and non-commercial use under IMDb's terms.
+
 ## Track & Mux Editor
 
 **[Subbs](https://github.com/efella/Subbs) / subbs-core 4.5.0** — MIT, copyright 2026 Subbs Contributors. The modified Rust helper derives from Subbs 0.2.0. See [upstream provenance and changes](subbs-core/UPSTREAM.md) and [original license](subbs-core/LICENSE), packaged as `licenses/Subbs-UPSTREAM.md` and `licenses/Subbs-LICENSE.txt`.

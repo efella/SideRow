@@ -45,6 +45,7 @@ public partial class LocalizationTests
         Assert.Equal($"استخدم VPN.{rtl}", Bidi.Mark("استخدم VPN."));
         Assert.Equal($"https://…{ltr} الخادم", Bidi.Mark("https://… الخادم"));
         Assert.Equal("3 حلقات", Bidi.Mark("3 حلقات"));
+        Assert.Equal($"السطر {ltr}+1.2{rtl} ث و {ltr}−0.5{rtl} ث", Bidi.Mark("السطر +1.2 ث و −0.5 ث"));
         // Marking a text twice changes nothing, since values are often marked before the whole line is.
         Assert.Equal(Bidi.Mark("مباشر · 4 ms"), Bidi.Mark(Bidi.Mark("مباشر · 4 ms")));
     }
@@ -53,7 +54,7 @@ public partial class LocalizationTests
     public void Views_have_no_text_of_their_own()
     {
         // Names, units and key labels are the same in every language.
-        string[] shared = ["SideRow", "Mbps", "Ctrl+O", "Ctrl+Shift+O", "Ctrl+U", "en, off", "http://localhost:11434/v1", "llama3.1", "0 Opening", "AUD", "SUB"];
+        string[] shared = ["SideRow", "Letterboxd", "Mbps", "Ctrl+F", "Ctrl+O", "Ctrl+Shift+O", "Ctrl+U", "en, off", "http://localhost:11434/v1", "llama3.1", "0 Opening", "AUD", "SUB"];
         var own = AppSource.Matches(@"[ :.](?:Text|Content|Header|Title|Watermark|Label|Hint|ToolTip\.Tip|AutomationProperties\.Name)=""([^""{]*[A-Za-z]{3}[^""{]*)""", "*.axaml");
         Assert.Empty(own.Except(shared));
     }

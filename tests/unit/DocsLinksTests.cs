@@ -16,6 +16,10 @@ public class DocsLinksTests
     [InlineData(DocsLinks.SubtitleTranslation, "https://siderow.efella.dev/docs#subtitle-translation")]
     [InlineData(DocsLinks.QuickFingerprint, "https://siderow.efella.dev/docs#quick-fingerprint")]
     [InlineData(DocsLinks.TrackEditor, "https://siderow.efella.dev/docs#track-and-mux-editor")]
+    [InlineData("subtitle-auto-timing", "https://siderow.efella.dev/docs#subtitle-auto-timing")]
+    [InlineData("imdb-ratings", "https://siderow.efella.dev/docs#imdb-ratings")]
+    [InlineData("letterboxd-import", "https://siderow.efella.dev/docs#letterboxd-import")]
+    [InlineData("watch-from-a-link", "https://siderow.efella.dev/docs#watch-from-a-link")]
     public void Every_language_gets_a_working_link(string topic, string url)
     {
         foreach (var code in Loc.SupportedCodes) Assert.Equal(url, DocsLinks.Url(topic, code).AbsoluteUri);

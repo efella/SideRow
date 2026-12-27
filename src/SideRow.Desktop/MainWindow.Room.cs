@@ -559,7 +559,8 @@ public partial class MainWindow
         TryOpenTarget();
         if (loaded) Sample(now);
         CheckBuffer(now);
-        if (ready && running && !holding && !holdRequested && scheduled == null && now > settle && now - lastProgress > 1500 && !stalled && !link.Waiting)
+        CheckLink(now);
+        if (ready && running && !IsUrlPlayback && !holding && !holdRequested && scheduled == null && now > settle && now - lastProgress > 1500 && !stalled && !link.Waiting)
         {
             stalled = true;
             Intent("stall");
@@ -707,7 +708,7 @@ public partial class MainWindow
             if(f.Type is "hold" or "refill")
             {
                 sender!.Buffering=f.Type=="hold";
-                if(!sender.Buffering && guests.Values.Any(g=>g.Buffering)) return;
+                if(!sender.Buffering && (guests.Values.Any(g=>g.Buffering) || IsUrlPlayback && !LinkFilled(Now) && Now-heldSince<20000)) return;
             }
             else if(f.Rev!=revision && f.Type!="sync") {SendSnapshot(f.FromId);return;}
             Commit(f.Type,"guest",Math.Clamp(f.Position,0,Duration-1),f.Rate,f.FromId);
@@ -772,7 +773,12 @@ public partial class MainWindow
         if (player.State == VLCState.Ended) { player.Stop(); player.Play(); }
         player.SetPause(true);
         var sameHold=state.Holding && (!holding || state.Position==heldPosition);
-        bool alreadyAtTarget=holding && !state.Holding && Math.Abs(player.Time-state.Position)<80;
+        bool alreadyAtTarget=holding && !state.Holding && Math.Abs(player.Time-state.Position)<(IsUrlPlayback?300:80)
+            // The seek to this position is still loading. Asking again would start it over.
+            || IsUrlPlayback && state.Holding && state.Position==heldPosition && Math.Abs(player.Time-state.Position)>3000;
+        stateAt=Now;
+        if(!sameHold) heldSince=stateAt;
+        if(state.Action is "hold" or "refill") LinkHeld(state.Holding);
         holding=state.Holding;
         holdRequested=false;
         heldPosition=state.Position;
@@ -798,6 +804,7 @@ public partial class MainWindow
     {
         if (holding || holdRequested || Now < settle || scheduled != null) return;
         Sample(Now);
+        if (IsUrlPlayback && running && Now - lastProgress > 800) return;
         var error = Project(state, clock.HostNow) - mediaPosition;
         driftMs=error;
         if (Math.Abs(error) > 1500 || (!running && Math.Abs(error) > 100) ||

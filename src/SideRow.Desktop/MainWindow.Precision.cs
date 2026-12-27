@@ -38,6 +38,8 @@ public partial class MainWindow
     private long saveAt;
     private bool useHistory=true;
     private string? testStorage=null;
+    /// <summary>Test builds never read or write what the person keeps in SideRow.</summary>
+    private string OwnFolder(string real) => testStorage ?? (useHistory ? real : Path.Combine(Path.GetTempPath(), "SideRow-test"));
 
     private void ResetPrecision(string source,bool early)
     {

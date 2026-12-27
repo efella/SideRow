@@ -84,12 +84,12 @@ public partial class MainWindow
             LoadSecondarySubtitle(path);
     }
 
-    internal void LoadSecondarySubtitle(string filePath)
+    internal void LoadSecondarySubtitle(string filePath, bool quiet = false)
     {
         try
         {
             var lang = Sidecar.Describe(filePath).Language;
-            var track = SubtitleParser.ParseFile(filePath, prefs.Encoding, lang);
+            var track = SubtitleParser.ParseFile(TimedSubtitle(filePath), prefs.Encoding, lang);
             if (track.Count == 0)
             {
                 Notice(Loc.Instance["dualSub.noCues"]);
@@ -103,7 +103,7 @@ public partial class MainWindow
             if (loaded && !closed)
                 dualSubTimer.Start();
             UpdateDualSubtitleCue(force: true);
-            Notice(Loc.Instance.Format("dualSub.loadedNotice", ("name", Path.GetFileName(filePath))));
+            if (!quiet) Notice(Loc.Instance.Format("dualSub.loadedNotice", ("name", Path.GetFileName(filePath))));
         }
         catch (Exception)
         {
@@ -322,8 +322,8 @@ public partial class MainWindow
             episode,
             SubtitlesDownloadRoot,
             canShareToRoom: () => CanShareSubtitle,
-            onApply: ApplyDownloadedOrTranslatedSubtitle,
-            onOpenPreferences: () => _ = Settings(tools: false, openSubtitlesTab: true),
+            onApply: ApplyDownloadedSubtitle,
+            onOpenPreferences: () => _ = Settings("subtitles"),
             onTranslate: path => _ = OpenSubtitleTranslateAsync(path));
         await dialog.ShowDialog(this);
         RestoreFocus();
@@ -350,12 +350,13 @@ public partial class MainWindow
         }
 
         var dialog = new SubtitleTranslateDialog(
-            sourcePath,
+            // The translation gets the corrected times, since it starts out as a file of its own.
+            TimedSubtitle(sourcePath),
             prefs,
             SubtitlesDownloadRoot,
             canShareToRoom: () => CanShareSubtitle,
             onApply: ApplyDownloadedOrTranslatedSubtitle,
-            onOpenPreferences: () => _ = Settings(tools: false, openSubtitlesTab: true));
+            onOpenPreferences: () => _ = Settings("subtitles"));
         await dialog.ShowDialog(this);
         RestoreFocus();
     }

@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         SetupRooms();
         SetupLanguages();
         SetupDualSubtitles();
+        SetupSubtitleTiming();
         SetupSeason();
         SetupLibrary();
         UpdateSeriesUi();
@@ -166,6 +167,7 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            linkStream?.Dispose();
             player.Dispose();
             engine.Dispose();
             subtitles.Dispose();
@@ -385,6 +387,7 @@ public partial class MainWindow : Window
         if (peer != null && !reloading) PauseRoom(notifyGroup: !IsSeries);
         player.Stop();
         ReleasePlaybackMedia(player);
+        if (!reloading) OpenLinkStream(remoteUrl);
         subtitleChoices.Clear();
         chooseAudio=chooseSubs=pending==null;
         if (engineStyle!=style || engineNightMode!=nightMode) CreateEngine();
@@ -408,7 +411,7 @@ public partial class MainWindow : Window
         }
         ConfigureTestVideoOutput();
         var isLocation = early != null || remoteUrl != null;
-        var media = new Media(engine, source, isLocation ? FromType.FromLocation : FromType.FromPath);
+        var media = new Media(engine, remoteUrl != null && linkStream != null ? linkStream.Address(0) : source, isLocation ? FromType.FromLocation : FromType.FromPath);
         try
         {
             // This stream is loopback only. Verified disk ranges provide the network buffer.
@@ -428,10 +431,13 @@ public partial class MainWindow : Window
                 if (!string.IsNullOrEmpty(remoteUrl.Referrer))
                     media.AddOption(":http-referrer=" + remoteUrl.Referrer);
                 if (!string.IsNullOrEmpty(remoteUrl.AudioStreamUrl))
-                    media.AddSlave(MediaSlaveType.Audio, 4, new Uri(remoteUrl.AudioStreamUrl));
+                    media.AddSlave(MediaSlaveType.Audio, 4, new Uri(linkStream?.Address(1) ?? remoteUrl.AudioStreamUrl));
             }
             // VLC 3's native TS reader can report EOF on resume from start-paused.
             if((remoteUrl == null && (early==null ? source : early.Index>=0 ? queue[early.Index].Name : transfer.Title ?? "").EndsWith(".ts",StringComparison.OrdinalIgnoreCase)) ||
+               // It also seeks to the exact time where picture and sound are separate files, as on YouTube. VLC's own
+               // MP4 reader starts up to six seconds earlier there.
+               linkStream != null || remoteUrl is { AudioStreamUrl: not null } && !remoteUrl.StreamUrl.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) ||
                (remoteUrl != null && remoteUrl.StreamUrl.Split('?')[0].EndsWith(".ts", StringComparison.OrdinalIgnoreCase)))
                 media.AddOption(":demux=avformat");
             media.AddOption(":start-paused");

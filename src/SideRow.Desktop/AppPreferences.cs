@@ -82,6 +82,9 @@ internal sealed record AppPreferences
     public string OpenSubtitlesPassword { get; init; } = "";
     public string OpenSubtitlesLanguages { get; init; } = "";
     public bool OpenSubtitlesIncludeAi { get; init; } = true;
+    public int LinkMaxHeight { get; init; } = YtDlpManager.DefaultMaxHeight;
+    public string LibrarySort { get; init; } = "";
+    public bool AutoTimeDownloads { get; init; }
     public string SubtitleTranslationProvider { get; init; } = "None";
     public string DeepLApiKey { get; init; } = "";
     public string OpenAiBaseUrl { get; init; } = "http://localhost:11434/v1";

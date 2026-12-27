@@ -45,7 +45,7 @@ public partial class MainWindow
             TransferInfo.IsVisible = true;
         }
         Progress(0, "");
-        var path = await pipeline.Prepare(item.Video, item.Subs, sendOptions, toolDiscovery,
+        var path = await pipeline.Prepare(item.Video, item.Subs.Select(TimedSubtitle).ToArray(), sendOptions, toolDiscovery,
             (mux, job) => ReplaceVideo(this, mux, job, pipeline.Token, Progress), Progress);
         pipeline.Token.ThrowIfCancellationRequested();
         ReleaseUploads();
@@ -134,7 +134,7 @@ public partial class MainWindow
                 foreach (var video in videos) ReserveUpload(video);
                 var items = selection.Select(e =>
                 {
-                    var paths = e.Subs.Prepend(e.Video).ToArray();
+                    var paths = e.Subs.Select(TimedSubtitle).Prepend(e.Video).ToArray();
                     return new { paths, names = ShareNames(paths) };
                 }).ToArray();
                 if (season) peer?.Send(new { op = "transfer", action = "offer", targets, temporary=options.EmbedBeforeSend && !options.ReplaceMerged, season = items, start, upNext, cap = UploadLimit.Value ?? 0, capMbps = prefs.UploadLimitMbps });

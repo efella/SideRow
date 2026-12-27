@@ -255,6 +255,7 @@ public partial class PlayerPreferences : Window
         OpenSubPasswordChoice.Text = current.OpenSubtitlesPassword;
         OpenSubLangsChoice.Text = current.OpenSubtitlesLanguages;
         OpenSubIncludeAiChoice.IsChecked = current.OpenSubtitlesIncludeAi;
+        AutoTimeDownloadsChoice.IsChecked = current.AutoTimeDownloads;
         OpenSubConsumersButton.Click += (_, _) =>
         {
             try
@@ -301,10 +302,18 @@ public partial class PlayerPreferences : Window
         ClearProxyCacheButton.IsEnabled = stats.FileCount > 0;
     }
 
+    internal void ConfigureLibrary(LibraryRatings ratings, bool select)
+    {
+        LibraryPage.Use(ratings);
+        if (select) Sections.SelectedItem = LibraryTab;
+    }
+
     internal void ConfigureTools(Task<ToolPair?> discovery,bool select)
     {
         if(select) Sections.SelectedItem=ToolsTab;
         ToolOptions.Configure(this,discovery,_current.ToolFolder);
+        LinkTools.Configure(this);
+        LinkTools.HighestVideo = _current.LinkMaxHeight;
     }
 
     private void SetSize(int value)
@@ -530,6 +539,8 @@ public partial class PlayerPreferences : Window
             OpenSubtitlesPassword = OpenSubPasswordChoice.Text ?? "",
             OpenSubtitlesLanguages = OpenSubLangsChoice.Text?.Trim() ?? "",
             OpenSubtitlesIncludeAi = OpenSubIncludeAiChoice.IsChecked == true,
+            LinkMaxHeight = LinkTools.HighestVideo,
+            AutoTimeDownloads = AutoTimeDownloadsChoice.IsChecked == true,
             SubtitleTranslationProvider = TranslateProviderChoice.SelectedIndex switch
             {
                 1 => "DeepL",

@@ -125,6 +125,11 @@
             <Setter Property="Background" Value="#F23A2E1F"/>
             <Setter Property="BorderBrush" Value="#F0AA4B"/>
         </Style>
+        <Style Selector="ComboBox.filter">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="9,4,0,4"/>
+        </Style>
         <Style Selector="Button.libtab">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -267,6 +272,7 @@
                     <MenuItem x:Name="SubButton" Header="{loc:T menu.addSubtitleFile}" InputGesture="Ctrl+L"/>
                     <MenuItem x:Name="SubTracks" Header="{loc:T menu.subtitleTrack}"/>
                     <MenuItem x:Name="SubtitleTiming" Header="{loc:T menu.subtitleDelay}"/>
+                    <MenuItem x:Name="AutoTimeMenu" Header="{loc:T timing.menu}"/>
                     <Separator/>
                     <MenuItem x:Name="SearchSubtitlesMenu" Header="{loc:T menu.searchSubtitles}"/>
                     <MenuItem x:Name="TranslateSubMenu" Header="{loc:T menu.translateSubtitle}"/>
@@ -547,7 +553,7 @@
                     <Button x:Name="AddLibraryEmptyButton" Content="{loc:T app.addLibraryFolder}" Classes="flat" Foreground="#ADADAD" FontSize="12" HorizontalAlignment="Center"/>
                     <TextBlock Classes="caption" HorizontalAlignment="Center" Text="{loc:T app.dropHint}"/>
                 </StackPanel>
-                <Grid x:Name="LibraryView" IsVisible="False" RowDefinitions="Auto,*">
+                <Grid x:Name="LibraryView" IsVisible="False" RowDefinitions="Auto,Auto,*">
                     <Border Background="#141416" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,0,18,0">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="46">
                             <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Bottom">
@@ -556,10 +562,6 @@
                                 <Button x:Name="FilterMovies" Content="{loc:T library.filterMovies}" Classes="libtab"/>
                                 <Button x:Name="FilterDownloads" Content="{loc:T library.filterDownloads}" Classes="libtab"/>
                             </StackPanel>
-                            <TextBox Grid.Column="1" x:Name="LibrarySearchBox" IsVisible="False" Watermark="{loc:T library.filterWatermark}"
-                                     MinWidth="120" MaxWidth="220" Height="28" FontFamily="Default" FontSize="12" Padding="8,4"
-                                     CornerRadius="4" Background="#1C1C20" BorderBrush="#2E2E34"
-                                     VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="{loc:T library.filterWatermark}"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <Button x:Name="LibRefreshButton" Classes="ghost" ToolTip.Tip="{loc:T library.refreshTip}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -582,7 +584,49 @@
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <ScrollViewer Grid.Row="1">
+                    <Border Grid.Row="1" Background="#101012" BorderBrush="#2A2A2E" BorderThickness="0,0,0,1" Padding="20,8,18,2">
+                        <WrapPanel>
+                            <TextBox x:Name="LibrarySearchBox" Watermark="{loc:T library.searchHint}" Width="250" MinHeight="30" FontFamily="Default" FontSize="12" Padding="8,5"
+                                     VerticalContentAlignment="Center" ToolTip.Tip="Ctrl+F" AutomationProperties.Name="{loc:T library.searchHint}" Margin="0,0,16,6"/>
+                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,16,6">
+                                <TextBlock Classes="caption" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{loc:T library.status}"/>
+                                <ComboBox x:Name="LibraryStatusBox" Classes="filter" AutomationProperties.Name="{loc:T library.status}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,16,6">
+                                <TextBlock Classes="caption" TextWrapping="NoWrap" VerticalAlignment="Center" Text="{loc:T library.sort}"/>
+                                <ComboBox x:Name="LibrarySortBox" Classes="filter" AutomationProperties.Name="{loc:T library.sort}"/>
+                            </StackPanel>
+                            <Button x:Name="LibraryFiltersButton" Classes="toolbar" MinHeight="30" Margin="0,0,8,6">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                        <StackPanel x:Name="LibraryFilterPanel" Width="250" Spacing="10" Margin="4">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="caption" Text="{loc:T library.years}"/>
+                                                <ComboBox x:Name="LibraryYearBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T library.years}"/>
+                                            </StackPanel>
+                                            <StackPanel x:Name="LibraryImdbFilters" Spacing="10">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Classes="caption" Text="{loc:T library.genre}"/>
+                                                    <ComboBox x:Name="LibraryGenreBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T library.genre}"/>
+                                                </StackPanel>
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Classes="caption" Text="{loc:T library.minRating}"/>
+                                                    <ComboBox x:Name="LibraryRatingBox" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T library.minRating}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <StackPanel x:Name="LibraryLetterboxdFilters" Spacing="4">
+                                                <TextBlock Classes="caption" Text="Letterboxd"/>
+                                                <ComboBox x:Name="LibraryLetterboxdBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Letterboxd"/>
+                                            </StackPanel>
+                                            <Button x:Name="LibraryAddRatings" Classes="flat" Content="{loc:T library.addRatings}" HorizontalAlignment="Stretch"/>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button x:Name="LibraryClearFilters" Classes="flat" MinHeight="30" Content="{loc:T library.clearFilters}" IsVisible="False" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                    </Border>
+                    <ScrollViewer Grid.Row="2">
                         <StackPanel Spacing="6">
                             <StackPanel x:Name="ContinueSection" IsVisible="False" Margin="20,16,20,2" Spacing="10">
                                 <TextBlock Text="{loc:T app.continueWatching}" FontSize="15" FontWeight="SemiBold"/>
@@ -594,6 +638,8 @@
                                 <TextBlock Text="{loc:T app.yourLibrary}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <WrapPanel x:Name="LibraryGrid" Orientation="Horizontal"/>
                                 <TextBlock x:Name="LibraryEmptyFilter" IsVisible="False" Classes="caption" Margin="0,10,0,0"/>
+                                <Button x:Name="LibraryEmptyClear" IsVisible="False" Content="{loc:T library.clearFilters}"/>
+                                <Button x:Name="ImdbCreditLink" IsVisible="False" Classes="flat" Foreground="#8A8F98" FontSize="11" Padding="0,4" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -668,6 +714,7 @@
                                 </Grid>
                             </Border>
                             <StackPanel x:Name="SeriesEpisodeRows" Spacing="8"/>
+                            <Button x:Name="SeriesImdbCredit" IsVisible="False" Classes="flat" Foreground="#8A8F98" FontSize="11" Padding="0,4" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
@@ -941,6 +988,28 @@
                         </Grid>
                         <TextBlock x:Name="AlignmentHint" Classes="caption" Text="{loc:T player.alignmentHint}"/>
                         <Button x:Name="StyleButton" Content="{loc:T menu.subtitleAppearance}" HorizontalAlignment="Left"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="card" x:Name="AutoTimeCard">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T timing.title}"/><local:HelpLink Grid.Column="1" Topic="subtitle-auto-timing"/></Grid>
+                        <TextBlock Classes="caption" Text="{loc:T timing.hint}"/>
+                        <TextBlock x:Name="AutoTimeEmpty" Classes="caption" Text="{loc:T timing.noSubtitle}"/>
+                        <StackPanel x:Name="AutoTimeLists" Spacing="8" IsVisible="False">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caption" Text="{loc:T timing.subtitle}"/>
+                                <ComboBox x:Name="AutoTimeSubtitle" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T timing.subtitle}"/>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caption" Text="{loc:T timing.reference}"/>
+                                <ComboBox x:Name="AutoTimeReference" HorizontalAlignment="Stretch" AutomationProperties.Name="{loc:T timing.reference}"/>
+                            </StackPanel>
+                            <WrapPanel>
+                                <Button x:Name="AutoTimeButton" Content="{loc:T timing.start}" Margin="0,0,5,4"/>
+                                <Button x:Name="AutoTimeUndo" Content="{loc:T timing.undo}" IsVisible="False" Margin="0,0,5,4"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="AutoTimeStatus" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
                       </StackPanel>
                     </Border>
                     <Border Classes="card">

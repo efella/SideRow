@@ -102,7 +102,7 @@ public partial class MainWindow
             op = "transfer",
             action = "offer",
             subOnly = true,
-            paths = new[] { filePath },
+            paths = new[] { TimedSubtitle(filePath) },
             names = new[] { shareName },
             targets,
             cap = UploadLimit.Value ?? 0,

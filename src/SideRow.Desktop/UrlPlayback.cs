@@ -12,7 +12,10 @@ internal sealed record ResolvedUrlMedia(
     bool IsLive = false,
     string? AudioStreamUrl = null,
     string? UserAgent = null,
-    string? Referrer = null);
+    string? Referrer = null,
+    int Height = 0,
+    bool MissingRuntime = false,
+    bool InPieces = false);
 
 internal sealed record RoomUrlState(
     string Url,
@@ -79,6 +82,10 @@ internal static class UrlPlayback
         var ext = Path.GetExtension(path);
         return !string.IsNullOrEmpty(ext) && DirectMediaExtensions.Contains(ext);
     }
+
+    internal static bool IsYouTube(string? url) =>
+        TryNormalizeUrl(url, out var uri, out _, out _) && uri!.Host.ToLowerInvariant() is var host
+        && (host is "youtu.be" or "youtube.com" or "youtube-nocookie.com" || host.EndsWith(".youtube.com", StringComparison.Ordinal) || host.EndsWith(".youtube-nocookie.com", StringComparison.Ordinal));
 
     internal static string ComputeUrlIdentity(string canonicalUrl)
     {

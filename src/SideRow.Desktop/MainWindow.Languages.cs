@@ -21,7 +21,7 @@ public partial class MainWindow
         browser.Progress=ProgressOf;
     }
 
-    private string PlaybackPath(string path)=>subtitles.ForPlayback(path,Sidecar.Describe(path).Language,style.Percent);
+    private string PlaybackPath(string path)=>subtitles.ForPlayback(TimedSubtitle(path),Sidecar.Describe(path).Language,style.Percent);
 
     private sealed record SubtitleChoice(string Label, string Language);
 

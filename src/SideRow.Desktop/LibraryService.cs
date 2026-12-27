@@ -11,7 +11,8 @@ internal sealed record LibraryEntry(
     bool IsDownload,
     Episode Parsed,
     long Size,
-    long LastWriteTicks);
+    long LastWriteTicks,
+    long AddedTicks = 0);
 
 internal sealed record LibraryCard(
     string Id,
@@ -30,6 +31,28 @@ internal sealed record LibraryCard(
     int WatchedCount = 0)
 {
     public bool IsFullyWatched => EpisodeCount > 0 && WatchedCount >= EpisodeCount;
+    public LibraryStatus Status => IsFullyWatched ? LibraryStatus.Watched
+        : WatchedCount > 0 || ResumePosition > 0 ? LibraryStatus.InProgress : LibraryStatus.Unwatched;
+
+    /// <summary>When the newest file came to this computer, in UTC ticks.</summary>
+    public long Added { get; init; }
+    /// <summary>The titles that the file and its folder can stand for, the most precise one first.</summary>
+    public MediaTitle[] Names { get; init; } = [];
+    public ImdbTitle? Imdb { get; init; }
+    public LetterboxdFilm? Letterboxd { get; init; }
+    public int? ReleaseYear => Imdb?.Year ?? Letterboxd?.Year ?? Names.FirstOrDefault(n => n.Year != null).Year;
+
+    /// <summary>Every word has to be in the title or in the name of one and the same file.</summary>
+    public bool Finds(string[] words)
+    {
+        if (words.Length == 0) return true;
+        var title = MediaTitle.Normalize($"{Title} {Imdb?.Title} {Imdb?.OriginalTitle}");
+        return AllVideoPaths.Any(path =>
+        {
+            var text = title + " " + MediaTitle.Normalize(System.IO.Path.GetFileNameWithoutExtension(path));
+            return words.All(word => text.Contains(word, StringComparison.Ordinal));
+        });
+    }
 }
 
 internal sealed record ContinueWatchingItem(
@@ -40,7 +63,12 @@ internal sealed record ContinueWatchingItem(
     long Duration,
     long Updated,
     bool IsSeries,
-    string? SeriesCardId = null);
+    string? SeriesCardId = null,
+    string? UpNext = null)
+{
+    /// <summary>The next episode of a series whose last started episode was finished. UpNext holds its title.</summary>
+    public bool IsUpNext => UpNext != null;
+}
 
 internal sealed record LibrarySnapshot(
     LibraryCard[] Cards,
@@ -62,8 +90,14 @@ internal static class LibraryService
         IEnumerable<string> libraryFolders,
         IEnumerable<string> downloadRoots,
         Func<string, (long Position, long Duration, bool Watched, long Updated)> progressLookup,
-        CancellationToken ct = default) =>
-        Task.Run(() => Scan(libraryFolders, downloadRoots, progressLookup, ct), ct);
+        CancellationToken ct = default,
+        LibraryRatings? ratings = null,
+        Func<string, long>? hiddenAt = null) =>
+        Task.Run(() =>
+        {
+            var snapshot = Scan(libraryFolders, downloadRoots, progressLookup, ct, hiddenAt);
+            return ratings == null ? snapshot : snapshot with { Cards = ratings.Attach(snapshot.Cards) };
+        }, ct);
 
     public static string[] ResolveDownloadRoots(
         IEnumerable<string> libraryFolders,
@@ -106,7 +140,8 @@ internal static class LibraryService
         IEnumerable<string> libraryFolders,
         IEnumerable<string> downloadRoots,
         Func<string, (long Position, long Duration, bool Watched, long Updated)> progressLookup,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Func<string, long>? hiddenAt = null)
     {
         var roots = new List<(string Path, bool IsDownload)>();
         var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -138,7 +173,7 @@ internal static class LibraryService
                     if (!info.Exists || info.Length <= 0) continue;
                     var parsed = Episode.Parse(full);
                     var entryIsDownload = isDownload || DownloadOrganizer.FindManagedRootAncestor(full) != null;
-                    entries.Add(new LibraryEntry(full, root, entryIsDownload, parsed, info.Length, info.LastWriteTimeUtc.Ticks));
+                    entries.Add(new LibraryEntry(full, root, entryIsDownload, parsed, info.Length, info.LastWriteTimeUtc.Ticks, info.CreationTimeUtc.Ticks));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
             }
@@ -154,6 +189,10 @@ internal static class LibraryService
         var cards = new List<LibraryCard>();
         var seriesGroups = new Dictionary<string, List<LibraryEntry>>(StringComparer.OrdinalIgnoreCase);
         var seriesCardIdByPath = new Dictionary<string, string>(Paths);
+        var upNext = new List<ContinueWatchingItem>();
+        // A folder names a film only when it holds a single one.
+        var filmsPerFolder = entries.Where(e => e.Parsed.Number == null)
+            .GroupBy(e => Path.GetDirectoryName(e.Path) ?? "", Paths).ToDictionary(g => g.Key, g => g.Count(), Paths);
 
         foreach (var entry in entries)
         {
@@ -191,7 +230,11 @@ internal static class LibraryService
                     p.Updated,
                     inProgress ? p.Position : 0,
                     p.Duration,
-                    p.Watched ? 1 : 0));
+                    p.Watched ? 1 : 0)
+                {
+                    Added = entry.AddedTicks,
+                    Names = NamesOf(title, Path.GetDirectoryName(entry.Path) is { } folder && filmsPerFolder[folder] == 1 && !Paths.Equals(folder, entry.Root) ? folder : null)
+                });
             }
         }
 
@@ -261,8 +304,16 @@ internal static class LibraryService
                 ordered.Max(e => progressByPath[e.Path].Updated),
                 PlaybackHistory.IsInProgress(primaryProg.Position, primaryProg.Duration) ? primaryProg.Position : 0,
                 primaryProg.Duration,
-                watchedCount));
+                watchedCount)
+            {
+                Added = ordered.Max(e => e.AddedTicks),
+                Names = NamesOf(title, Paths.Equals(artworkRoot, primary.Root) ? null : artworkRoot)
+            });
+            if (SeriesDetailLogic.UpNext(episodeInfos, hiddenAt?.Invoke("series:" + key) ?? 0) is { } next)
+                upNext.Add(new ContinueWatchingItem(next.Episode.Path, title, next.Episode.Token, 0, 0, next.Since, true, "series:" + key,
+                    next.Episode.Title.Equals(title, StringComparison.OrdinalIgnoreCase) || next.Episode.Title == next.Episode.Token ? "" : next.Episode.Title));
         }
+        continueWatching = continueWatching.Concat(upNext.OrderByDescending(i => i.Updated).Take(10)).OrderByDescending(i => i.Updated).ToArray();
 
         var sortedCards = cards
             .OrderByDescending(c => c.LatestUpdated)
@@ -270,6 +321,15 @@ internal static class LibraryService
             .ToArray();
 
         return new LibrarySnapshot(sortedCards, continueWatching, entries.ToArray(), roots.Select(r => r.Path).ToArray());
+    }
+
+    /// <summary>A folder counts only when it has a year, because most folder names say nothing about one title.</summary>
+    private static MediaTitle[] NamesOf(string title, string? folder)
+    {
+        var names = new List<MediaTitle> { MediaTitle.Read(title) };
+        // A folder can be named like a release, and Episode cleans that up for file names.
+        if (folder != null && MediaTitle.Read(Episode.Parse(Path.GetFileName(folder) + ".mkv").Title) is { Year: not null } named) names.Add(named);
+        return names.OrderByDescending(n => n.Year != null).ToArray();
     }
 
     private static string InferSeriesNameFromFolder(string videoPath, string root)

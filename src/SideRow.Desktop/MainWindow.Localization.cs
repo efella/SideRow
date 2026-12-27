@@ -25,6 +25,7 @@ public partial class MainWindow
     private void ApplyFlowDirection()
     {
         var dir = Loc.Instance.FlowDirection;
+        LibraryFilterPanel.FlowDirection = dir;
         // The window itself is never mirrored. The video is drawn by the operating system, which does
         // not follow the mirroring: the video would cover the side panel and the overlay would open
         // beside it. The parts around the video are mirrored one by one instead.
@@ -55,6 +56,7 @@ public partial class MainWindow
         LocalizeMenus();
         scopes = null;
         UpdateSeriesUi();
+        FillLibraryFilters();
         if (LibraryView.IsVisible || SeriesDetailView.IsVisible) RefreshLibrary();
         RefreshFraming();
         PopulateReactionButtons();

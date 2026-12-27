@@ -203,6 +203,7 @@
                             <local:SettingRow Label="{loc:T openSub.passwordLabel}"><TextBox x:Name="OpenSubPasswordChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow>
                             <local:SettingRow Label="{loc:T openSub.languagesLabel}"><TextBox x:Name="OpenSubLangsChoice" FlowDirection="LeftToRight" Watermark="tr, en"/></local:SettingRow>
                             <local:SettingRow Label="{loc:T openSub.includeAiLabel}"><ToggleSwitch x:Name="OpenSubIncludeAiChoice"/></local:SettingRow>
+                            <local:SettingRow Label="{loc:T timing.autoDownloads}" Hint="{loc:T timing.autoDownloadsHint}"><ToggleSwitch x:Name="AutoTimeDownloadsChoice"/></local:SettingRow>
                         </StackPanel>
                     </Border>
                     <Border Classes="card">
@@ -214,6 +215,14 @@
                             <StackPanel x:Name="OpenAiSettingsPanel" Spacing="12" IsVisible="False"><local:SettingRow Label="{loc:T translate.baseUrlLabel}" Hint="{loc:T translate.openAiHint}"><TextBox x:Name="OpenAiBaseUrlChoice" FlowDirection="LeftToRight" Watermark="http://localhost:11434/v1"/></local:SettingRow><local:SettingRow Label="{loc:T translate.apiKeyOptionalLabel}"><TextBox x:Name="OpenAiApiKeyChoice" FlowDirection="LeftToRight" PasswordChar="•"/></local:SettingRow><local:SettingRow Label="{loc:T translate.modelLabel}"><TextBox x:Name="OpenAiModelChoice" FlowDirection="LeftToRight" Watermark="llama3.1"/></local:SettingRow></StackPanel>
                         </StackPanel>
                     </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="LibraryTab" Header="{loc:T prefs.tabLibrary}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="page">
+                    <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabLibrary}"/>
+                    <local:LibraryOptions x:Name="LibraryPage"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -343,6 +352,7 @@
                     <StackPanel Classes="page">
                     <TextBlock Classes="pagetitle" Text="{loc:T prefs.tabTools}"/>
                     <Border Classes="card"><local:DependencyPanel x:Name="ToolOptions"/></Border>
+                    <Border Classes="card"><local:LinkToolsPanel x:Name="LinkTools"/></Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

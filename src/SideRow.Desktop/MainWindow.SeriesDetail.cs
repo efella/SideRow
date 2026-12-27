@@ -15,6 +15,7 @@ public partial class MainWindow
     private string? activeSeriesCardId;
     private int? activeSeriesSeasonNumber;
     private SeriesDetailState? activeSeriesState;
+    private Dictionary<(int Season, int Episode), double> activeSeriesRatings = [];
     private CancellationTokenSource? seriesDetailThumbCts;
     private CancellationTokenSource? seriesDetailParseCts;
     private readonly Dictionary<string, (long Duration, string[] SubtitleLanguages)> seriesMediaCache =
@@ -173,6 +174,8 @@ public partial class MainWindow
 
         activeSeriesCardId = card.Id;
         activeSeriesState = state;
+        activeSeriesRatings = Ratings.Episodes(card.Imdb);
+        SeriesImdbCredit.IsVisible = card.Imdb != null;
         if (preserveSeasonNumber is int preserved && state.Seasons.Any(s => s.SeasonNumber == preserved))
             activeSeriesSeasonNumber = preserved;
         else
@@ -184,6 +187,7 @@ public partial class MainWindow
         UpdateSeriesDetailChrome();
 
         RenderSeriesDetailHeader(state, seriesDetailThumbCts.Token);
+        if (card.Imdb is { } imdb) SeriesMetaText.Text = ImdbRating(imdb.Rating) + " · " + SeriesMetaText.Text;
         RenderSeriesSeasonBarAndEpisodes(state, seriesDetailThumbCts.Token, seriesDetailParseCts.Token);
     }
 
@@ -281,6 +285,7 @@ public partial class MainWindow
     private string BuildEpisodeMetadataText(SeriesEpisodeInfo ep, long durationMs, string[] subtitleLanguages, bool hasExternalAudio)
     {
         var parts = new List<string>();
+        if (ep.EpisodeNumber is { } number && activeSeriesRatings.TryGetValue((ep.SeasonNumber, number), out var rating)) parts.Add(ImdbRating(rating));
         var effectiveDur = durationMs > 0 ? durationMs : ep.Duration;
         if (ep.IsInProgress)
         {

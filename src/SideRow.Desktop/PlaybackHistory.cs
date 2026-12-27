@@ -276,6 +276,29 @@ internal static class PlaybackHistory
             SaveWatchedMapAtomic(storageRoot, updated);
     }
 
+    private static string HiddenSeriesPath(string storageRoot) => Path.Combine(storageRoot, "hidden-series.json");
+
+    /// <summary>When each series was removed from Continue watching. It comes back once another episode is finished.</summary>
+    public static Dictionary<string, long> ReadHiddenSeries(string storageRoot)
+    {
+        try { return JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(HiddenSeriesPath(storageRoot))) ?? []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    public static void HideSeries(string storageRoot, string seriesId, long? timestampMs = null)
+    {
+        var hidden = ReadHiddenSeries(storageRoot);
+        hidden[seriesId] = timestampMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        try
+        {
+            Directory.CreateDirectory(storageRoot);
+            var temporary = HiddenSeriesPath(storageRoot) + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(hidden));
+            File.Move(temporary, HiddenSeriesPath(storageRoot), overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public static void ClearResumePosition(string storageRoot, string mediaPath)
     {
         if (string.IsNullOrWhiteSpace(mediaPath) || !File.Exists(mediaPath)) return;

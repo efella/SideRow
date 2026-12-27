@@ -77,9 +77,11 @@ internal static partial class ToolPlatform
         Func<Environment.SpecialFolder, string> getFolder) =>
         Path.Combine(ResolveDataRoot(os, getEnv, getFolder), "tools");
 
-    internal static string DataRoot => ResolveDataRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    internal static string DataRoot => TestRoot ?? ResolveDataRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
     internal static string ConfigRoot => ResolveConfigRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
-    internal static string CacheRoot => ResolveCacheRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    internal static string CacheRoot => TestRoot ?? ResolveCacheRoot(CurrentPlatform, Environment.GetEnvironmentVariable, Environment.GetFolderPath);
+    /// <summary>Set by test builds, so that they neither read nor write what the person keeps in SideRow.</summary>
+    internal static string? TestRoot { get; set; }
     internal static string ToolsRoot => Path.Combine(DataRoot, "tools");
     internal static string ThumbsRoot => Path.Combine(CacheRoot, "thumbs");
     internal static string Local => Path.Combine(DataRoot, "bin");
@@ -128,6 +130,15 @@ internal static partial class ToolPlatform
         using var stream = File.OpenRead(path);
         using var image = new PEReader(stream);
         if (image.PEHeaders.CoffHeader.Machine != Machine.Amd64) throw new InvalidDataException("Expected Windows x64 binaries.");
+    }
+
+    /// <summary>Starts a program that must not wait for input.</summary>
+    internal static Process Run(ProcessStartInfo start)
+    {
+        start.RedirectStandardInput = true;
+        var process = Process.Start(start) ?? throw new InvalidOperationException($"{start.FileName} did not start.");
+        process.StandardInput.Close();
+        return process;
     }
 
     internal static ProcessStartInfo Start(string file) => new(file)

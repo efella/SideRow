@@ -63,6 +63,7 @@ public partial class MainWindow
             ApplyDesiredAudio(instance);
             audioSync.ArmReapply();
         });
+        player.Buffering+=(_,e)=>{ if(player==instance) linkCache=e.Cache; };
         player.Playing+=(_,_)=>Dispatcher.UIThread.Post(()=>
         {
             if(closed || player!=instance) return;

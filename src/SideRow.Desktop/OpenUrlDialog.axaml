@@ -1,5 +1,6 @@
 <Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:SideRow.Desktop"
         xmlns:loc="using:SideRow.Desktop.Localization"
         x:Class="SideRow.Desktop.OpenUrlDialog"
         Title="{loc:T url.dialogTitle}" Width="540" SizeToContent="Height" MinWidth="440" MaxWidth="640"
@@ -34,7 +35,7 @@
     </Window.Styles>
     <StackPanel Background="#1E1E1E" Margin="20,16" Spacing="12">
         <StackPanel Spacing="4">
-            <TextBlock x:Name="HeaderText" Text="{loc:T url.dialogTitle}" FontSize="17" FontWeight="SemiBold"/>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock x:Name="HeaderText" Text="{loc:T url.dialogTitle}" FontSize="17" FontWeight="SemiBold"/><local:HelpLink Grid.Column="1" Topic="watch-from-a-link"/></Grid>
             <TextBlock x:Name="HintText" Classes="hint" Text="{loc:T url.dialogHint}"/>
         </StackPanel>
 
@@ -47,6 +48,7 @@
                 <ProgressBar x:Name="DownloadProgress" IsVisible="False" Minimum="0" Maximum="100" Height="4" Foreground="#E59A38" Background="#34343C"/>
                 <WrapPanel x:Name="YtDlpActions" IsVisible="False">
                     <Button x:Name="DownloadYtDlpButton" Content="{loc:T url.downloadYtDlp}" Classes="primary" Margin="0,0,8,0"/>
+                    <Button x:Name="DownloadRuntimeButton" Content="{loc:T links.getQuickJs}" Classes="primary" IsVisible="False" Margin="0,0,8,0"/>
                     <Button x:Name="CancelDownloadButton" Content="{loc:T app.cancel}" IsVisible="False"/>
                 </WrapPanel>
             </StackPanel>

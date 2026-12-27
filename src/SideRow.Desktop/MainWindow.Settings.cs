@@ -166,15 +166,16 @@ public partial class MainWindow
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {Notice(T("errors.savePrefsFailed"));}
     }
 
-    private async Task Settings(bool tools=false, bool openSubtitlesTab=false)
+    private async Task Settings(string page="")
     {
         if(settingsOpen) return;
         settingsOpen=true;
         try
         {
             var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,IsSeries,OnManualUpdateFound,StartUpdateFromPreferences);
-            dialog.ConfigureTools(toolDiscovery,tools);
-            if(openSubtitlesTab) dialog.SelectSubtitlesTab();
+            dialog.ConfigureTools(toolDiscovery,page=="tools");
+            dialog.ConfigureLibrary(Ratings,page=="library");
+            if(page=="subtitles") dialog.SelectSubtitlesTab();
             if(await dialog.ShowDialog<AppPreferences?>(this) is not {} updated || closed) return;
             var changed=style!=updated.Style || nightMode!=updated.Night || prefs.Encoding!=updated.Encoding;
             var autoCropTurnedOn = !prefs.AutoCropBlackBars && updated.AutoCropBlackBars;
@@ -200,6 +201,7 @@ public partial class MainWindow
                 EqualizerPreset = prefs.EqualizerPreset,
                 CustomEqualizerBands = prefs.CustomEqualizerBands,
                 Volume = prefs.Volume,
+                LibrarySort = prefs.LibrarySort,
                 Muted = prefs.Muted,
                 SubtitlesEnabled = subsEnabled,
                 LastAudioLanguage = prefs.LastAudioLanguage,

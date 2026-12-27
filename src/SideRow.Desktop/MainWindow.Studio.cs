@@ -232,6 +232,7 @@ public partial class MainWindow
     private void RefreshStudio()
     {
         UpdateRoomPill();
+        RefreshTimingCard();
         if(rateDue>0 && Now>=rateDue) { rateDue=0; if(loaded) SelectRate(rates[rateIndex]); }
         UpdateBar(Bar);
         if(FloatingBar.IsVisible) UpdateBar(Hud);

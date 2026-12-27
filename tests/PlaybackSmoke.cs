@@ -248,7 +248,7 @@ public partial class MainWindow
                 if(legacy is not {Capacity:8,UploadStreams:3,HostOnly:false} || string.IsNullOrWhiteSpace(legacy.DisplayName))
                     throw new Exception("Legacy room defaults");
                 var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,false);
-                if(dialog.Sections.Items.Count!=8 || !dialog.UpNextCard.IsVisible) throw new Exception("Preferences pages");
+                if(dialog.Sections.Items.Count!=9 || !dialog.UpNextCard.IsVisible) throw new Exception("Preferences pages");
                 dialog.Show(this);
                 await Task.Delay(200);
                 Capture("preferences",dialog.Content as Avalonia.Controls.Control);

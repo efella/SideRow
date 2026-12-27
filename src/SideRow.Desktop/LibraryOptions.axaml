@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:SideRow.Desktop.Localization"
+             xmlns:local="using:SideRow.Desktop"
+             x:Class="SideRow.Desktop.LibraryOptions">
+    <StackPanel Spacing="14">
+        <Border Classes="card">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T ratings.imdbTitle}"/><local:HelpLink Grid.Column="1" Topic="imdb-ratings"/></Grid>
+                <TextBlock Classes="hint" Text="{loc:T ratings.imdbHint}"/>
+                <StackPanel x:Name="ImdbChoice" Spacing="2">
+                    <RadioButton x:Name="ImdbTitles" GroupName="Imdb" Content="{loc:T ratings.imdbTitles}"/>
+                    <RadioButton x:Name="ImdbEpisodes" GroupName="Imdb" Content="{loc:T ratings.imdbEpisodes}"/>
+                </StackPanel>
+                <TextBlock x:Name="ImdbStatus" TextWrapping="Wrap"/>
+                <ProgressBar x:Name="ImdbProgress" Minimum="0" Maximum="1" IsVisible="False" FlowDirection="LeftToRight" AutomationProperties.Name="{loc:T ratings.imdbTitle}"/>
+                <WrapPanel>
+                    <Button x:Name="ImdbUpdate" Margin="0,0,8,6"/>
+                    <Button x:Name="ImdbCancel" Content="{loc:T app.cancel}" IsVisible="False" Margin="0,0,8,6"/>
+                    <Button x:Name="ImdbDelete" Content="{loc:T ratings.imdbDelete}" Margin="0,0,8,6"/>
+                </WrapPanel>
+                <TextBlock x:Name="ImdbCredit" Classes="hint" FlowDirection="LeftToRight"/>
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="Letterboxd"/><local:HelpLink Grid.Column="1" Topic="letterboxd-import"/></Grid>
+                <TextBlock Classes="hint" Text="{loc:T ratings.letterboxdHint}"/>
+                <TextBlock x:Name="LetterboxdStatus" TextWrapping="Wrap"/>
+                <WrapPanel>
+                    <Button x:Name="LetterboxdImport" Content="{loc:T ratings.letterboxdImport}" Margin="0,0,8,6"/>
+                    <Button x:Name="LetterboxdRemove" Content="{loc:T ratings.letterboxdRemove}" Margin="0,0,8,6"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

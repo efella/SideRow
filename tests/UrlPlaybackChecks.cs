@@ -116,14 +116,16 @@ internal static class UrlPlaybackChecks
           "is_live": false,
           "formats": [
             { "url": "https://cdn.example.com/video-only.mp4", "ext": "mp4", "vcodec": "avc1", "acodec": "none", "height": 1080, "tbr": 3000 },
-            { "url": "https://cdn.example.com/hls.m3u8", "ext": "mp4", "protocol": "m3u8_native", "vcodec": "avc1", "acodec": "mp4a", "height": 1080, "tbr": 2500 },
+            { "url": "https://cdn.example.com/hls.m3u8", "ext": "mp4", "protocol": "m3u8_native", "vcodec": "avc1", "acodec": "mp4a", "height": 1080, "tbr": 2500, "http_headers": { "User-Agent": "TestAgent/1.0" } },
             { "url": "https://cdn.example.com/muxed-720.mp4", "ext": "mp4", "protocol": "https", "vcodec": "avc1", "acodec": "mp4a", "height": 720, "tbr": 1500, "http_headers": { "User-Agent": "TestAgent/1.0" } }
           ]
         }
         """;
         var parsed = YtDlpManager.ParseMetadataJson(sampleJson, "https://example.com/short");
         Require(parsed.CanonicalUrl == "https://example.com/watch?v=canonical", "canonical webpage_url");
-        Require(parsed.StreamUrl == "https://cdn.example.com/muxed-720.mp4", "prefers muxed progressive mp4 over hls/video-only");
+        Require(parsed.StreamUrl == "https://cdn.example.com/hls.m3u8" && parsed.AudioStreamUrl == null, "highest video that has sound");
+        var smaller = YtDlpManager.ParseMetadataJson(sampleJson, "https://example.com/short", 720);
+        Require(smaller.StreamUrl == "https://cdn.example.com/muxed-720.mp4", "highest quality setting is kept");
         Require(parsed.Title == "Sample Talk", "sanitized title");
         Require(parsed.DurationMs == 125500, "duration converted to ms");
         Require(parsed.UserAgent == "TestAgent/1.0", "extracts user-agent");

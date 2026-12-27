@@ -13,13 +13,17 @@ public partial class OpenUrlDialog : Window
     private string? _ytDlpPath;
     private CancellationTokenSource? _activeCts;
     private bool _busy;
+    private readonly int _maxHeight;
+    private JsRuntime? _runtime;
+    private bool _runtimeKnown, _updateSuggested;
 
     public OpenUrlDialog() : this(false, null, null) { }
 
-    internal OpenUrlDialog(bool addToPlaylist, string? initialUrl = null, string? promptMessage = null)
+    internal OpenUrlDialog(bool addToPlaylist, string? initialUrl = null, string? promptMessage = null, string? errorKey = null, int maxHeight = YtDlpManager.DefaultMaxHeight)
     {
         InitializeComponent();
         _addToPlaylist = addToPlaylist;
+        _maxHeight = maxHeight;
         FlowDirection = Loc.Instance.FlowDirection;
         DesktopKeys.ConfigureDialog(this);
 
@@ -48,7 +52,17 @@ public partial class OpenUrlDialog : Window
                 Close(null);
         };
         CancelDownloadButton.Click += (_, _) => _activeCts?.Cancel();
-        DownloadYtDlpButton.Click += async (_, _) => await DownloadYtDlpAsync();
+        DownloadYtDlpButton.Click += async (_, _) => await InstallAsync(async (progress, token, verifying) =>
+        {
+            if (await YtDlpManager.Update(progress, token, verifying) == null) return L["links.upToDate"];
+            _updateSuggested = false;
+            return "";
+        });
+        DownloadRuntimeButton.Click += async (_, _) => await InstallAsync(async (progress, token, verifying) =>
+        {
+            await JsRuntime.InstallQuickJs(progress, token, onVerifying: verifying);
+            return "";
+        });
         ConfirmButton.Click += async (_, _) => await SubmitAsync();
         UrlInput.KeyDown += (_, e) =>
         {
@@ -59,7 +73,25 @@ public partial class OpenUrlDialog : Window
             }
         };
 
+        UrlInput.TextChanged += (_, _) => { if (!_busy) RefreshYtDlpStatus(); };
         RefreshYtDlpStatus();
+        if (!string.IsNullOrEmpty(errorKey)) ShowProblem(errorKey);
+        _ = LookForRuntime();
+    }
+
+    private async Task LookForRuntime()
+    {
+        _runtime = await Task.Run(() => JsRuntime.Find());
+        _runtimeKnown = true;
+        if (!_busy) RefreshYtDlpStatus();
+    }
+
+    /// <summary>Shows what went wrong, with the button that can fix it.</summary>
+    private void ShowProblem(string key)
+    {
+        _updateSuggested = key == "url.errorNeedsUpdate";
+        RefreshYtDlpStatus();
+        ShowError(Loc.Instance[key]);
     }
 
     private void RefreshYtDlpStatus()
@@ -68,8 +100,14 @@ public partial class OpenUrlDialog : Window
         _ytDlpPath = YtDlpManager.FindExecutable();
         if (!string.IsNullOrEmpty(_ytDlpPath))
         {
-            YtDlpStatusText.Text = L["url.ytDlpReady"];
-            YtDlpActions.IsVisible = false;
+            // Only YouTube needs a runtime, so it is offered only for its links.
+            var needsRuntime = _runtimeKnown && _runtime == null && UrlPlayback.IsYouTube(UrlInput.Text);
+            YtDlpStatusText.Text = L[needsRuntime ? "links.runtimeNeeded" : "url.ytDlpReady"];
+            YtDlpActions.IsVisible = needsRuntime || _updateSuggested;
+            DownloadYtDlpButton.IsVisible = _updateSuggested;
+            DownloadYtDlpButton.Content = L["links.update"];
+            DownloadRuntimeButton.IsVisible = needsRuntime;
+            CancelDownloadButton.IsVisible = false;
             DownloadProgress.IsVisible = false;
         }
         else
@@ -77,6 +115,8 @@ public partial class OpenUrlDialog : Window
             YtDlpStatusText.Text = L["url.ytDlpPromptBody"];
             YtDlpActions.IsVisible = true;
             DownloadYtDlpButton.IsVisible = true;
+            DownloadYtDlpButton.Content = L["url.downloadYtDlp"];
+            DownloadRuntimeButton.IsVisible = false;
             CancelDownloadButton.IsVisible = false;
         }
     }
@@ -87,19 +127,22 @@ public partial class OpenUrlDialog : Window
         ErrorText.IsVisible = !string.IsNullOrEmpty(message);
     }
 
-    private async Task DownloadYtDlpAsync()
+    private async Task InstallAsync(Func<IProgress<UpdateDownloadProgress>, CancellationToken, Action, Task<string>> install)
     {
         if (_busy) return;
         var L = Loc.Instance;
+        var retry = ErrorText.IsVisible;
+        var problem = "";
         _busy = true;
         ShowError("");
         ConfirmButton.IsEnabled = false;
         UrlInput.IsEnabled = false;
-        DownloadYtDlpButton.IsEnabled = false;
+        YtDlpActions.IsVisible = true;
+        DownloadYtDlpButton.IsVisible = DownloadRuntimeButton.IsVisible = false;
         CancelDownloadButton.IsVisible = true;
         DownloadProgress.IsVisible = true;
         DownloadProgress.IsIndeterminate = true;
-        YtDlpStatusText.Text = L["url.ytDlpDownloading"];
+        YtDlpStatusText.Text = L["links.downloading"];
 
         using var cts = _activeCts = new CancellationTokenSource();
         try
@@ -114,7 +157,7 @@ public partial class OpenUrlDialog : Window
                         var pct = Math.Clamp((int)Math.Round(p.BytesReceived * 100d / total), 0, 100);
                         DownloadProgress.IsIndeterminate = false;
                         DownloadProgress.Value = pct;
-                        YtDlpStatusText.Text = L.Format("url.ytDlpDownloadingProgress", ("percent", pct));
+                        YtDlpStatusText.Text = L.Format("links.downloadingPercent", ("percent", pct));
                     }
                     else
                     {
@@ -123,42 +166,32 @@ public partial class OpenUrlDialog : Window
                 });
             });
 
-            _ytDlpPath = await YtDlpManager.DownloadAndVerifyAsync(
+            problem = await install(
                 progress,
                 cts.Token,
-                onVerifying: () => Dispatcher.UIThread.Post(() =>
+                () => Dispatcher.UIThread.Post(() =>
                 {
                     if (_activeCts != cts) return;
                     DownloadProgress.IsIndeterminate = true;
-                    YtDlpStatusText.Text = L["url.ytDlpVerifying"];
+                    YtDlpStatusText.Text = L["links.verifying"];
                 }));
-
-            RefreshYtDlpStatus();
         }
-        catch (OperationCanceledException)
-        {
-            RefreshYtDlpStatus();
-        }
-        catch (UpdateChecksumException)
-        {
-            RefreshYtDlpStatus();
-            ShowError(L["url.errorChecksum"]);
-        }
-        catch (Exception ex)
-        {
-            RefreshYtDlpStatus();
-            ShowError(L.Format("url.errorDownloadFailed", ("error", ex.Message)));
-        }
+        catch (OperationCanceledException) { retry = false; }
+        catch (UpdateChecksumException ex) { problem = ex.Message; }
+        catch (Exception ex) { problem = L.Format("url.errorToolDownload", ("error", ex.Message)); }
         finally
         {
             _activeCts = null;
             _busy = false;
             ConfirmButton.IsEnabled = true;
             UrlInput.IsEnabled = true;
-            DownloadYtDlpButton.IsEnabled = true;
             CancelDownloadButton.IsVisible = false;
             DownloadProgress.IsVisible = false;
         }
+        await LookForRuntime();
+        ShowError(problem);
+        // The tool was missing when the link was tried before, so try it again.
+        if (retry && problem.Length == 0) await SubmitAsync();
     }
 
     private async Task SubmitAsync()
@@ -179,7 +212,7 @@ public partial class OpenUrlDialog : Window
             return;
         }
 
-        _ytDlpPath ??= YtDlpManager.FindExecutable();
+        _ytDlpPath = YtDlpManager.FindExecutable();
         if (string.IsNullOrEmpty(_ytDlpPath))
         {
             RefreshYtDlpStatus();
@@ -192,11 +225,12 @@ public partial class OpenUrlDialog : Window
         UrlInput.IsEnabled = false;
         ResolvePanel.IsVisible = true;
         ResolveStatusText.Text = L["url.resolving"];
+        var failed = "";
 
         using var cts = _activeCts = new CancellationTokenSource();
         try
         {
-            var resolved = await YtDlpManager.ResolveStreamAsync(_ytDlpPath, normalized, cts.Token);
+            var resolved = await YtDlpManager.ResolveStreamAsync(_ytDlpPath, normalized, cts.Token, _maxHeight);
             Close(new OpenUrlDialogResult(resolved, _addToPlaylist));
         }
         catch (OperationCanceledException)
@@ -205,11 +239,11 @@ public partial class OpenUrlDialog : Window
         }
         catch (UrlPlaybackException ex)
         {
-            ShowError(L[ex.MessageKey]);
+            failed = ex.MessageKey;
         }
         catch (Exception)
         {
-            ShowError(L["url.errorResolveFailed"]);
+            failed = "url.errorResolveFailed";
         }
         finally
         {
@@ -219,5 +253,6 @@ public partial class OpenUrlDialog : Window
             UrlInput.IsEnabled = true;
             ResolvePanel.IsVisible = false;
         }
+        if (failed.Length > 0) ShowProblem(failed);
     }
 }

@@ -16,7 +16,8 @@ internal static partial class Bidi
     private static partial Regex Address();
 
     // "4 ms" and "+50 ms" need marks around them, or the unit is drawn in front of the number.
-    [GeneratedRegex(@"(?<![\w.,+\-−\u200E])[+\-−]?\d[\d.,]*[ \u00A0]?(?:ms|s|B|[KMGT]iB|kHz|fps|kbps|Mbps|dB)(?:/s)?(?!\w)")]
+    // So does "+1.2" before a unit in Arabic letters, or its sign is drawn behind it.
+    [GeneratedRegex(@"(?<![\w.,+\-−\u200E])[+\-−]?\d[\d.,]*[ \u00A0]?(?:ms|s|B|[KMGT]iB|kHz|fps|kbps|Mbps|dB)(?:/s)?(?!\w)|(?<![\w.,\u200E])[+\-−]\d[\d.,]*(?=[ \u00A0]\p{IsArabic})")]
     private static partial Regex Measurement();
 
     public static string Mark(string text)

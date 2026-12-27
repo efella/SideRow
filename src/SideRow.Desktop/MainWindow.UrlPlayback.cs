@@ -1,5 +1,8 @@
+using Avalonia.Threading;
+using LibVLCSharp.Shared;
 using System.Text.Json;
 using SideRow.Desktop.Localization;
+using static SideRow.Desktop.TimelineSync;
 
 namespace SideRow.Desktop;
 
@@ -12,6 +15,64 @@ public partial class MainWindow
     private long roomUrlRevision;
     private CancellationTokenSource? urlResolveCts;
     private RoomUrlState? pendingRemoteUrl;
+
+    private LinkStream? linkStream;
+    private volatile float linkCache = 100;
+    private long heldSince, stateAt, refilledAt, holdFor = 700;
+
+    private void OpenLinkStream(ResolvedUrlMedia? media)
+    {
+        linkStream?.Dispose();
+        linkCache = 0;
+        linkStream = null;
+        if (media is not { InPieces: true }) return;
+        var maxHeight = prefs.LinkMaxHeight;
+        var stream = linkStream = new(LinkAddresses(media), media.UserAgent, media.Referrer, newAddresses: async token =>
+            YtDlpManager.FindExecutable() is { Length: > 0 } ytDlp ? LinkAddresses(await YtDlpManager.ResolveStreamAsync(ytDlp, media.CanonicalUrl, token, maxHeight)) : null);
+        stream.Failed += refused => Dispatcher.UIThread.Post(() =>
+        {
+            if (closed || linkStream != stream) return;
+            Notice(T(refused ? "url.errorBlocked" : "url.errorNetwork"));
+        });
+    }
+
+    private static string[] LinkAddresses(ResolvedUrlMedia media) => new[] { media.StreamUrl, media.AudioStreamUrl }.OfType<string>().ToArray();
+
+    /// <summary>Waits longer each time when playback stopped again right after the last wait.</summary>
+    private void LinkHeld(bool held)
+    {
+        if (held) holdFor = refilledAt > 0 && Now - refilledAt < 6000 ? Math.Min(holdFor * 2, 5000) : 700;
+        else refilledAt = Now;
+    }
+
+    /// <summary>LibVLC has what it needs to go on from the current position.</summary>
+    private bool LinkFilled(long now) => now - heldSince > holdFor && linkCache >= 100 && linkStream?.Waiting != true;
+
+    /// <summary>
+    /// In a room, a video from the web that has to load stops for everyone and goes on by itself. Each person loads
+    /// it from the site, so anyone can be the one who waits.
+    /// </summary>
+    private void CheckLink(long now)
+    {
+        if (!IsUrlPlayback || !ready || closed || Duration <= 0 || player.State is VLCState.Error or VLCState.Ended or VLCState.Stopped) return;
+        if (holding)
+        {
+            // Playback starts after a while in any case. If it stops again, the room waits again.
+            if ((!LinkFilled(now) && now - heldSince < 20000) || holdRequested && now - requestedAt < 500) return;
+            holdRequested = true;
+            requestedAt = now;
+            Intent("refill");
+        }
+        else if (running && scheduled == null && now > settle && now - lastProgress > 1200 && (!holdRequested || now - requestedAt > 500))
+        {
+            holdRequested = true;
+            requestedAt = now;
+            player.SetPause(true);
+            // LibVLC reports the old time until a seek is done.
+            var reached = mediaPosition > heldPosition - 3000 && mediaPosition < heldPosition + 3000 + (now - stateAt) * baseRate;
+            Intent("hold", reached ? mediaPosition : heldPosition);
+        }
+    }
 
     private bool IsUrlPlayback => !string.IsNullOrEmpty(activeUrl);
 
@@ -46,18 +107,30 @@ public partial class MainWindow
         });
     }
 
-    private async Task PromptOpenUrlAsync(bool addToPlaylist = false, string? initialUrl = null, string? promptMessage = null)
+    private OpenUrlDialog? urlDialog;
+
+    /// <param name="follow">The room already plays this address, so opening it changes nothing for the others.</param>
+    private async Task PromptOpenUrlAsync(bool addToPlaylist = false, string? initialUrl = null, string? promptMessage = null, string? errorKey = null, bool follow = false)
     {
         if (closed) return;
-        if (peer != null && !CanControl)
+        if (peer != null && !CanControl && !follow)
         {
             Notice(Loc.Instance["url.errorHostOnly"]);
             return;
         }
 
-        var dialog = new OpenUrlDialog(addToPlaylist, initialUrl, promptMessage);
+        urlDialog?.Close(null);
+        var dialog = urlDialog = new OpenUrlDialog(addToPlaylist, initialUrl, promptMessage, errorKey, prefs.LinkMaxHeight);
         var result = await dialog.ShowDialog<OpenUrlDialogResult?>(this);
+        if (urlDialog == dialog) urlDialog = null;
         if (closed || result == null) return;
+
+        if (follow)
+        {
+            // The room can have moved on while the dialog was open, and the person can have typed another address.
+            if (pendingRemoteUrl is { } wanted && wanted.Url == initialUrl) ApplyResolvedUrlMedia(result.Media with { CanonicalUrl = wanted.Url }, broadcastRoom: false);
+            return;
+        }
 
         if (result.AddToPlaylist)
         {
@@ -75,6 +148,7 @@ public partial class MainWindow
         {
             ReleasePreview();
             LoadVideo(media.StreamUrl, [], remoteUrl: media);
+            if (media.MissingRuntime && media.Height is > 0 and < 480 && prefs.LinkMaxHeight >= 480) Notice(T("links.lowQuality", ("height", media.Height)));
             if (!broadcastRoom) return;
 
             if (peer != null && host)
@@ -151,7 +225,7 @@ public partial class MainWindow
         RefreshPlaylistUi();
     }
 
-    private async Task OpenUrlFromSourceAsync(string rawUrl, string? fallbackTitle = null, long fallbackDurationMs = 0, bool broadcastRoom = false, bool promptIfMissingYtDlp = true)
+    private async Task OpenUrlFromSourceAsync(string rawUrl, string? fallbackTitle = null, long fallbackDurationMs = 0, bool broadcastRoom = false, bool follow = false)
     {
         if (closed) return;
         if (!UrlPlayback.TryNormalizeUrl(rawUrl, out var uri, out var normalized, out var errorKey) || uri == null)
@@ -169,10 +243,7 @@ public partial class MainWindow
         var ytDlp = YtDlpManager.FindExecutable();
         if (string.IsNullOrEmpty(ytDlp))
         {
-            if (promptIfMissingYtDlp)
-                await PromptOpenUrlAsync(addToPlaylist: false, initialUrl: normalized, promptMessage: Loc.Instance["url.ytDlpPromptBody"]);
-            else
-                Notice(Loc.Instance["url.errorMissingYtDlp"]);
+            await PromptOpenUrlAsync(initialUrl: normalized, promptMessage: follow ? T("links.roomNeedsTool") : null, errorKey: "url.errorMissingYtDlp", follow: follow);
             return;
         }
 
@@ -181,14 +252,19 @@ public partial class MainWindow
         Notice(Loc.Instance["url.resolving"]);
         try
         {
-            var resolved = await YtDlpManager.ResolveStreamAsync(ytDlp, normalized, cts.Token);
+            var resolved = await YtDlpManager.ResolveStreamAsync(ytDlp, normalized, cts.Token, prefs.LinkMaxHeight);
             if (closed || cts.IsCancellationRequested) return;
-            ApplyResolvedUrlMedia(resolved, broadcastRoom);
+            // Everyone in a room uses the host's address, even when the site gives this computer another one.
+            ApplyResolvedUrlMedia(follow ? resolved with { CanonicalUrl = normalized } : resolved, broadcastRoom);
         }
         catch (OperationCanceledException) { }
         catch (UrlPlaybackException ex)
         {
-            if (!closed) Notice(Loc.Instance[ex.MessageKey]);
+            if (closed) return;
+            // The dialog has the button that fixes these two.
+            if (ex.MessageKey is "url.errorNeedsUpdate" or "url.errorNeedsRuntime")
+                await PromptOpenUrlAsync(initialUrl: normalized, errorKey: ex.MessageKey, follow: follow);
+            else Notice(Loc.Instance[ex.MessageKey]);
         }
         catch (Exception)
         {
@@ -204,7 +280,7 @@ public partial class MainWindow
     {
         if (!host || TimelineOnlySyncPolicy.ShouldIgnoreRemoteUrl(timelineOnly) || (hostOnly && f.Origin == "guest")) return;
         if (!UrlPlayback.TryNormalizeUrl(f.Url, out _, out var normalized, out _)) return;
-        _ = OpenUrlFromSourceAsync(normalized, f.DisplayTitle, f.Duration, broadcastRoom: true, promptIfMissingYtDlp: true);
+        _ = OpenUrlFromSourceAsync(normalized, f.DisplayTitle, f.Duration, broadcastRoom: true);
     }
 
     private void ApplyRemoteRoomUrl(JsonElement value)
@@ -221,6 +297,6 @@ public partial class MainWindow
         if (string.Equals(remote.Url, activeUrl, StringComparison.Ordinal)) return;
 
         pendingRemoteUrl = remote;
-        _ = OpenUrlFromSourceAsync(remote.Url, remote.Title, remote.DurationMs, broadcastRoom: false, promptIfMissingYtDlp: true);
+        _ = OpenUrlFromSourceAsync(remote.Url, remote.Title, remote.DurationMs, broadcastRoom: false, follow: true);
     }
 }

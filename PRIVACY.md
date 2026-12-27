@@ -1,6 +1,6 @@
 # SideRow Privacy Policy
 
-Last updated: 2026-12-24
+Last updated: 2026-12-27
 
 SideRow is a desktop video player that synchronizes local playback and transfers files directly between peers. There are no user accounts, no developer servers, no ads, no analytics, and no crash-reporting telemetry.
 
@@ -8,8 +8,11 @@ SideRow is a desktop video player that synchronizes local playback and transfers
 
 - **Peer-to-peer rooms and file transfers (Iroh):** When you create or join a room, SideRow connects directly to other accepted peers over encrypted QUIC (`siderow/1` for control, `siderow/files/1` for transfers). Direct connections expose your IP address to accepted peers in that room. If a direct connection cannot be established and both sides allow relay fallback, encrypted traffic passes through an Iroh relay server (the default public n0 relays, or a custom HTTPS relay URL you configure). Relay and discovery operators can see endpoint metadata and IP addresses, not decrypted file contents or chat messages.
 - **Discord Rich Presence (optional):** When enabled in Preferences and Discord is running on the same computer, SideRow communicates with Discord over local IPC only. The default mode hides media titles and filenames. If you also enable Discord room invites, SideRow attaches a compact `SR1-` join secret while hosting so friends can request to join. Discord's own privacy policy governs data handled by Discord.
-- **Update checks (GitHub Releases builds only):** Non-Store builds check `https://github.com/efella/SideRow` for new releases at most once every 12 hours. You can turn this off in **Preferences → Playback & Subtitles**. Microsoft Store installs disable GitHub update checks completely; updates are managed by Microsoft Store.
+- **Update checks (GitHub Releases builds only):** Non-Store builds check `https://github.com/efella/SideRow` for new releases at most once every 12 hours. You can turn this off in **Preferences → General**. Microsoft Store installs disable GitHub update checks completely; updates are managed by Microsoft Store.
 - **Optional FFmpeg download:** SideRow only contacts external download hosts for FFmpeg and ffprobe if you explicitly click download in **Preferences → Tools**. Nothing is downloaded at startup.
+- **Videos from a link:** When you open a web address, SideRow connects to that site from your computer, as a browser does, and the site can see your IP address. Pages such as YouTube are read with `yt-dlp`. In a room, SideRow sends the page address and title to the other people, and their computers connect to the site too. If someone else in the room opens a link, your computer connects to that site. SideRow does not use your browser's cookies or accounts.
+- **Optional yt-dlp and QuickJS download:** SideRow downloads `yt-dlp` or QuickJS from their GitHub releases only when you click **Download** or **Update**.
+- **Optional IMDb data:** When you click **Download** or **Update** in **Preferences → Library**, SideRow downloads IMDb's public data files from `datasets.imdbws.com`. Titles are matched on your computer. SideRow does not send the names of your files or movies to IMDb. **Open on IMDb** and **Open on Letterboxd** open that movie's page in your browser.
 - **Optional OpenSubtitles REST API v1 search (user key):** SideRow includes zero developer API keys and never searches in the background. Only when you paste your own OpenSubtitles API key in **Preferences → Subtitles** and click **Search** does SideRow send your query/file `moviehash` (plus optional username/password login if you configured one) to `api.opensubtitles.com`. Downloaded subtitles are fetched without forwarding your API key or token.
 - **Optional BYOK subtitle translation (user key/endpoint):** SideRow includes zero developer keys and never sends subtitle text in the background. Only when you configure DeepL or an OpenAI-compatible endpoint (such as local Ollama at `http://localhost:11434/v1`) in **Preferences → Subtitles** and click **Translate** does SideRow send the subtitle text lines directly to that endpoint.
 
@@ -17,7 +20,7 @@ SideRow is a desktop video player that synchronizes local playback and transfers
 
 SideRow does not upload your library, watch history, preferences, or logs to the developer. Local files live in these locations:
 
-- **Windows data, playback history, library index, logs, and caches:** `%LOCALAPPDATA%\SideRow` (downloaded/translated subtitles in `subtitles\`; proxy MP4 copies in `Cache\proxies\`)
+- **Windows data, playback history, library index, logs, and caches:** `%LOCALAPPDATA%\SideRow` (IMDb index and imported Letterboxd lists, if you added them; downloaded/translated subtitles in `subtitles\`; proxy MP4 copies in `Cache\proxies\`)
 - **Windows preferences:** `%APPDATA%\SideRow`
 - **macOS preferences and app data:** `~/Library/Application Support/SideRow`
 - **macOS caches:** `~/Library/Caches/SideRow` (`proxies/` stores proxy MP4 copies)
@@ -28,7 +31,7 @@ Deleting those folders removes SideRow's local state. Files you send or receive 
 
 ## Third-party services
 
-SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), manually request an FFmpeg or `yt-dlp` download, or explicitly invoke OpenSubtitles search or BYOK subtitle translation with your own API key/endpoint.
+SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), open a video from a link, manually request an FFmpeg, `yt-dlp`, QuickJS or IMDb data download, or explicitly invoke OpenSubtitles search or BYOK subtitle translation with your own API key/endpoint.
 
 ## Contact
 

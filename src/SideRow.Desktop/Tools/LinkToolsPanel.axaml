@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:SideRow.Desktop.Localization"
+             xmlns:local="using:SideRow.Desktop"
+             x:Class="SideRow.Desktop.LinkToolsPanel">
+    <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T links.title}"/><local:HelpLink Grid.Column="1" Topic="watch-from-a-link"/></Grid>
+        <TextBlock Classes="hint" Text="{loc:T links.hint}"/>
+        <TextBlock x:Name="ToolText" TextWrapping="Wrap"/>
+        <TextBlock x:Name="RuntimeText" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Result" TextWrapping="Wrap" Foreground="#E7B872" IsVisible="False"/>
+        <ProgressBar x:Name="Bar" IsVisible="False" Height="5" Minimum="0" Maximum="100" Foreground="#E59A38" FlowDirection="LeftToRight" AutomationProperties.Name="{loc:T links.title}"/>
+        <WrapPanel>
+            <Button x:Name="UpdateTool" Margin="0,0,8,6"/>
+            <Button x:Name="GetRuntime" Content="{loc:T links.getQuickJs}" Margin="0,0,8,6" IsVisible="False"/>
+            <Button x:Name="CancelWork" Content="{loc:T app.cancel}" IsVisible="False" Margin="0,0,8,6"/>
+        </WrapPanel>
+        <local:SettingRow Label="{loc:T links.quality}" Hint="{loc:T links.qualityHint}">
+            <ComboBox x:Name="Quality"/>
+        </local:SettingRow>
+    </StackPanel>
+</UserControl>

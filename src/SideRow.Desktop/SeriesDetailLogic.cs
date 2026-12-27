@@ -63,6 +63,31 @@ internal static class SeriesDetailLogic
     internal static string Seasons(int count) => count == 1 ? T("library.oneSeason") : T("library.seasons", ("count", count));
     internal static string Episodes(int count) => count == 1 ? T("library.oneEpisode") : T("library.episodes", ("count", count));
 
+    /// <summary>
+    /// The episode that was finished last, and the first one after it that was not watched yet, in the same season or
+    /// a later one. A second copy of a watched episode is not a new episode.
+    /// </summary>
+    private static (SeriesEpisodeInfo? LastWatched, SeriesEpisodeInfo? Next) NextEpisode(IReadOnlyList<SeriesEpisodeInfo> orderedEpisodes)
+    {
+        var last = -1;
+        for (var i = 0; i < orderedEpisodes.Count; i++)
+            if (orderedEpisodes[i].Watched && (last < 0 || orderedEpisodes[i].Updated >= orderedEpisodes[last].Updated)) last = i;
+        if (last < 0) return (null, null);
+        var watched = orderedEpisodes.Where(e => e.Watched && e.EpisodeNumber != null).Select(e => (e.SeasonNumber, e.EpisodeNumber)).ToHashSet();
+        return (orderedEpisodes[last], orderedEpisodes.Skip(last + 1).FirstOrDefault(e => !e.Watched && !watched.Contains((e.SeasonNumber, e.EpisodeNumber))));
+    }
+
+    /// <summary>
+    /// The next episode of a series that was left between two episodes. Nothing when an episode was started since
+    /// then, when there is no later one, or when the person removed the series from the row after that.
+    /// </summary>
+    public static (SeriesEpisodeInfo Episode, long Since)? UpNext(IReadOnlyList<SeriesEpisodeInfo> orderedEpisodes, long hiddenAt = 0)
+    {
+        var (last, next) = NextEpisode(orderedEpisodes);
+        if (last == null || next == null || next.IsInProgress || hiddenAt > 0 && hiddenAt >= last.Updated) return null;
+        return orderedEpisodes.Any(e => e.IsInProgress && e.Updated >= last.Updated) ? null : (next, last.Updated);
+    }
+
     public static SeriesPrimaryAction SelectPrimaryAction(IReadOnlyList<SeriesEpisodeInfo> orderedEpisodes)
     {
         if (orderedEpisodes.Count == 0)
@@ -84,28 +109,9 @@ internal static class SeriesDetailLogic
         }
 
         // 2. If some episodes are watched and another remains, pick the next unwatched after the last watched.
-        var lastWatchedIdx = -1;
-        var hasUnwatched = false;
-        for (int i = 0; i < orderedEpisodes.Count; i++)
+        var (lastWatched, next) = NextEpisode(orderedEpisodes);
+        if (lastWatched != null && (next ?? orderedEpisodes.FirstOrDefault(e => !e.Watched)) is { } target)
         {
-            if (orderedEpisodes[i].Watched) lastWatchedIdx = i;
-            else hasUnwatched = true;
-        }
-        if (lastWatchedIdx >= 0 && hasUnwatched)
-        {
-            var nextIdx = -1;
-            for (int i = lastWatchedIdx + 1; i < orderedEpisodes.Count; i++)
-            {
-                if (!orderedEpisodes[i].Watched) { nextIdx = i; break; }
-            }
-            if (nextIdx < 0)
-            {
-                for (int i = 0; i < orderedEpisodes.Count; i++)
-                {
-                    if (!orderedEpisodes[i].Watched) { nextIdx = i; break; }
-                }
-            }
-            var target = orderedEpisodes[nextIdx];
             var label = target.Token.Length > 0 ? $"{T("playlist.playNext")} · {target.Token}" : T("playlist.playNext");
             return new SeriesPrimaryAction(label, target, IsResume: false);
         }

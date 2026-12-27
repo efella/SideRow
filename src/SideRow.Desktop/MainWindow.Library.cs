@@ -14,8 +14,6 @@ public partial class MainWindow
 {
     private ThumbnailService thumbnails = null!;
     private LibrarySnapshot librarySnapshot = new([], [], [], []);
-    private string libraryFilter = "All";
-    private string librarySearch = "";
     private string[] libraryKnownPaths = [];
     private CancellationTokenSource? libraryScanCts;
     private CancellationTokenSource? libraryThumbCts;
@@ -64,11 +62,6 @@ public partial class MainWindow
         LibFoldersButton.Click += (_, _) => ShowLibraryFoldersFlyout();
         LibraryHeaderButton.Click += (_, _) => ReturnToLibrary();
         LibraryMenu.Click += (_, _) => ReturnToLibrary();
-        LibrarySearchBox.TextChanged += (_, _) =>
-        {
-            librarySearch = LibrarySearchBox.Text?.Trim() ?? "";
-            RenderLibraryGrid();
-        };
 
         foreach (var (tab, name) in new[]
         {
@@ -78,13 +71,13 @@ public partial class MainWindow
         {
             tab.Click += (_, _) =>
             {
-                libraryFilter = name;
+                ShowLibrary(libraryQuery with { Category = name });
                 UpdateFilterTabs();
-                RenderLibraryGrid();
             };
         }
 
         UpdateFilterTabs();
+        SetupLibraryFilters();
         SetupSeriesDetail();
         if (useHistory)
             RefreshLibrary();
@@ -221,12 +214,13 @@ public partial class MainWindow
         var userFolders = (prefs.LibraryFolders ?? []).ToArray();
         var dlRoots = EffectiveDownloadRoots();
         var hasUserFolders = userFolders.Length > 0;
+        var hidden = useHistory ? PlaybackHistory.ReadHiddenSeries(HistoryRoot) : [];
 
         _ = Task.Run(async () =>
         {
             try
             {
-                var snapshot = await LibraryService.ScanAsync(userFolders, dlRoots, ProgressDetailsOf, cts.Token);
+                var snapshot = await LibraryService.ScanAsync(userFolders, dlRoots, ProgressDetailsOf, cts.Token, Ratings, id => hidden.GetValueOrDefault(id));
                 if (cts.IsCancellationRequested || closed) return;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -257,9 +251,7 @@ public partial class MainWindow
                         EmptyHero.IsVisible = !populated;
                         LibraryView.IsVisible = populated;
                     }
-                    LibrarySearchBox.IsVisible = snapshot.Cards.Length >= 8;
-                    if (snapshot.Cards.Length < 8 && librarySearch.Length > 0)
-                        LibrarySearchBox.Text = "";
+                    FillLibraryFilters();
                     if (populated && !SeriesDetailView.IsVisible)
                         RenderLibraryGrid();
                     if (snapshot.AllEntries.Length > 0)
@@ -279,7 +271,7 @@ public partial class MainWindow
             (FilterMovies, "Movies"), (FilterDownloads, "Downloads")
         })
         {
-            var active = string.Equals(libraryFilter, name, StringComparison.Ordinal);
+            var active = string.Equals(libraryQuery.Category, name, StringComparison.Ordinal);
             tab.Classes.Set("active", active);
         }
     }
@@ -299,7 +291,9 @@ public partial class MainWindow
         bool isWatched = false,
         string[]? watchedTargets = null,
         bool canMarkWatched = true,
-        bool canMarkUnwatched = false)
+        bool canMarkUnwatched = false,
+        LibraryCard? card = null,
+        Action? removeContinue = null)
     {
         var items = new List<MenuItem>();
         if (seriesCard != null)
@@ -358,10 +352,28 @@ public partial class MainWindow
         reveal.Click += (_, _) => PlatformFiles.RevealInFileManager(path);
         items.Add(reveal);
 
+        if ((card ?? seriesCard)?.Imdb is { } title)
+        {
+            var imdb = new MenuItem { Header = T("library.openImdb") };
+            imdb.Click += (_, _) => OpenWebPage($"https://www.imdb.com/title/{title.Id}/");
+            items.Add(imdb);
+            // Letterboxd finds a film by its IMDb number. It has no series.
+            if (!title.Series)
+            {
+                var letterboxd = new MenuItem { Header = T("library.openLetterboxd") };
+                letterboxd.Click += (_, _) => OpenWebPage($"https://letterboxd.com/imdb/{title.Id}/");
+                items.Add(letterboxd);
+            }
+        }
+
         if (allowRemoveContinue)
         {
             var remove = new MenuItem { Header = T("library.removeContinue") };
-            remove.Click += (_, _) => ClearResumeProgress(path);
+            remove.Click += (_, _) =>
+            {
+                if (removeContinue != null) removeContinue();
+                else ClearResumeProgress(path);
+            };
             items.Add(remove);
         }
 
@@ -407,7 +419,10 @@ public partial class MainWindow
         bool isWatched = false,
         string[]? watchedTargets = null,
         bool canMarkWatched = true,
-        bool canMarkUnwatched = false)
+        bool canMarkUnwatched = false,
+        LibraryCard? card = null,
+        string[]? ratings = null,
+        Action? removeContinue = null)
     {
         var image = new Image { Stretch = Stretch.UniformToFill };
         var playGlyph = new Avalonia.Controls.Shapes.Path
@@ -492,6 +507,30 @@ public partial class MainWindow
             watchedBadge.VerticalAlignment = VerticalAlignment.Top;
             watchedBadge.Margin = new Thickness(8);
             thumbBox.Children.Add(watchedBadge);
+        }
+
+        if (ratings is { Length: > 0 })
+        {
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 5,
+                Margin = new Thickness(8),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                IsHitTestVisible = false
+            };
+            foreach (var rating in ratings)
+                row.Children.Add(new Border
+                {
+                    Background = badgeBgBrush,
+                    BorderBrush = badgeBorderBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(6, 2),
+                    Child = new TextBlock { Text = rating, FontSize = 10, FontWeight = FontWeight.Medium, Foreground = badgeTextBrush, FlowDirection = FlowDirection.LeftToRight }
+                });
+            thumbBox.Children.Add(row);
         }
 
         var hasResume = resumePosition > 0;
@@ -584,7 +623,7 @@ public partial class MainWindow
             e.Handled = true;
             var flyout = new MenuFlyout
             {
-                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched),
+                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched, card, removeContinue),
                 Placement = PlacementMode.BottomEdgeAlignedRight
             };
             flyout.ShowAt(moreBtn);
@@ -602,7 +641,7 @@ public partial class MainWindow
             Child = new Grid { Children = { openBtn, moreBtn } },
             ContextMenu = new ContextMenu
             {
-                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched)
+                ItemsSource = BuildCardMenuItems(primaryPath, knownPaths, hasResume, allowRemoveContinue, seriesCard, isWatched, watchedTargets, canMarkWatched, canMarkUnwatched, card, removeContinue)
             }
         };
         outer.PointerEntered += (_, _) =>
@@ -628,8 +667,9 @@ public partial class MainWindow
     {
         ContinueRow.Children.Clear();
         var items = librarySnapshot.ContinueWatching;
-        ContinueSection.IsVisible = items.Length > 0;
-        if (items.Length == 0) return;
+        // A search or a filter is about the whole Library, so its results come first.
+        ContinueSection.IsVisible = items.Length > 0 && !libraryQuery.Narrowed;
+        if (!ContinueSection.IsVisible) return;
 
         var token = libraryThumbCts?.Token ?? CancellationToken.None;
         foreach (var item in items)
@@ -646,7 +686,7 @@ public partial class MainWindow
                 thumbWidth: 248,
                 thumbHeight: 140,
                 title: item.Title,
-                subtitle: timeText,
+                subtitle: item.IsUpNext ? item.UpNext!.Length > 0 ? $"{T("library.upNext")} · {item.UpNext}" : T("library.upNext") : timeText,
                 primaryPath: item.Path,
                 knownPaths: seriesCard?.AllVideoPaths,
                 showRoot: null,
@@ -654,13 +694,15 @@ public partial class MainWindow
                 badgeAlign: HorizontalAlignment.Left,
                 resumePosition: item.Position,
                 resumeDuration: item.Duration,
-                showProgressAlways: true,
+                showProgressAlways: !item.IsUpNext,
                 allowRemoveContinue: true,
                 margin: null,
                 token: token,
                 seriesCard: seriesCard,
                 isWatched: prog.Watched,
-                watchedTargets: [item.Path]));
+                watchedTargets: [item.Path],
+                card: librarySnapshot.Cards.FirstOrDefault(c => c.PrimaryPath == item.Path),
+                removeContinue: item is { IsUpNext: true, SeriesCardId: { } id } ? () => { PlaybackHistory.HideSeries(HistoryRoot, id); RefreshLibrary(); } : null));
         }
     }
 
@@ -669,30 +711,16 @@ public partial class MainWindow
         ResetLibraryThumbCts();
         RenderContinueWatching();
         LibraryGrid.Children.Clear();
-        var query = librarySearch;
-        var filtered = librarySnapshot.Cards.Where(card =>
-        {
-            var matchesFilter = libraryFilter switch
-            {
-                "Series" => card.Kind == LibraryKind.Series,
-                "Movies" => card.Kind == LibraryKind.Movie,
-                "Downloads" => card.IsDownload,
-                _ => true
-            };
-            if (!matchesFilter) return false;
-            if (query.Length == 0) return true;
-            return card.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                   card.Subtitle.Contains(query, StringComparison.OrdinalIgnoreCase);
-        }).ToArray();
+        var filtered = libraryQuery.Apply(librarySnapshot.Cards);
+        var filters = libraryQuery.MoreFilters > 0 || libraryQuery.Status != LibraryStatus.All;
 
         LibraryEmptyFilter.IsVisible = filtered.Length == 0;
-        LibraryEmptyFilter.Text = query.Length > 0
-            ? T("library.noMatch", ("query", query))
-            : libraryFilter == "Downloads"
-                ? T("library.noDownloads")
-                : librarySnapshot.Cards.Length == 0
-                    ? T("library.noVideos")
-                    : T(libraryFilter == "Series" ? "library.noSeries" : "library.noMovies");
+        LibraryEmptyClear.IsVisible = filtered.Length == 0 && librarySnapshot.Cards.Length > 0 && (filters || libraryQuery.Text.Length > 0);
+        LibraryEmptyFilter.Text = librarySnapshot.Cards.Length == 0 ? T("library.noVideos")
+            : filters ? T("library.nothingFits")
+            : libraryQuery.Text.Length > 0 ? T("library.noMatch", ("query", libraryQuery.Text))
+            : T(libraryQuery.Category switch { "Downloads" => "library.noDownloads", "Series" => "library.noSeries", _ => "library.noMovies" });
+        ImdbCreditLink.IsVisible = filtered.Any(card => card.Imdb != null);
 
         var token = libraryThumbCts?.Token ?? CancellationToken.None;
         foreach (var item in filtered)
@@ -702,7 +730,7 @@ public partial class MainWindow
                 thumbWidth: 236,
                 thumbHeight: 133,
                 title: item.Title,
-                subtitle: item.Subtitle,
+                subtitle: CardSubtitle(item),
                 primaryPath: item.PrimaryPath,
                 knownPaths: item.AllVideoPaths,
                 showRoot: item.ArtworkRoot,
@@ -720,7 +748,9 @@ public partial class MainWindow
                 isWatched: item.IsFullyWatched,
                 watchedTargets: item.AllVideoPaths,
                 canMarkWatched: !item.IsFullyWatched,
-                canMarkUnwatched: item.WatchedCount > 0));
+                canMarkUnwatched: item.WatchedCount > 0,
+                card: item,
+                ratings: RatingBadges(item)));
         }
     }
 
@@ -770,7 +800,6 @@ public partial class MainWindow
 
     private void FocusLibrarySearch()
     {
-        LibrarySearchBox.IsVisible = true;
         LibrarySearchBox.Focus();
         LibrarySearchBox.SelectAll();
     }

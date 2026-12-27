@@ -130,6 +130,72 @@
         "Embedding subtitles into a whole season"
       ],
       "translations": {}
+    },
+    "subtitle-auto-timing": {
+      "anchor": "subtitle-auto-timing",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.autoTiming",
+      "tipKey": "help.autoTimingTip",
+      "title": "Subtitle auto-timing",
+      "covers": [
+        "What it compares: when lines appear and disappear, not the words, so the two subtitles can be in different languages",
+        "What it can fix: one constant shift, and subtitles made for 23.976, 24 or 25 fps. It does not fix a different cut of the video",
+        "What it can compare with: subtitles inside the video, or another subtitle file that is open. FFmpeg is needed for the ones inside MP4 files, but not for MKV",
+        "Why it sometimes refuses, and what the percentage means",
+        "The subtitle file is not changed. The correction is remembered for that file, Undo removes it, and friends get the corrected copy",
+        "Fixing the timing of downloaded subtitles by itself, and where to turn that on"
+      ],
+      "translations": {}
+    },
+    "imdb-ratings": {
+      "anchor": "imdb-ratings",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.imdbRatings",
+      "tipKey": "help.imdbRatingsTip",
+      "title": "IMDb ratings in the Library",
+      "covers": [
+        "Turning it on in Preferences, how much is downloaded and how much space the index takes",
+        "Movies and series only, or episode ratings as well",
+        "Where the data comes from, IMDb's terms for personal and non-commercial use, and that SideRow never uploads your Library",
+        "Updating and deleting the index",
+        "How titles are matched, why a year in the file name helps, and what happens when nothing fits",
+        "Sorting and filtering by rating, year and genre"
+      ],
+      "translations": {}
+    },
+    "letterboxd-import": {
+      "anchor": "letterboxd-import",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.letterboxdImport",
+      "tipKey": "help.letterboxdImportTip",
+      "title": "Importing from Letterboxd",
+      "covers": [
+        "Getting the export ZIP from the Letterboxd settings, and choosing it in Preferences",
+        "Which files are read: watched.csv, ratings.csv and watchlist.csv",
+        "The Watchlist and Not watched on Letterboxd filters, and sorting by your own rating",
+        "Importing again to update, and removing the import",
+        "Open on Letterboxd, which needs the IMDb index and works for movies only"
+      ],
+      "translations": {}
+    },
+    "watch-from-a-link": {
+      "anchor": "watch-from-a-link",
+      "aliases": [],
+      "since": "1.1.0",
+      "labelKey": "help.watchFromLink",
+      "tipKey": "help.watchFromLinkTip",
+      "title": "Watching from a link",
+      "covers": [
+        "Direct video links, and pages of public video sites",
+        "What yt-dlp is for, installing and updating it, and the JavaScript runtime that YouTube needs",
+        "Watching together: everyone opens the same page address on their own computer, and SideRow keeps the time in step",
+        "Choosing the highest quality",
+        "What to do when a page stops working, and why private, paid or protected videos do not open"
+      ],
+      "translations": {}
     }
   }
 }

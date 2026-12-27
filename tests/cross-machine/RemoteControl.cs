@@ -19,6 +19,9 @@ public partial class MainWindow
     private readonly List<string> actions = [], pills = [], seenRoutes = [];
     private long playedAt, longestStop;
 
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void KeepApart() => ToolPlatform.TestRoot = Environment.GetEnvironmentVariable("SIDEROW_TEST_DATA");
+
     partial void ConfigureSmoke()
     {
         // Keeps the real preferences, history and Library out of the test.
@@ -126,9 +129,23 @@ public partial class MainWindow
                 if (Pages.SelectedContent is ScrollViewer scroll) scroll.Offset = new(0, Number("scroll"));
                 break;
             case "size": (Width, Height) = (Number("width"), Number("height")); break;
-            case "click": Click(this.FindControl<Button>(Text("button"))!); break;
+            case "click":
+                var button = this.FindControl<Button>(Text("button"))!;
+                if (button.Flyout is { } flyout) flyout.ShowAt(button); else Click(button);
+                break;
+            case "clickdialog":
+                Click(urlDialog!.FindControl<Button>(Text("button"))!);
+                break;
+            case "select": this.FindControl<ComboBox>(Text("box"))!.SelectedIndex = (int)Number("index"); break;
+            case "type": this.FindControl<TextBox>(Text("box"))!.Text = Text("text"); break;
+            case "url": _ = OpenUrlFromSourceAsync(Text("url"), "", 0, broadcastRoom: peer != null && host); break;
+            case "urldialog": _ = PromptOpenUrlAsync(initialUrl: Text("url")); break;
+            case "series": OpenSeriesDetail(librarySnapshot.Cards.First(c => c.Title == Text("title"))); break;
             case "rename": SetDisplayName(Text("name")); break;
             case "react": SendReaction(RoomReactions.AllowedEmojis[(int)Number("index")]); break;
+            case "folder": prefs = prefs with { LibraryFolders = [Text("path")] }; RefreshLibrary(); break;
+            case "imdb": Ratings.StartUpdate(command["episodes"]?.GetValue<bool>() ?? false); break;
+            case "letterboxd": using (var zip = File.OpenRead(Text("path"))) Ratings.ImportLetterboxd(zip); break;
             case "library": CloseToLibrary(); break;
             case "preferences": _ = Settings(); break;
             case "closeprefs": OwnedWindows.OfType<PlayerPreferences>().Single().Close(); break;
@@ -147,7 +164,7 @@ public partial class MainWindow
     private void TakePicture(string path)
     {
         foreach (var (window, name) in new (Avalonia.Visual?, string)[]
-            { (this, "window"), (GetTopLevel(ResumeCard), "overlay"), (OwnedWindows.OfType<PlayerPreferences>().FirstOrDefault(), "preferences") })
+            { (this, "window"), (GetTopLevel(ResumeCard), "overlay"), (OwnedWindows.OfType<PlayerPreferences>().FirstOrDefault(), "preferences"), (urlDialog, "link"), (GetTopLevel(LibraryFilterPanel), "filters") })
         {
             if (window == null) continue;
             var size = window.Bounds.Size;
@@ -179,6 +196,10 @@ public partial class MainWindow
             ["offer"] = ResumeCard.IsVisible, ["offerText"] = ResumeForEveryone.Content?.ToString() ?? "",
             ["transfer"] = transfer.State, ["percent"] = transfer.Total > 0 ? 100.0 * transfer.Done / transfer.Total : 0,
             ["transferRoute"] = transfer.Route, ["canRelay"] = transfer.CanRelay, ["files"] = JsonSerializer.SerializeToNode(transfer.Files),
+            ["subtitle"] = player.Spu, ["subtitleDelay"] = player.SpuDelay / 1000, ["subtitleTracks"] = JsonSerializer.SerializeToNode((player.SpuDescription ?? []).Select(t => t.Name)),
+            ["timing"] = AutoTimeStatus.Text, ["audioTracks"] = player.AudioTrackCount, ["videoHeight"] = videoHeight, ["title"] = Title,
+            ["shown"] = player?.Media?.Statistics.DisplayedPictures, ["lost"] = player?.Media?.Statistics.LostPictures, ["heard"] = player?.Media?.Statistics.PlayedAudioBuffers, ["holding"] = holding, ["cache"] = linkCache, ["waiting"] = linkStream?.Waiting, ["link"] = activeUrl, ["linkHeight"] = activeResolvedUrl?.Height, ["linkSound"] = activeResolvedUrl?.AudioStreamUrl != null, ["dialog"] = urlDialog == null ? null : string.Join(" | ", new[] { "PromptText", "YtDlpStatusText", "ErrorText" }.Select(name => urlDialog.FindControl<TextBlock>(name)).Where(text => text is { IsEffectivelyVisible: true }).Select(text => text!.Text)), ["imdb"] = Ratings.Updating ? Ratings.Progress : Ratings.Imdb?.Titles ?? -1, ["imdbProblem"] = Ratings.Problem, ["cards"] = JsonSerializer.SerializeToNode(libraryQuery.Apply(librarySnapshot.Cards).Select(c => $"{c.Title} | {c.Status} | {c.ReleaseYear} | {c.Imdb?.Id} {c.Imdb?.Title} {c.Imdb?.Year} {c.Imdb?.Rating} {string.Join("/", c.Imdb?.Genres ?? [])} | {c.Letterboxd}")),
+            ["continue"] = JsonSerializer.SerializeToNode(librarySnapshot.ContinueWatching.Select(c => $"{c.Title} | {c.Badge} | {c.Position} | {c.UpNext}")),
             ["early"] = preview != null && !previewComplete
         };
     }

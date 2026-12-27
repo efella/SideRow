@@ -13,7 +13,7 @@ public partial class MainWindow
         BatchMenu.Click += async (_, _) => await OpenTools(true);
         MakeProxyMenu.Click += async (_, _) => await OpenProxyTranscoderAsync();
         MakeProxyButton.Click += async (_, _) => await OpenProxyTranscoderAsync();
-        DependenciesMenu.Click += async (_, _) => await Settings(true);
+        DependenciesMenu.Click += async (_, _) => await Settings("tools");
     }
 
     async Task OpenProxyTranscoderAsync()

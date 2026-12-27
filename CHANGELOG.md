@@ -17,9 +17,29 @@ All notable changes to SideRow are documented in this file.
 - The **Transfer** section folds to one line when everyone has the file. It opens on its own when someone needs the file or a transfer is running.
 - The reaction icons are now in color and look the same on Windows, macOS and Linux.
 
+### Library
+
+- The Library has a search box for titles and file names, and separate filters for watch status, year and genre. You can sort by recently watched, recently added, title, year or rating.
+- A series you are in the middle of stays in **Continue Watching**. After you finish an episode, the next one appears there as **Up next**, also when it is in the next season.
+- You can add IMDb ratings and genres in **Preferences → Library**. SideRow downloads IMDb's public data (about 230 MiB, or 285 MiB with episode ratings) and keeps an index of about 50 MiB on your computer. No account or key is needed. SideRow only downloads it when you ask, and you can update or delete it there.
+- You can import the export ZIP from your Letterboxd account to filter by your watchlist and sort by your own ratings. The file stays on your computer.
+- Movies that were found on IMDb have links to their IMDb and Letterboxd pages. Series have the IMDb link only.
+
+### Subtitles
+
+- Added **Fix timing automatically** for subtitles that show too early or too late. SideRow compares the times with another subtitle for the same video, in any language, and corrects a constant shift or a different frame rate. It leaves the subtitle alone when nothing matches well enough. **Undo** brings the original timing back, and the file itself is never changed.
+- A new setting does the same for subtitles you download from OpenSubtitles. It is off until you turn it on.
+
+### Videos from a link
+
+- YouTube and similar sites now play in up to 1080p by default. Before, YouTube stopped at 360p. You can choose another limit in **Preferences → Tools**.
+- In a room, everyone opens the same page on their own computer. When someone's video has to load, the room waits and goes on by itself.
+- You can update yt-dlp in **Preferences → Tools**. Many YouTube videos also need a JavaScript runtime. SideRow uses Deno, Node.js 22 or QuickJS if you have one, and can download QuickJS.
+- When a link does not open, the message says what the problem is and offers the download or update that fixes it.
+
 ### Player and settings
 
-- **Preferences** has a sidebar with eight pages. The two subtitle tabs are now one page.
+- **Preferences** has a sidebar with nine pages. The two subtitle tabs are now one page.
 - **Media Info** shows the video, audio and subtitle tracks with readable names. You can show the file in its folder and copy its quick fingerprint.
 - Fixed the equalizer handles being cut off at the right edge. The equalizer and picture sliders have a new look.
 - Brought back the button that returns to the library. In a room, SideRow asks first, and you stay connected.

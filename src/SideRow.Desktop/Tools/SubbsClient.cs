@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace SideRow.Desktop;
 
-internal sealed class SubbsClient(ToolPair pair)
+internal sealed class SubbsClient(ToolPair? pair)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly ConcurrentDictionary<int, Process> ActiveProcesses = new();
@@ -29,7 +29,7 @@ internal sealed class SubbsClient(ToolPair pair)
 
     // One process per operation keeps cancellation and stderr scoped to a single job.
     internal async Task<JsonElement> Request(string command, CancellationToken cancel, string? path = null, MuxJob? job = null,
-        Action<double, string>? progress = null, Action<string>? warning = null)
+        Action<double, string>? progress = null, Action<string>? warning = null, object? align = null)
     {
         cancel.ThrowIfCancellationRequested();
         var id = Guid.NewGuid().ToString("N");
@@ -42,7 +42,7 @@ internal sealed class SubbsClient(ToolPair pair)
         var errors = child.StandardError.ReadToEndAsync();
         try
         {
-            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, jobId = id, command, binaries = pair, path, job }, Json));
+            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, jobId = id, command, binaries = pair, path, job, align }, Json));
             using var registration = cancel.Register(() =>
             {
                 try
