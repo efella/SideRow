@@ -302,7 +302,7 @@ public partial class MainWindow
             var shortPath = @"C:\Media\SideRow\Movies\Dune";
             Check(DownloadOrganizer.FormatPathPreview(shortPath, 68) == shortPath,
                 "Short paths must not be truncated.");
-            var deepWin = @"C:\Users\fur_k\AppData\Local\Temp\sr-live-ui-9cd85a4ec62b4d61956d0fa288ebeaca\SideRow\Series\Sweet_Tooth\Sweet_Tooth_Season_1";
+            var deepWin = @"C:\Users\user1\AppData\Local\Temp\sr-live-ui-9cd85a4ec62b4d61956d0fa288ebeaca\SideRow\Series\Sweet_Tooth\Sweet_Tooth_Season_1";
             var fmtWin = DownloadOrganizer.FormatPathPreview(deepWin, 68);
             Check(fmtWin == @"C:\Users\…\SideRow\Series\Sweet_Tooth\Sweet_Tooth_Season_1",
                 $"Unexpected Windows truncated path: {fmtWin}");
