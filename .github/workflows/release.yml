@@ -418,17 +418,10 @@ jobs:
             diff -u <(tail -1 SHA256SUMS) <(tr -d '\r' < "$file.sha256")
             files+=("$file")
           done
-          cat > notes.md <<'EOF'
-          ## SideRow 1.0.0
-
-          Initial release of SideRow, a desktop video player for Windows, Apple Silicon macOS, and Linux (x64 AppImage) with direct peer-to-peer room sync, file transfer, subtitle editing, and optional on-demand URL playback.
-
-          - Direct peer-to-peer rooms using `SR1-` invites over `siderow/1`, with host approval, room rosters, playback sync, mixed-media playlists, floating reactions, and `Shift+I` telemetry HUD.
-          - Optional URL playback (direct `.mp4`/`.m3u8` URLs and public video links via on-demand SHA-256-verified `yt-dlp`) synced by canonical URL across room peers.
-          - Verified file and season transfers over `siderow/files/1` with resumable 4 MiB chunks, optional upload caps, standalone subtitle sharing, and organized download folders.
-          - Early playback during transfers, built-in subtitle/audio muxing via `subbs-core`, and 20-language localization.
-          - Windows per-user installer and portable ZIP (plus optional MSIX), Apple Silicon DMG and ZIP, and Linux x64 AppImage.
-
+          # The changelog section for this version is the release text.
+          awk -v head="## [$version]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' ../CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+          cat >> notes.md <<'EOF'
           ---
 
           Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. On Linux, install VLC before running the AppImage. FFmpeg/ffprobe and `yt-dlp` are optional on-demand downloads.
@@ -436,7 +429,7 @@ jobs:
           Verify downloads against the matching entry in `SHA256SUMS`.
 
           > [!NOTE]
-          > **First-launch security warnings:** Releases are currently unsigned, so your OS may show a one-time warning.
+          > **First-launch security warnings:** The downloads are unsigned, so your computer may show a warning the first time.
           > - **macOS:** Drag **SideRow** to **Applications**. On the Gatekeeper popup, click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr "/Applications/SideRow.app"`).
           > - **Windows:** Click **More info → Run anyway** on the SmartScreen prompt.
           > - **Linux:** Make the AppImage executable (`chmod +x SideRow-*-linux-x64.AppImage`) and run it.

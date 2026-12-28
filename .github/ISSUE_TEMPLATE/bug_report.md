@@ -7,7 +7,7 @@ labels: bug
 
 ## Environment
 
-- **SideRow version:** `1.0.0`
+- **SideRow version:** `1.1.0`
 - **OS and architecture:** (for example Windows 11 x64, macOS 15 arm64)
 - **Install type:** (GitHub Installer / GitHub Portable / Microsoft Store / macOS DMG / macOS ZIP)
 - **Connection mode (if in a room):** (Direct / Relay / Unknown / Solo playback)

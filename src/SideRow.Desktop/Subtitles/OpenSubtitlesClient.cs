@@ -66,7 +66,7 @@ internal sealed class OpenSubtitlesClient : IDisposable
 {
     public const string DefaultBaseUrl = "https://api.opensubtitles.com/api/v1";
     public const string ConsumersUrl = "https://www.opensubtitles.com/en/consumers";
-    public const string UserAgentValue = "SideRow v1.0.0";
+    public static readonly string UserAgentValue = "SideRow v" + UpdateChecker.CurrentVersion;
     public const int HashChunkBytes = 65536;
     public const long MinHashFileBytes = 131072;
 

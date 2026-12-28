@@ -37,23 +37,23 @@ Strip room codes, `SR1-` invite codes, tokens, and personal file paths from logs
 
 ## Verify GitHub Release downloads
 
-Windows GitHub builds are currently unsigned, and macOS builds use ad hoc signing by default. Before running an installer or archive, verify its SHA-256 digest against `SHA256SUMS` on the [v1.0.0 release page](https://github.com/efella/SideRow/releases/tag/v1.0.0).
+Windows GitHub builds are currently unsigned, and macOS builds use ad hoc signing by default. Before running an installer or archive, verify its SHA-256 digest against `SHA256SUMS` on the [v1.1.0 release page](https://github.com/efella/SideRow/releases/tag/v1.1.0).
 
 ```powershell
 # Windows PowerShell
-Get-FileHash -Algorithm SHA256 .\SideRow-1.0.0-win-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\SideRow-1.0.0-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\SideRow-1.1.0-win-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\SideRow-1.1.0-win-x64.zip
 ```
 
 ```sh
 # macOS Terminal
-shasum -a 256 SideRow-1.0.0-macos-arm64.dmg
-shasum -a 256 SideRow-1.0.0-macos-arm64.zip
+shasum -a 256 SideRow-1.1.0-macos-arm64.dmg
+shasum -a 256 SideRow-1.1.0-macos-arm64.zip
 ```
 
 ```sh
 # Linux
-sha256sum SideRow-1.0.0-linux-x64.AppImage
+sha256sum SideRow-1.1.0-linux-x64.AppImage
 ```
 
 Do not run any file whose digest does not match `SHA256SUMS`.

@@ -13,7 +13,7 @@ internal static partial class DependencyInstaller
     static readonly HttpClient Http = new()
     {
         Timeout = TimeSpan.FromMinutes(2),
-        DefaultRequestHeaders = { UserAgent = { new("SideRow", "1.0.0") } }
+        DefaultRequestHeaders = { UserAgent = { new("SideRow", UpdateChecker.CurrentVersion) } }
     };
 
     internal static string Checksum(string manifest, string asset)

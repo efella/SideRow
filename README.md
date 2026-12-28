@@ -20,11 +20,11 @@ Nobody is sharing their screen. Each computer plays the original file, so your f
 
 ## Download
 
-| Your computer | Get SideRow 1.0.0 |
+| Your computer | Get SideRow 1.1.0 |
 | --- | --- |
-| Windows, 64-bit | [Installer](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-win-x64-Setup.exe) or [portable ZIP](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-win-x64.zip) |
-| Mac with an Apple chip (M1 or newer) | [Disk image](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.dmg) or [ZIP](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-macos-arm64.zip) |
-| Linux, 64-bit | [AppImage](https://github.com/efella/SideRow/releases/download/v1.0.0/SideRow-1.0.0-linux-x64.AppImage) (install VLC first) |
+| Windows, 64-bit | [Installer](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64-Setup.exe) or [portable ZIP](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64.zip) |
+| Mac with an Apple chip (M1 or newer) | [Disk image](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-macos-arm64.dmg) or [ZIP](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-macos-arm64.zip) |
+| Linux, 64-bit | [AppImage](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-linux-x64.AppImage) (install VLC first) |
 
 On a Mac you can also use Homebrew:
 
