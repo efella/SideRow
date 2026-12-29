@@ -1,5 +1,5 @@
 {
-  "$comment": "Help links shared by the app and the docs site. The app embeds this file and opens baseUrl#anchor. When the docs are translated, add the language to 'locales' with the path of its docs page, and to a topic's 'translations' with its heading and, if the anchor changes, its slug. The app uses a translated page only for topics listed there and falls back to English for the rest. Published anchors must keep working: list an old one in 'aliases' after a rename.",
+  "$comment": "Help links shared by the app and the docs site. The app embeds this file and opens baseUrl#anchor. When the docs are translated, add the language to 'locales' with the path of its docs page, and to a topic's 'translations' with its heading and, if the anchor changes, its slug. The app uses a translated page only for topics listed there and falls back to English for the rest, with ?lang=code in the address so the site can send people to a translation that is newer than their app. Published anchors must keep working: list an old one in 'aliases' after a rename.",
   "version": 1,
   "baseUrl": "https://siderow.efella.dev/docs",
   "defaultLocale": "en",

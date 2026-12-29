@@ -22,7 +22,8 @@ public class DocsLinksTests
     [InlineData("watch-from-a-link", "https://siderow.efella.dev/docs#watch-from-a-link")]
     public void Every_language_gets_a_working_link(string topic, string url)
     {
-        foreach (var code in Loc.SupportedCodes) Assert.Equal(url, DocsLinks.Url(topic, code).AbsoluteUri);
+        foreach (var code in Loc.SupportedCodes)
+            Assert.Equal(code == "en" ? url : url.Replace("#", $"?lang={code}#"), DocsLinks.Url(topic, code).AbsoluteUri);
     }
 
     [Fact]
@@ -67,6 +68,7 @@ public class DocsLinksTests
             """)));
         Assert.Equal("https://example.test/docs/tr#odalar", DocsLinks.Url(manifest, "a", "tr").AbsoluteUri);
         Assert.Equal("https://example.test/docs/ja#a", DocsLinks.Url(manifest, "a", "ja").AbsoluteUri);
-        Assert.Equal("https://example.test/docs#a", DocsLinks.Url(manifest, "a", "de").AbsoluteUri);
+        Assert.Equal("https://example.test/docs?lang=de#a", DocsLinks.Url(manifest, "a", "de").AbsoluteUri);
+        Assert.Equal("https://example.test/docs#a", DocsLinks.Url(manifest, "a", "en").AbsoluteUri);
     }
 }
