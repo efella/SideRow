@@ -426,7 +426,7 @@ jobs:
 
           Both Windows packages bundle the Microsoft Visual C++ runtime required by Iroh networking and `subbs-core`. On Linux, install VLC before running the AppImage. FFmpeg/ffprobe and `yt-dlp` are optional on-demand downloads.
 
-          Verify downloads against the matching entry in `SHA256SUMS`. See also the [code signing policy](https://github.com/efella/SideRow#code-signing-policy).
+          Verify downloads against the matching entry in `SHA256SUMS`.
 
           > [!NOTE]
           > **First-launch security warnings:** The downloads are unsigned, so your computer may show a warning the first time.

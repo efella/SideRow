@@ -131,14 +131,6 @@ dotnet build src/SideRow.Desktop -c Release -r win-x64 -p:SelfContained=true --n
 
 [Building from source](https://github.com/efella/SideRow/wiki/Building-from-Source) covers tests, packages and how the parts fit together. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-## Code signing policy
-
-The downloads aren't signed yet. We are applying for free code signing of the Windows downloads, provided by [SignPath.io](https://signpath.io) with a certificate by [SignPath Foundation](https://signpath.org).
-
-- Every release is built from this repository by [GitHub Actions](.github/workflows/release.yml).
-- Committer, reviewer and approver: [efella](https://github.com/efella)
-- [Privacy policy](https://siderow.efella.dev/privacy)
-
 ## License and credits
 
 SideRow is [MIT licensed](LICENSE). It includes work from other projects, listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
