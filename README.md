@@ -143,7 +143,7 @@ The downloads aren't signed yet. We are applying for free code signing of the Wi
 
 SideRow is [MIT licensed](LICENSE). It includes work from other projects, listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-The app windows above are drawn to match SideRow 1.0.0, with example names, messages and codes. The films in them, cropped and resized:
+The app windows above are drawn to match SideRow, with example names, messages and codes. The films in them, cropped and resized:
 
 - [Tears of Steel](https://mango.blender.org/), (CC) Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - [Sintel](https://durian.blender.org/), © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
