@@ -10,6 +10,7 @@ All notable changes to SideRow are documented in this file.
 - Fixed joining with the 12-character room code. In 1.0.0 it always failed for guests.
 - Fixed guests being blocked from the room when their connection dropped after the host used **Rotate code**. They now reconnect on their own.
 - Fixed **Kick** doing nothing when the guest's connection had just dropped. They are now blocked and can't reconnect.
+- Fixed a paused transfer staying paused when someone pressed **Resume** while the connection was coming back.
 - When a connection drops for less than 5 seconds, playback continues and both players stay in step. After 5 seconds SideRow pauses and shows a warning.
 - The **Direct** and **Relay** badge now follows the connection. It used to stay on **Relay** after a direct connection was found.
 - When the host opens a movie with a saved position, they can choose **Resume from** that time **for everyone** or **Start from 00:00**. Before, opening it in a room always started from the beginning.

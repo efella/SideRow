@@ -92,6 +92,67 @@ fn a_movie_survives_a_pause_a_drop_and_a_resume() {
     assert!(same(&first_file(&done), &data));
 }
 
+/// Resume can be pressed while the room is still reconnecting. The repeated offer and its answer
+/// still say "paused" then, and neither may undo it.
+#[test]
+fn resume_pressed_during_a_drop_is_kept() {
+    for host_resumes in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = bytes(CHUNK_LEN * 3 + 4_321);
+        let video = write(dir.path().join("src/sample.mkv"), &data);
+        let into = dir.path().join("in");
+        fs::create_dir(&into).unwrap();
+        let (host, guest) = pair(json!({}));
+        host.transfer("offer", json!({"paths": [video], "cap": 6}));
+        let offer = guest.state("incoming");
+        guest.transfer("save", json!({"id": offer["id"], "directory": into}));
+        guest.wait_for("transfer", |t| t["state"] == "moving" && t["done"] != 0);
+        guest.transfer("pause", json!({"paused": true}));
+        guest.state("paused");
+        host.state("paused");
+        host.send(json!({"op": "drop"}));
+        host.wait("lost");
+        guest.wait("lost");
+        let presser = if host_resumes { &host } else { &guest };
+        presser.transfer("pause", json!({"paused": false}));
+        host.wait("joined");
+        assert!(same(&first_file(&guest.state("received")), &data));
+        host.state("sent");
+    }
+}
+
+/// Without a new press, a paused transfer stays paused after a drop.
+#[test]
+fn a_pause_outlives_a_drop() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = bytes(CHUNK_LEN * 3 + 4_321);
+    let video = write(dir.path().join("src/sample.mkv"), &data);
+    let into = dir.path().join("in");
+    fs::create_dir(&into).unwrap();
+    let (host, guest) = pair(json!({}));
+    host.transfer("offer", json!({"paths": [video], "cap": 6}));
+    let offer = guest.state("incoming");
+    guest.transfer("save", json!({"id": offer["id"], "directory": into}));
+    guest.wait_for("transfer", |t| t["state"] == "moving" && t["done"] != 0);
+    // An earlier resume must not count as an answer to a later drop.
+    guest.transfer("pause", json!({"paused": true}));
+    host.state("paused");
+    guest.transfer("pause", json!({"paused": false}));
+    guest.transfer("pause", json!({"paused": true}));
+    host.state("paused");
+    host.send(json!({"op": "drop"}));
+    host.wait("lost");
+    guest.wait("lost");
+    host.wait("joined");
+    guest.wait("joined");
+    guest.state("paused");
+    host.state("paused");
+    sleep(Duration::from_millis(1500));
+    assert_eq!(guest.count("transfer", |t| t["state"] == "received"), 0);
+    guest.transfer("pause", json!({"paused": false}));
+    assert!(same(&first_file(&guest.state("received")), &data));
+}
+
 #[test]
 fn an_engine_that_dies_mid_transfer_resumes_from_disk() {
     let dir = tempfile::tempdir().unwrap();

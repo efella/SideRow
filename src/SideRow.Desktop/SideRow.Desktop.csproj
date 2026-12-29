@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Version>1.1.0</Version>
+    <Product>SideRow</Product>
     <DefineConstants Condition="'$(HostedMacTest)' == 'true'">$(DefineConstants);HOSTED_MAC_TEST</DefineConstants>
     <ApplicationIcon>Assets\SideRow.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>

@@ -141,6 +141,9 @@ struct JobState {
     directory: Option<PathBuf>,
     observed: String,
     paused: bool,
+    /// Resume was pressed here since the last drop. A "paused" the partner sent before hearing of it
+    /// is out of date.
+    resumed: bool,
     accepted: bool,
     refreshed: bool,
     /// Direct took too long, so relay consent is being asked for.
@@ -663,6 +666,7 @@ impl Bulk {
             cancel_timer(&mut s.retry);
             cancel_timer(&mut s.grace);
             s.refreshed = false;
+            s.resumed = false;
             s.route = "";
             s.blocked = false;
             s.allowed = false;
@@ -1651,8 +1655,11 @@ impl Bulk {
                     s.total = base.saturating_add_signed(s.adjustment);
                     s.observed = observed.to_owned();
                     s.accepted = true;
-                    s.paused || msg["paused"] == true
+                    s.paused || (msg["paused"] == true && !s.resumed)
                 };
+                if !paused && msg["paused"] == true {
+                    self.signal_job(&j, "pause", json!({"paused": false}));
+                }
                 if paused {
                     self.set_paused(&j, true);
                 } else {
@@ -1680,7 +1687,10 @@ impl Bulk {
                     }
                 }
             }
-            "pause" => self.set_paused(&j, msg["paused"] == true),
+            "pause" => {
+                j.s.borrow_mut().resumed = false;
+                self.set_paused(&j, msg["paused"] == true);
+            }
             "early" if j.sender => {
                 let state = {
                     let mut s = j.s.borrow_mut();
@@ -1769,12 +1779,16 @@ impl Bulk {
             self.job.replace(Some(j.clone()));
             j
         });
-        let has_folder = {
+        let (has_folder, stale_pause) = {
             let mut s = j.s.borrow_mut();
             s.observed = observed.to_owned();
-            s.paused |= msg["paused"] == true;
-            s.directory.is_some()
+            let stale = msg["paused"] == true && s.resumed;
+            s.paused |= msg["paused"] == true && !stale;
+            (s.directory.is_some(), stale)
         };
+        if stale_pause {
+            self.signal_job(&j, "pause", json!({"paused": false}));
+        }
         if has_folder {
             self.accept_offer(&j);
         } else {
@@ -1905,6 +1919,7 @@ impl Bulk {
             }
             "pause" => {
                 let paused = cmd["paused"] == true;
+                j.s.borrow_mut().resumed = !paused;
                 self.signal_job(&j, "pause", json!({"paused": paused}));
                 self.set_paused(&j, paused);
             }
