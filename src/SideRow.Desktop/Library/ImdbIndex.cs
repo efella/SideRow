@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
@@ -124,19 +125,27 @@ internal sealed class ImdbIndex : IDisposable
     private ImdbTitle Read(uint position)
     {
         if (position < HeaderSize || position >= end) throw new InvalidDataException("The IMDb index is damaged.");
-        var bytes = new byte[Math.Min(MaxRecord, end - position)];
-        var length = RandomAccess.Read(file.SafeFileHandle, bytes, position);
-        using var reader = new BinaryReader(new MemoryStream(bytes, 0, length), Encoding.UTF8);
-        var number = reader.ReadInt32();
-        var kind = reader.ReadByte();
-        var year = reader.ReadUInt16();
-        var rating = reader.ReadByte() / 10d;
-        var votes = reader.ReadInt32();
-        var genres = reader.ReadUInt32();
-        var title = reader.ReadString();
-        var original = reader.ReadString();
-        return new(number, (kind & 1) != 0, title, original.Length > 0 ? original : title, year == 0 ? null : year, rating, votes,
-            GenreNames.Where((_, i) => (genres & 1u << i) != 0).ToArray()) { Cinema = (kind & 2) != 0 };
+        var toRead = (int)Math.Min(MaxRecord, end - position);
+        var bytes = ArrayPool<byte>.Shared.Rent(toRead);
+        try
+        {
+            var length = RandomAccess.Read(file.SafeFileHandle, bytes.AsSpan(0, toRead), position);
+            using var reader = new BinaryReader(new MemoryStream(bytes, 0, length, writable: false), Encoding.UTF8);
+            var number = reader.ReadInt32();
+            var kind = reader.ReadByte();
+            var year = reader.ReadUInt16();
+            var rating = reader.ReadByte() / 10d;
+            var votes = reader.ReadInt32();
+            var genres = reader.ReadUInt32();
+            var title = reader.ReadString();
+            var original = reader.ReadString();
+            return new(number, (kind & 1) != 0, title, original.Length > 0 ? original : title, year == 0 ? null : year, rating, votes,
+                GenreNames.Where((_, i) => (genres & 1u << i) != 0).ToArray()) { Cinema = (kind & 2) != 0 };
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(bytes);
+        }
     }
 
     private static ulong Hash(string key)
@@ -201,8 +210,10 @@ internal sealed class ImdbIndex : IDisposable
         var titles = 0;
         var series = new HashSet<int>();
         using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16);
-        using var writer = new BinaryWriter(file, Encoding.UTF8);
-        writer.Write(new byte[HeaderSize]);
+        file.Write(new byte[HeaderSize]);
+        var writePos = (long)HeaderSize;
+        using var record = new MemoryStream(256);
+        using var recWriter = new BinaryWriter(record, Encoding.UTF8, leaveOpen: true);
         for (var row = 0; basics.ReadLine() is { } line; row++)
         {
             if ((row & 0xFFFF) == 0) cancel.ThrowIfCancellationRequested();
@@ -211,16 +222,20 @@ internal sealed class ImdbIndex : IDisposable
             string title = parts[2], original = parts[3] == title || parts[3] == "\\N" ? "" : parts[3];
             var key = MediaTitle.Key(title);
             if (key.Length == 0 || title.Length > 500 || original.Length > 500) continue;
-            writer.Flush();
-            var position = checked((uint)file.Position);
-            writer.Write(id);
-            writer.Write(kind);
-            writer.Write(ushort.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out var year) ? year : (ushort)0);
-            writer.Write(rated.Rating);
-            writer.Write(rated.Votes);
-            writer.Write(parts[8].Split(',').Aggregate(0u, (all, name) => all | genres.GetValueOrDefault(name)));
-            writer.Write(title);
-            writer.Write(original);
+            var position = checked((uint)writePos);
+            record.SetLength(0);
+            recWriter.Write(id);
+            recWriter.Write(kind);
+            recWriter.Write(ushort.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out var year) ? year : (ushort)0);
+            recWriter.Write(rated.Rating);
+            recWriter.Write(rated.Votes);
+            recWriter.Write(parts[8].Split(',').Aggregate(0u, (all, name) => all | genres.GetValueOrDefault(name)));
+            recWriter.Write(title);
+            recWriter.Write(original);
+            recWriter.Flush();
+            var len = (int)record.Length;
+            file.Write(record.GetBuffer(), 0, len);
+            writePos += len;
             var hash = Hash(key);
             keys.Add((hash, position));
             if (original.Length > 0 && MediaTitle.Key(original) is { Length: > 0 } other && Hash(other) is var second && second != hash) keys.Add((second, position));
@@ -229,8 +244,8 @@ internal sealed class ImdbIndex : IDisposable
         }
         if (titles == 0) throw new InvalidDataException("The IMDb data has no titles.");
         keys.Sort();
-        writer.Flush();
-        var start = file.Position;
+        using var writer = new BinaryWriter(file, Encoding.UTF8, leaveOpen: true);
+        var start = writePos;
         foreach (var (hash, position) in keys) { writer.Write(hash); writer.Write(position); }
         if (episodes != null)
         {
@@ -243,6 +258,7 @@ internal sealed class ImdbIndex : IDisposable
         writer.Write(titles);
         writer.Write(keys.Count);
         writer.Write(start);
+        writer.Flush();
         return titles;
     }
 
