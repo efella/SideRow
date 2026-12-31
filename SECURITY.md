@@ -57,3 +57,5 @@ sha256sum SideRow-1.1.0-linux-x64.AppImage
 ```
 
 Do not run any file whose digest does not match `SHA256SUMS`.
+
+On Windows, the [Microsoft Store version](https://apps.microsoft.com/detail/9NJG9SM37NQ9) is signed by Microsoft, installs without a SmartScreen warning and updates automatically.

@@ -119,7 +119,8 @@ Local state paths:
 
 - **GitHub Releases:** Windows x64 Inno Setup installer (`SideRow-1.1.0-win-x64-Setup.exe`), Windows x64 portable ZIP (`SideRow-1.1.0-win-x64.zip`), macOS arm64 DMG (`SideRow-1.1.0-macos-arm64.dmg`), macOS arm64 ZIP (`SideRow-1.1.0-macos-arm64.zip`), and Linux x64 AppImage (`SideRow-1.1.0-linux-x64.AppImage`), plus `SHA256SUMS`. Non-Store builds check GitHub Releases at most once every 12 hours unless disabled.
 - **Homebrew:** `brew install --cask efella/tap/siderow` installs the macOS DMG.
-- **winget and Microsoft Store:** In review, not available yet. The Store package is an MSIX. Store builds skip GitHub update checks and display that updates are managed by Microsoft Store.
+- **Microsoft Store:** [SideRow for Windows x64](https://apps.microsoft.com/detail/9NJG9SM37NQ9). The package is an MSIX. Store builds skip GitHub update checks and display that updates are managed by Microsoft Store.
+- **winget:** In review, not available yet.
 - **Licensing:** SideRow's own code is MIT licensed. LibVLC and LibVLCSharp are dynamically loaded under LGPL 2.1+. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for component notices and replacement details.
 
 ## Primary references

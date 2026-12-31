@@ -22,7 +22,7 @@ Nobody is sharing their screen. Each computer plays the original file, so your f
 
 | Your computer | Get SideRow 1.1.0 |
 | --- | --- |
-| Windows, 64-bit | [Installer](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64-Setup.exe) or [portable ZIP](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64.zip) |
+| Windows, 64-bit | [Microsoft Store](https://apps.microsoft.com/detail/9NJG9SM37NQ9), [installer](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64-Setup.exe) or [portable ZIP](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-win-x64.zip) |
 | Mac with an Apple chip (M1 or newer) | [Disk image](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-macos-arm64.dmg) or [ZIP](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-macos-arm64.zip) |
 | Linux, 64-bit | [AppImage](https://github.com/efella/SideRow/releases/download/v1.1.0/SideRow-1.1.0-linux-x64.AppImage) (install VLC first) |
 
@@ -32,9 +32,11 @@ On a Mac you can also use Homebrew:
 brew install --cask efella/tap/siderow
 ```
 
-winget and Microsoft Store versions are in review and not available yet.
+A winget version is in review and not available yet.
 
-**Your computer will probably show a warning the first time.** The downloads aren't signed with a paid certificate. On Windows, choose **More info**, then **Run anyway**. On a Mac, choose **Done**, then open **System Settings → Privacy & Security** and choose **Open Anyway**. The [installation page](https://github.com/efella/SideRow/wiki/Installation-and-Updates) covers checking your download, the Linux setup and updates.
+**Your computer will probably show a warning the first time.** The GitHub downloads aren't signed with a paid certificate. On Windows, choose **More info**, then **Run anyway**. On a Mac, choose **Done**, then open **System Settings → Privacy & Security** and choose **Open Anyway**. The [installation page](https://github.com/efella/SideRow/wiki/Installation-and-Updates) covers checking your download, the Linux setup and updates.
+
+On Windows, the Microsoft Store version installs without this warning and updates automatically.
 
 ## How a movie night works
 
