@@ -70,7 +70,7 @@ Comment=Watch local videos and streams in sync with direct peer-to-peer rooms
 Exec=SideRow.Desktop %U
 Icon=siderow
 Categories=AudioVideo;Video;Player;
-MimeType=video/x-matroska;video/mp4;video/webm;video/quicktime;video/x-msvideo;video/mp2t;
+MimeType=video/x-matroska;video/mp4;video/webm;video/quicktime;video/x-msvideo;video/mp2t;x-scheme-handler/siderow;
 Terminal=false
 StartupWMClass=SideRow.Desktop
 DESKTOP

@@ -100,6 +100,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleGetInfoString</key><string>SideRow $version</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>CFBundleURLTypes</key>
+<array><dict>
+<key>CFBundleURLName</key><string>com.efella.siderow.url</string>
+<key>CFBundleURLSchemes</key><array><string>siderow</string></array>
+</dict></array>
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
