@@ -1050,6 +1050,7 @@ impl Bulk {
             finish: bool,
         }
         let mut sent = HashSet::new();
+        let mut open_source: Option<(PathBuf, Arc<std::fs::File>)> = None;
         loop {
             let ask: Ask = parse(&receive_block(a, recv, 1024).await?)?;
             a.alive()?;
@@ -1105,7 +1106,23 @@ impl Bulk {
                 (s.paths.get(f).cloned().ok_or(BAD_METADATA)?, file)
             };
             self.wait_paused(j, a).await?;
-            let data = on_disk(move || storage::read_source_chunk(&path, &file, i)).await?;
+            let cached = open_source
+                .as_ref()
+                .filter(|(p, _)| *p == path)
+                .map(|(_, h)| Arc::clone(h));
+            let read_path = path.clone();
+            let (handle, data) = on_disk(move || {
+                let handle = match cached {
+                    Some(h) => h,
+                    None => Arc::new(std::fs::File::open(&read_path)?),
+                };
+                let data = storage::read_source_chunk_from(&handle, &file, i)?;
+                Ok((handle, data))
+            })
+            .await?;
+            if open_source.as_ref().is_none_or(|(p, _)| *p != path) {
+                open_source = Some((path, handle));
+            }
             let mut offset = 0;
             for block in data.chunks(SLICE) {
                 self.wait_paused(j, a).await?;

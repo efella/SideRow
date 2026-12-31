@@ -224,14 +224,19 @@ pub fn prepare_subtitle(path: &Path, name: Option<&String>, progress: Progress) 
     Ok(manifest)
 }
 
-/// Reads one chunk of a file being uploaded, refusing it if the source no longer matches.
-pub fn read_source_chunk(path: &Path, file: &FileEntry, i: usize) -> Res<Vec<u8>> {
+/// Reads one chunk from an already-open source handle, refusing it if the source no longer matches.
+pub fn read_source_chunk_from(handle: &File, file: &FileEntry, i: usize) -> Res<Vec<u8>> {
     const CHANGED: &str = "Source changed";
-    let handle = File::open(path)?;
     check(handle.metadata()?.len() == file.size, CHANGED)?;
-    let data = disk::read_at(&handle, i as u64 * CHUNK, file.chunk_size(i) as usize)?;
+    let data = disk::read_at(handle, i as u64 * CHUNK, file.chunk_size(i) as usize)?;
     check(disk::sha_hex(&data) == file.chunks()[i], CHANGED)?;
     Ok(data)
+}
+
+/// Reads one chunk of a file being uploaded, refusing it if the source no longer matches.
+pub fn read_source_chunk(path: &Path, file: &FileEntry, i: usize) -> Res<Vec<u8>> {
+    let handle = File::open(path)?;
+    read_source_chunk_from(&handle, file, i)
 }
 
 pub fn hash_file(file: &File, size: u64, stop: &Stop) -> Res<String> {
