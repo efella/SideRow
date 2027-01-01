@@ -61,7 +61,7 @@ A connection often starts on a relay and changes to direct within a few seconds.
 - **Room chat and quick pings:** Press `Enter` during playback to open the chat input bar above the controls, or use **Room chat** inside **Room & Transfer**. Quick pings (`Wait`, `Ready`, `Haha`, `Nice`) send a one-click note to the room. Turn the overlay feed on or off in **Preferences → Rooms** or from the command palette.
 - **Ready check:** In a room with at least one guest, the host can click **Ready check** in **Room & Transfer** (or the command palette). Guests get a **Ready / Not yet** prompt. The check times out after 35 seconds and cancels automatically if the host starts playback.
 - **Direct subtitle sharing:** Any viewer in a room can click **Share subtitle** (or use **Subtitles → Share subtitle to room** / **Share subtitle file…**) to send an `.srt`, `.ass`, `.ssa`, or `.vtt` file up to 25 MiB over `siderow/files/1`. Guests validate and auto-load the received subtitle; in group rooms, the host relays it to the rest of the room.
-- **Discord Rich Presence:** Under **Preferences → Rooms → Discord**, choose **Off**, **Activity only (hide title)** (default), or **Full (show title and episode)**. With **Allow Discord room invites** enabled, hosts publish compact binary `SR1-` invites (up to 128 characters) via Discord `secrets.join` and auto-renew them before expiry. Direct P2P reveals your IP address to accepted peers, so avoid posting invites in public servers.
+- **Discord Rich Presence:** Under **Preferences → Rooms → Discord**, choose **Off**, **Activity only (hide title)** (default), or **Full (show title and episode)**. With **Allow Discord room invites** enabled, hosts publish compact binary `SR1-` invites (up to 128 characters) via Discord `secrets.join` and auto-renew them before expiry. When you accept an invite in Discord, SideRow asks before it joins, and says so if you'd leave a room. Direct P2P reveals your IP address to accepted peers, so avoid posting invites in public servers.
 
 ## Sending and receiving files
 
@@ -101,7 +101,7 @@ Export your data on the Letterboxd website under **Settings → Data**, then cho
 
 `Ctrl+U` (`⌘U` on macOS) opens a direct video link or a public video page. Pages need yt-dlp, which SideRow offers to download the first time. Many YouTube videos also need a JavaScript runtime: SideRow uses Deno, Node.js 22 or newer, or QuickJS if you have one, and can download QuickJS. **Preferences → Tools** installs and updates both and sets the highest quality, 1080p at first. Videos behind a login, payment or copy protection do not open.
 
-In a room, everyone's computer opens the same page address, so each person needs yt-dlp. When someone's video has to load, the room waits and goes on by itself. If the site stops serving the video in the middle, SideRow asks it for a new address and continues from the same time.
+In a room, everyone's computer opens the same page address, so each person needs yt-dlp. The first time someone else opens an address from a site, SideRow shows you the site and the address and waits for you to click **Play**. It remembers the answer for that site until you leave the room. If you click **Cancel**, you stay in the room without the video, and **Room & Transfer** has a button to open it later. When someone's video has to load, the room waits and goes on by itself. If the site stops serving the video in the middle, SideRow asks it for a new address and continues from the same time.
 
 ## Early Start
 
