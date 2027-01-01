@@ -68,7 +68,10 @@ fn a_connection_that_starts_on_the_relay_reports_the_moment_it_turns_direct() {
     use siderow_peer::paths::{watch, Route};
     let relay = Relay::start();
     let url: RelayUrl = relay.url.parse().unwrap();
-    let seen = tokio::runtime::Runtime::new().unwrap().block_on(async {
+    // One thread for both endpoints and the test. iroh starts looking for a direct path during the
+    // handshake, and with more threads it can find one before the test starts to watch.
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runtime.block_on(async {
         let bind = || {
             Endpoint::builder(presets::Minimal)
                 .relay_mode(RelayMode::custom([url.clone()]))
@@ -79,16 +82,28 @@ fn a_connection_that_starts_on_the_relay_reports_the_moment_it_turns_direct() {
         a.online().await;
         // Only the relay is known, so the first packets have to go through it.
         let address = EndpointAddr::new(a.id()).with_relay_url(url.clone());
-        let (near, far) = tokio::join!(b.connect(address, b"test"), async {
-            a.accept().await.unwrap().accept().unwrap().await
+        tokio::spawn(async move {
+            let far = a.accept().await.unwrap().accept().unwrap().await.unwrap();
+            far.closed().await;
         });
-        let (near, _far) = (near.unwrap(), far.unwrap());
-        let seen = std::sync::Mutex::new(Vec::new());
-        let changes = watch(near.clone(), |route| seen.lock().unwrap().push(route));
-        let _ = tokio::time::timeout(Duration::from_secs(4), changes).await;
+        let (report, mut reports) = tokio::sync::mpsc::unbounded_channel();
+        let mut next = async |seconds| {
+            tokio::time::timeout(Duration::from_secs(seconds), reports.recv()).await
+        };
+        let near = b.connect(address, b"test").await.unwrap();
+        // No other `await` may come before this one: it would let iroh go on unwatched.
+        tokio::select! {
+            biased;
+            () = watch(near.clone(), |route| report.send(route).unwrap()) => panic!("disconnected"),
+            () = async {
+                assert_eq!(next(20).await.expect("no first route"), Some(Route::Relay));
+                assert_eq!(next(20).await.expect("it stayed on the relay"), Some(Route::Direct));
+                // The relay stays open as a backup, and must not change the answer again.
+                let third = next(4).await;
+                assert!(third.is_err(), "the route changed again: {third:?}");
+            } => {}
+        }
         let relayed = near.paths().iter().filter(|p| p.is_relay()).count();
         assert_eq!(relayed, 1, "the relay path is still open");
-        seen.into_inner().unwrap()
     });
-    assert_eq!(seen, [Route::Relay, Route::Direct]);
 }
