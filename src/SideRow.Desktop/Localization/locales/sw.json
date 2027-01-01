@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Kuna mtu anakutumia manukuu",
     "transfer.stoppedResume": "Imesimamishwa. Chagua folda hiihii wakati ujao ili uendelee.",
     "transfer.stopped": "Imesimamishwa",
+    "transfer.noSpace": "Hakuna nafasi ya kutosha kwenye diski hii. Ongeza nafasi au chagua folda nyingine.",
+    "transfer.fat32": "Diski hii inatumia FAT32, ambayo haiwezi kuhifadhi faili ya 4 GiB au zaidi. Chagua folda kwenye diski nyingine.",
     "transfer.noRecipients": "Hakuna mtu chumbani anayeweza kupokea faili hii kwa sasa.",
     "transfer.finishFirst": "Jiunge na chumba na usubiri uhamisho wa sasa ukamilike kwanza.",
     "transfer.connectFirst": "Jiunge na chumba na ufungue video unayotaka kutuma.",

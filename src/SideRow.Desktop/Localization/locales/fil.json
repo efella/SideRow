@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "May nagpapadala sa iyo ng subtitle",
     "transfer.stoppedResume": "Itinigil. Piliin ang parehong folder sa susunod para maituloy.",
     "transfer.stopped": "Itinigil",
+    "transfer.noSpace": "Kulang ang libreng espasyo sa drive na ito. Magbakante ng espasyo o pumili ng ibang folder.",
+    "transfer.fat32": "Gumagamit ng FAT32 ang drive na ito, na hindi kayang maglaman ng file na 4 GiB o higit pa. Pumili ng folder sa ibang drive.",
     "transfer.noRecipients": "Walang sinuman sa room ang makakatanggap ng file na ito ngayon.",
     "transfer.finishFirst": "Sumali muna sa room at hintaying matapos ang kasalukuyang transfer.",
     "transfer.connectFirst": "Sumali sa room at buksan ang video na gusto mong ipadala.",

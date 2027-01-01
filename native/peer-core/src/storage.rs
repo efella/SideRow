@@ -29,6 +29,8 @@ pub const MAX_SUBTITLE_SHARE: u64 = 25 * 1024 * 1024;
 pub const MARKER_FILE: &str = ".siderow-library.json";
 const MARKER_CONTENT: &[u8] = b"{\"app\":\"SideRow\",\"version\":1}\n";
 const GIB: u64 = 1024 * 1024 * 1024;
+/// A file on a FAT drive has to be smaller than this.
+const FAT_LIMIT: u64 = 4 * GIB;
 const MIB: u64 = 1024 * 1024;
 
 /// Set when the transfer that a long file operation belongs to has been stopped.
@@ -315,6 +317,18 @@ fn require_space(folder: &Path, bytes: u64) -> Res<()> {
     check(fs4::available_space(folder)? >= bytes, "Insufficient disk space")
 }
 
+fn fits(size: u64, is_fat: Option<bool>) -> Res<()> {
+    check(
+        size < FAT_LIMIT || is_fat != Some(true),
+        "This drive is formatted as FAT32, which can't hold files of 4 GiB or more",
+    )
+}
+
+/// Fails when a file is too large for the drive. A drive that can't be identified passes.
+pub fn require_fit(folder: &Path, size: u64) -> Res<()> {
+    fits(size, if size < FAT_LIMIT { None } else { disk::is_fat(folder) })
+}
+
 /// Local copies found before a download, by kind and hash, so they are not fetched again.
 pub type Reuse = HashMap<(Kind, String), PathBuf>;
 
@@ -369,6 +383,7 @@ impl Entry {
         check(size <= file.size, "Unexpected partial file size")?;
         let mut journal = None;
         if !done {
+            disk::set_sparse(&data, true);
             let handle = disk::open_private(&journal_path)?;
             let known = handle.metadata()?.len().min(count as u64) as usize;
             present[..known].copy_from_slice(&disk::read_at(&handle, 0, known)?);
@@ -450,6 +465,10 @@ impl Entry {
     fn publish(&self, stop: &Stop) -> Res<()> {
         if self.done.load(SeqCst) {
             return Ok(());
+        }
+        // Every chunk is there, so the finished file is an ordinary one again.
+        if let Some(data) = &self.handles().data {
+            disk::set_sparse(data, false);
         }
         self.close();
         stop.check()?;
@@ -598,6 +617,9 @@ impl Store {
                 let safe = existing.is_some_and(|e| e.is_file && e.links == 1);
                 check(safe && disk::is_real(&dest)?, "Unsafe reused file")?;
             }
+            if existing.is_none() {
+                require_fit(&folder, file.size)?;
+            }
             let (entry, missing) = Entry::open(file, dest, dir, part, existing, stop)?;
             remaining += missing;
             entries.push(Some(entry));
@@ -714,5 +736,18 @@ impl Store {
 impl Drop for Store {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_known_fat_drive_refuses_a_large_file() {
+        assert!(fits(4 * GIB, Some(true)).is_err());
+        assert!(fits(4 * GIB - 1, Some(true)).is_ok());
+        assert!(fits(60 * GIB, Some(false)).is_ok());
+        assert!(fits(60 * GIB, None).is_ok(), "an unknown drive gets the benefit of the doubt");
     }
 }

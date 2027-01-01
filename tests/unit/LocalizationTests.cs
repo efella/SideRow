@@ -76,7 +76,7 @@ public partial class LocalizationTests
     public void The_room_engine_says_nothing_the_app_cannot_translate()
     {
         var engine = Path.Combine(AppSource.Folder, "../../native/peer-core/src");
-        var said = string.Concat(new[] { "bulk.rs", "room.rs", "engine.rs" }.Select(file => File.ReadAllText(Path.Combine(engine, file))));
+        var said = string.Concat(new[] { "bulk.rs", "room.rs", "engine.rs", "storage.rs", "disk.rs" }.Select(file => File.ReadAllText(Path.Combine(engine, file))));
         Assert.All(EngineText.Keys.Keys, text => Assert.Contains($"\"{text}\"", said));
     }
 

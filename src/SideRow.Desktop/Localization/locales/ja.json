@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "字幕が送られてきています",
     "transfer.stoppedResume": "停止しました。次回同じフォルダを選ぶと、続きから再開できます。",
     "transfer.stopped": "停止しました",
+    "transfer.noSpace": "このドライブの空き容量が足りません。空きを増やすか、別のフォルダーを選んでください。",
+    "transfer.fat32": "このドライブは FAT32 形式のため、4 GiB 以上のファイルを保存できません。別のドライブのフォルダーを選んでください。",
     "transfer.noRecipients": "現在、このファイルを受信できる人がルームにいません。",
     "transfer.finishFirst": "ルームに参加し、現在の転送が終わるまでお待ちください。",
     "transfer.connectFirst": "ルームに参加し、送信する動画を開いてください。",

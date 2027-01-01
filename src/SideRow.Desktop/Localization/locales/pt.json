@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Alguém está enviando uma legenda para você",
     "transfer.stoppedResume": "Interrompido. Escolha a mesma pasta na próxima vez para continuar.",
     "transfer.stopped": "Interrompido",
+    "transfer.noSpace": "Não há espaço livre suficiente nesta unidade. Libere espaço ou escolha outra pasta.",
+    "transfer.fat32": "Esta unidade usa FAT32, que não aceita arquivos de 4 GiB ou mais. Escolha uma pasta em outra unidade.",
     "transfer.noRecipients": "Ninguém na sala pode receber este arquivo agora.",
     "transfer.finishFirst": "Entre em uma sala e espere a transferência atual terminar.",
     "transfer.connectFirst": "Entre em uma sala e abra o vídeo que você quer enviar.",

@@ -1434,6 +1434,7 @@ impl Bulk {
 
         let count = m.season.len();
         let sequence: Vec<usize> = (0..count).map(|i| (m.start + i) % count).collect();
+        let largest = m.season.iter().map(|e| e.files[0].size).max().unwrap_or(0);
         let groups: Vec<Manifest> = m
             .season
             .iter()
@@ -1450,8 +1451,10 @@ impl Bulk {
         let (root, reuse) = {
             let (directory, stop) = (directory.clone(), a.stop.clone());
             on_disk(move || {
+                let root = storage::managed_root(&directory)?;
+                storage::require_fit(&root, largest)?;
                 let reuse = season::index_local(&directory, &companions, &stop)?;
-                Ok((storage::managed_root(&directory)?, Arc::new(reuse)))
+                Ok((root, Arc::new(reuse)))
             })
             .await?
         };
