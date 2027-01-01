@@ -43,4 +43,24 @@ public class RoomSiteTests
         sites.Forget();
         Assert.False(sites.Allowed(a) || sites.Declined(b));
     }
+
+    private static readonly string Film = new('A', 64), Next = new('B', 64);
+
+    [Fact]
+    public void A_no_is_about_one_video()
+    {
+        Assert.Equal(Film, StayOut.Hash(StayOut.Action(Film)));
+        Assert.NotEqual(Next, StayOut.Hash(StayOut.Action(Film)));
+        Assert.Equal("", StayOut.Action(""));
+        foreach (var other in new[] { null, "", "play", "declined:", "declined:short", "declined:" + Film + "A", "DECLINED:" + Film })
+            Assert.Equal("", StayOut.Hash(other));
+    }
+
+    [Theory]
+    // One letter per guest: m has the video, a doesn't have it yet, l came later and doesn't have it yet, n said no.
+    [InlineData("mm", true), InlineData("ma", false), InlineData("ml", true), InlineData("l", false)]
+    [InlineData("mmn", true), InlineData("man", false), InlineData("mln", true), InlineData("nl", false)]
+    [InlineData("n", true), InlineData("nn", true), InlineData("na", false), InlineData("", false)]
+    public void The_room_waits_for_everyone_but_those_who_said_no(string guests, bool plays) =>
+        Assert.Equal(plays, StayOut.CanPlay([.. guests.Select(g => (g != 'l', g == 'm', g == 'n'))]));
 }

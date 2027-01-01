@@ -20,6 +20,8 @@ public partial class MainWindow
         public bool Gone, Kicked;
         // A late joiner participates in playback gating only after matching.
         public bool Admitted, Buffering;
+        // The video this guest chose not to open.
+        public string Declined="";
         public int Offset;
     }
     readonly Dictionary<string,Guest> guests=[];
@@ -28,7 +30,9 @@ public partial class MainWindow
     bool hostOnly;
     bool Group=>members.Length>2;
     bool CanControl=>host || !hostOnly;
-    string ReadySummary=>T("room.readySummary",("ready",members.Count(x=>x.Ready)),("total",members.Length))+(members.All(x=>x.Ready)?" ✓":"");
+    /// <summary>Everyone who watches. Someone who stays without the video isn't missing.</summary>
+    Member[] Watching=>members.Where(x=>x.MatchTier!=StayOut.Tier).ToArray();
+    string ReadySummary=>T("room.readySummary",("ready",Watching.Count(x=>x.Ready)),("total",Watching.Length))+(Watching.All(x=>x.Ready)?" ✓":"");
     void Decide(string op)
     {
         if(approvalId=="") return;
@@ -64,12 +68,12 @@ public partial class MainWindow
         RefreshPlaylistUi();
     }
     void ShowPermissions()=>PermissionsText.Text=T(host || !hostOnly?"room.everyoneCanControl":"room.hostOnlyNotice");
-    static string TierName(string tier)=>T(tier switch {"Exact Match"=>"room.exactMatch","Compatible"=>"room.compatible","Mismatch"=>"room.mismatch",_=>"room.waiting"});
+    static string TierName(string tier)=>T(tier switch {"Exact Match"=>"room.exactMatch","Compatible"=>"room.compatible","Mismatch"=>"room.mismatch",StayOut.Tier=>"room.withoutVideo",_=>"room.waiting"});
     static IBrush TierBrush(string tier)=>tier switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,"Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
     readonly Dictionary<string,MemberRow> memberRows=[];
     void RenderMembers()
     {
-        var everyone=members.Length>0 && members.All(x=>x.Ready);
+        var everyone=members.Length>0 && Watching.All(x=>x.Ready);
         ReadyPillText.Text=ReadySummary;
         ReadyPillText.Foreground=everyone?Brush.Parse("#8FDCB0"):Brush.Parse("#C6CAD1");
         ReadyPill.Background=Brush.Parse(everyone?"#1F3A2B":"#2C2C32");
@@ -144,6 +148,17 @@ public partial class MainWindow
         ? Duration > 0 && g.Media is { Duration: > 0 }
         : identity.Length==64 && Duration>0 && g.Media is {Hash.Length:64,Duration:>0} m &&
           (Tier(g) is "Exact Match" or "Compatible" || localOverride && m.Override && m.Target==identity);
+    bool StaysOut(Guest g)=>g.Declined!="" && g.Declined==identity && !Matched(g);
+    /// <summary>Kept while the guest loads the video after all, so the others go on watching until it matches.</summary>
+    void NoteDeclined(string id,Guest g,string hash)
+    {
+        var before=StaysOut(g);
+        if(hash!="") g.Declined=hash;
+        else if(g.Declined!=identity || Matched(g)) g.Declined="";
+        if(before || !StaysOut(g)) return;
+        nextBeat=0;
+        Notice(T("room.memberWithoutVideo",("name",members.FirstOrDefault(m=>m.PeerId==id)?.Name??T("room.guest"))));
+    }
     bool HasEpisode(Guest guest,int i)
     {
         if(guest.Media is not Frame m) return false;
@@ -164,7 +179,7 @@ public partial class MainWindow
             if(g.Gone) continue;
             var matched=Matched(g);
             if(matched) g.Admitted=true;
-            stats[id]=new {ready=matched,matchTier=Tier(g),rttMs=g.Clock.Ping,offsetMs=g.Offset,
+            stats[id]=new {ready=matched,matchTier=StaysOut(g)?StayOut.Tier:Tier(g),rttMs=g.Clock.Ping,offsetMs=g.Offset,
                 available=string.Concat(Enumerable.Range(0,Math.Min(128,queue.Length)).Select(i=>HasEpisode(g,i)?'1':'0'))};
         }
         peer?.Send(new {op="stats",stats});
@@ -202,6 +217,7 @@ public partial class MainWindow
         if(f.Available=="-") f=f with {Available=g.Media?.Available??""};
         if(f.Hash!=g.Media?.Hash) g.Offset=0;
         g.Media=f;
+        NoteDeclined(f.FromId,g,StayOut.Hash(f.Action));
         if(Matched(g)) g.Admitted=true;
         return guests.Keys.First()==f.FromId;
     }

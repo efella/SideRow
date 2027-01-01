@@ -11,6 +11,13 @@ public partial class MainWindow
     /// <summary>The address that the room plays and this person hasn't agreed to, with what opens it.</summary>
     private (WebSite Site, Action Open)? waitingSite;
 
+    /// <summary>
+    /// This person said no, or another question took the place of this one. Nobody waits for them then. While the
+    /// question is open, the room does wait.
+    /// </summary>
+    private bool StaysOutOfSite => waitingSite is { } waiting &&
+        (roomSites.Declined(waiting.Site) || confirmations.Current?.Key.StartsWith(SiteQuestion, StringComparison.Ordinal) != true);
+
     private void SetupRoomSites() => OpenRoomSite.Click += (_, _) => { AskAboutSite(); RestoreFocus(); };
 
     /// <summary>
@@ -35,7 +42,7 @@ public partial class MainWindow
         if (waitingSite is not { } waiting) return;
         var (site, open) = waiting;
         confirmations.Ask(new(SiteQuestion + site.Address,
-            () => new(T("confirm.openTitle", ("site", site.Name)), T("confirm.openBody"), T("confirm.play"), Site: site),
+            () => new(T("confirm.openTitle", ("site", site.Name)), T("confirm.openBody") + (peer != null ? "\n\n" + T("confirm.openCancel", ("cancel", T("app.cancel")), ("panel", T("player.tabRoomTransfer"))) : ""), T("confirm.play"), Site: site),
             () =>
             {
                 roomSites.Remember(site, true);
@@ -65,6 +72,8 @@ public partial class MainWindow
 
     private void RefreshWaitingSite()
     {
+        // The host hears about a change at once.
+        nextBeat = 0;
         OpenRoomSite.IsVisible = waitingSite != null;
         OpenRoomSite.Content = waitingSite is { } waiting ? T("room.openFromSite", ("site", waiting.Site.Name)) : "";
     }

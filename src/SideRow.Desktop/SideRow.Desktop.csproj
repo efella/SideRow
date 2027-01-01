@@ -45,7 +45,7 @@
     <Compile Include="../../tests/PlaybackSmoke.cs;../../tests/ConfirmSmoke.cs;../../tests/PolishChecks.cs;../../tests/UpdateChecks.cs" Condition="'$(SmokeTest)' == 'true'" />
     <Compile Include="../../tests/EpisodeChecks.cs;../../tests/Pass2Checks.cs;../../tests/AssChecks.cs;../../tests/FingerprintChecks.cs;../../tests/FormatChecks.cs;../../tests/SubtitleCacheChecks.cs;../../tests/DiscordChecks.cs;../../tests/Phase1Checks.cs;../../tests/Phase2Checks.cs;../../tests/V1UpgradesChecks.cs;../../tests/UrlPlaybackChecks.cs;../../tests/PassAChecks.cs;../../tests/PassBChecks.cs;../../tests/LocalizationChecks.cs" Condition="'$(SmokeTest)' == 'true'" />
     <Compile Include="../../tests/mux/EmbedTransferSmoke.cs" Condition="'$(EmbedTest)' == 'true'" />
-    <Compile Include="../../tests/GroupSmoke.cs" Condition="'$(GroupTest)' == 'true'" />
+    <Compile Include="../../tests/GroupSmoke.cs;../../tests/GroupSiteSmoke.cs" Condition="'$(GroupTest)' == 'true'" />
     <Compile Include="../../tests/RoomSmoke.cs" Condition="'$(RoomTest)' == 'true'" />
     <Compile Include="../../tests/cross-machine/RemoteControl.cs" Condition="'$(RemoteTest)' == 'true'" />
     <Compile Include="../../tests/SeasonSmoke.cs" Condition="'$(SeasonTest)' == 'true'" />

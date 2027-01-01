@@ -54,6 +54,12 @@ public partial class MainWindow
                     StartRoom(false,true);
                 }
                 await wait(()=>members.Length==4 && running && player.IsPlaying && revision>0,"snapshot");
+                if(Environment.GetEnvironmentVariable("WT_TEST_SITES")=="1")
+                {
+                    await CheckGroupSites(me,file,log,wait);
+                    log("PASS");
+                    return;
+                }
                 await barrier("sync");
                 if(me=="Derya") Toggle();
                 await wait(()=>!running && !player.IsPlaying && ActionText.Text==(me=="Derya"?"You paused":"Derya paused"),"pause attribution");

@@ -38,7 +38,7 @@ public partial class MainWindow
     private QueueItem? Following => currentIndex>=0 && currentIndex+1<queue.Length ? queue[currentIndex+1] : null;
     private string NextKey => Following is {Available:true} item ? item.Hash : "";
     private bool CanAdvance => Following is {Available:true} && !cancelledNext &&
-        (peer==null || ready && BothReady && NextKey.Length==64 && (host?guests.Values.All(g=>g.Media?.NextKey==NextKey):remoteNext==NextKey) && !holding && !holdRequested);
+        (peer==null || ready && BothReady && NextKey.Length==64 && (host?guests.Values.All(g=>StaysOut(g) || g.Media?.NextKey==NextKey):remoteNext==NextKey) && !holding && !holdRequested);
 
     private void SetupSeason()
     {
@@ -208,7 +208,7 @@ public partial class MainWindow
     private void NextTick()
     {
         RefreshWaiting();
-        if(startAfter!="" && ready && BothReady && MatchKind=="Exact Match" && (identity==startAfter || Manifest==startAfter) && host)
+        if(startAfter!="" && ready && BothReady && (MatchKind=="Exact Match" || guests.Values.Any(StaysOut)) && (identity==startAfter || Manifest==startAfter) && host)
         {
             startAfter="";
             Intent("play");
@@ -231,7 +231,7 @@ public partial class MainWindow
             System.Text.RegularExpressions.Regex.IsMatch(chapter.Name,@"\b(credits|outro|ending)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         var show=atEnd || Duration>0 && (credits || remainingMs<=threshold) && (player.IsPlaying || NextCard.IsVisible);
         NextCard.IsVisible=show;
-        var auto=CanAdvance && (peer==null || (host?guests.Values.All(g=>g.Media?.Binge==true):remoteBinge)) && (atEnd || player.IsPlaying && (credits || Duration>threshold));
+        var auto=CanAdvance && (peer==null || (host?guests.Values.All(g=>StaysOut(g) || g.Media?.Binge==true):remoteBinge)) && (atEnd || player.IsPlaying && (credits || Duration>threshold));
         if(!show || !auto) countdown=0;
         if(!show) return;
         var info=Episode.Parse(next.Name);
