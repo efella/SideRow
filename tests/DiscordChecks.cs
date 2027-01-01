@@ -47,7 +47,7 @@ internal static class DiscordChecks
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private sealed class DuplexStream(Stream readFrom, Stream writeTo) : Stream
+    internal sealed class DuplexStream(Stream readFrom, Stream writeTo) : Stream
     {
         public override bool CanRead => true;
         public override bool CanSeek => false;
@@ -73,7 +73,7 @@ internal static class DiscordChecks
         }
     }
 
-    private static string EncodeFullInvite(string roomHex, string keyHex, long expiresMs, string? relay = null, string[]? addrs = null)
+    internal static string EncodeFullInvite(string roomHex, string keyHex, long expiresMs, string? relay = null, string[]? addrs = null)
     {
         var obj = new JsonObject
         {
@@ -358,32 +358,32 @@ internal static class DiscordChecks
             Require(act.LargeImage == "app_logo" && act.LargeText == "SideRow", "ActivityOnly large asset");
         }
 
-        // ActivityOnly series count variations
+        // ActivityOnly never names a season or an episode
         var hiddenMulti = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, secretPath, true, false, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 2, EpisodeCount: 12, SeasonNumber: 1, SeasonCount: 3))!;
-        Require(hiddenMulti.Details == "Watching a series" && hiddenMulti.State == "Season 1 of 3 · Episode 2 of 12",
+        Require(hiddenMulti.Details == "Watching a series" && hiddenMulti.State == "Playing",
             $"hiddenMulti got '{hiddenMulti.Details}' / '{hiddenMulti.State}'");
 
         var hiddenSingleSeason = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, secretPath, true, false, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 2, EpisodeCount: 12, SeasonNumber: 1, SeasonCount: 1))!;
-        Require(hiddenSingleSeason.Details == "Watching a series" && hiddenSingleSeason.State == "Season 1 · Episode 2 of 12",
+        Require(hiddenSingleSeason.Details == "Watching a series" && hiddenSingleSeason.State == "Playing",
             $"hiddenSingleSeason got '{hiddenSingleSeason.State}'");
 
         var hiddenEpOnly = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, "[SubsPlease] SecretAnime - 05 (1080p).mkv", false, true, false, false,
             30_000, 120_000, 1.0, false, false, "", 1, 8, false, null, 0, nowMs,
             EpisodeIndex: 5, EpisodeCount: 24, SeasonNumber: null, SeasonCount: null))!;
-        Require(hiddenEpOnly.Details == "Watching a series" && hiddenEpOnly.State == "Paused · Episode 5 of 24",
+        Require(hiddenEpOnly.Details == "Watching a series" && hiddenEpOnly.State == "Paused",
             $"hiddenEpOnly got '{hiddenEpOnly.State}'");
 
         var hiddenStandalone = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(
             DiscordPresenceMode.ActivityOnly, true, secretPath, true, false, false, false,
             30_000, 120_000, 1.0, true, false, roomHex, 2, 8, false, null, 0, nowMs))!;
-        Require(hiddenStandalone.Details == "Watching a series" && hiddenStandalone.State == "S03E09 · Watching together",
+        Require(hiddenStandalone.Details == "Watching a series" && hiddenStandalone.State == "Watching together",
             $"hiddenStandalone got '{hiddenStandalone.State}'");
 
         var hiddenMovie = DiscordMediaFormatter.BuildActivity(new DiscordPresenceSnapshot(

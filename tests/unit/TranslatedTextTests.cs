@@ -49,10 +49,22 @@ public class TranslatedTextTests
         In("tr", () =>
         {
             var status = Discord(DiscordPresenceMode.ActivityOnly, true, true, false, false, "Show.S03E09.mkv", 3);
-            Assert.Equal(("Dizi izliyor", "Sezon 3/5 · Bölüm 9/10", "Oynatılıyor"), (status.Details, status.State, status.SmallText));
+            Assert.Equal(("Dizi izliyor", "Oynatılıyor", "Oynatılıyor"), (status.Details, status.State, status.SmallText));
         });
-        Assert.Equal("Paused · Season 3 of 5 · Episode 9 of 10", Discord(DiscordPresenceMode.ActivityOnly, true, false, false, false, "Show.S03E09.mkv", 3).State);
+        Assert.Equal("Paused", Discord(DiscordPresenceMode.ActivityOnly, true, false, false, false, "Show.S03E09.mkv", 3).State);
     }
+
+    [Theory, MemberData(nameof(Codes))]
+    public void The_default_discord_status_has_no_season_or_episode_number(string code) => In(code, () =>
+    {
+        foreach (var playing in new[] { true, false })
+        foreach (var seasons in new[] { 3, (int?)null })
+        {
+            var status = Discord(DiscordPresenceMode.ActivityOnly, true, playing, false, true, "Show.S03E09.mkv", seasons);
+            Assert.DoesNotContain(string.Concat(status.Details, status.State, status.SmallText), char.IsDigit);
+            Assert.Contains("9", Discord(DiscordPresenceMode.Full, true, playing, false, true, "Show.S03E09.mkv", seasons).State);
+        }
+    });
 
     [Theory, MemberData(nameof(Codes))]
     public void Common_problems_are_described_in_the_language_of_the_app(string code) => In(code, () =>

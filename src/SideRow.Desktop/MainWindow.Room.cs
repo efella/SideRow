@@ -244,6 +244,8 @@ public partial class MainWindow
         securityAlertSeconds = 0;
         DirectCodeBox.Text = "";
         ClearDiscordRoomState();
+        // Before the rest of the cleanup, so Discord never shows a room that has closed.
+        NotifyDiscordPresence(immediate: true);
         link.Recover(); resync=false; route=""; routes=[];
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
