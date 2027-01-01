@@ -150,6 +150,7 @@ jobs:
           }
           ./tests/Run-RoomSmoke.ps1
           ./tests/Run-GroupSmoke.ps1
+          ./tests/Run-GroupSmoke.ps1 -Sites
           ./tests/Run-RoomSmoke.ps1 -Season
           ./tests/Run-RoomSmoke.ps1 -Embed
           foreach ($fixture in 'early.mp4','early.mov','early-tail.mp4','early.mkv') {
@@ -241,6 +242,7 @@ jobs:
           }
           ./tests/Run-RoomSmoke.ps1
           ./tests/Run-GroupSmoke.ps1
+          ./tests/Run-GroupSmoke.ps1 -Sites
           ./tests/Run-RoomSmoke.ps1 -Season
           ./tests/Run-RoomSmoke.ps1 -Embed
           foreach ($fixture in 'early.mp4','early.mov','early-tail.mp4','early.mkv') {

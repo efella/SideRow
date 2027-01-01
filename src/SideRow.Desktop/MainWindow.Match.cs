@@ -300,7 +300,8 @@ public partial class MainWindow
             QuickFingerprint:Quick,ManifestId:Manifest,Fps:fps,DisplayTitle:name[..Math.Min(120,name.Length)],
             EpisodeToken:Episode.Parse(MediaName).Token,Target:remoteHash,Override:localOverride,
             Offset:offsetMs,Package:queueId,Available:changed?availability:"-",Current:transfer.Current,
-            Percent:transfer.EpisodePercent,Binge:prefs.UpNext && !cancelledNext);
+            Percent:transfer.EpisodePercent,Binge:prefs.UpNext && !cancelledNext,
+            Action:!host && StaysOutOfSite ? StayOut.Action(remoteHash) : "");
     }
 
     private void ReceiveMedia(Frame f,bool promote=false)
@@ -308,11 +309,13 @@ public partial class MainWindow
         if(f.Hash.Length is not (0 or 64) || f.QuickFingerprint is not {Length:0 or 64} ||
             f.ManifestId is not {Length:0 or 64} || f.Fps is <0 or >1000 || f.DisplayTitle is not {Length:<=120}
             || f.EpisodeToken is not {Length:<=32} || f.Available is not {Length:<=8192} || f.Package is not {Length:<=64}) return;
+        // The room already plays without this guest, so their video can open without a stop.
+        var without=host && guests.TryGetValue(f.FromId,out var guest) && StaysOut(guest);
         if(host && !promote && !AcceptMedia(f)) return;
         bool changed=remoteHash!=f.Hash || remoteToken!=f.EpisodeToken;
         if(changed)
         {
-            if (ready && !promote && (!host || guests.Count <= 1))
+            if (ready && !promote && !without && (!host || guests.Count <= 1))
                 PauseRoom(finishCurrent: EpisodeFlow.ShouldFinishCurrent(host, Episode.Parse(MediaName).Number != null, player.IsPlaying));
             ClearComparison();
         }
@@ -372,7 +375,7 @@ public partial class MainWindow
             if(host) { Send(MediaFrame());Intent("sync"); }
             else Send(new("offset",Hash:identity,Target:remoteHash,Offset:offsetMs));
         }
-        var state=MatchKind;
+        var state=host ? guests.Values.FirstOrDefault() is {} first && StaysOut(first) ? StayOut.Tier : MatchKind : StaysOutOfSite ? StayOut.Tier : MatchKind;
         var connected=InRoom;
         ConnectionRow.IsVisible=connected;
         PeerMetrics.Text=T("room.metrics",("ping",ping),("drift",drift));
@@ -382,13 +385,14 @@ public partial class MainWindow
             "Exact Match"=>T("room.exactMatchTip"),
             "Compatible"=>T("room.compatibleTip"),
             "Mismatch"=>T("room.mismatchTip"),
+            StayOut.Tier=>T("room.withoutVideoTip"),
             _=>T("room.waitingVideosTip")
         });
         HashStatus.Foreground=state switch {"Exact Match"=>Brushes.MediumSeaGreen,"Compatible"=>Brushes.Goldenrod,
             "Mismatch"=>Brushes.IndianRed,_=>Brushes.Gray};
         MatchTools.IsVisible=connected && remoteHash!="";
         Comparison.Text=$"{remoteTitle}  ·  {Clock(remoteDuration,true)}  ·  {remoteFps:0.###} fps";
-        Comparison.IsVisible=state!="Exact Match" && !timelineOnly;
+        Comparison.IsVisible=state is not ("Exact Match" or StayOut.Tier) && !timelineOnly;
         var suppressMatch = TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly);
         LocateButton.IsVisible=!suppressMatch && !IsUrlPlayback && waitingSite==null && (matchingFile!="" || state=="Mismatch" || !loaded);
         LocateButton.Content=T(matchingFile!=""?"room.loadMatchingFile":"room.switchMatchingLocal");
@@ -400,7 +404,7 @@ public partial class MainWindow
         OffsetRow.IsVisible=TimelineSync.ShouldShowOffsetControls(host && Group,Group,state,offsetMs,manualOffsetExpanded);
         ResetOffset.IsEnabled=offsetMs!=0;
         SyncOffset.Text=$"{offsetMs/1000d:+0.0;-0.0;0.0} s";
-        CompareButton.IsVisible=ready && state!="Exact Match";
+        CompareButton.IsVisible=ready && state is not ("Exact Match" or StayOut.Tier);
         if(!ready && Stills.IsVisible) ClearStills();
     }
 

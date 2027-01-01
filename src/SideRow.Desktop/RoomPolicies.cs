@@ -37,6 +37,32 @@ internal static class UploadCapPresets
 
 }
 
+/// <summary>
+/// A guest who doesn't open the room's web address stays in the room, and nobody waits for them. The guest says so
+/// with every media message, together with the hash of the video it is about, so it ends when the host opens another.
+/// </summary>
+internal static class StayOut
+{
+    /// <summary>What the participants list gets in place of how well the guest's video matches.</summary>
+    public const string Tier = "Declined";
+
+    private const string Prefix = "declined:";
+
+    public static string Action(string hash) => hash.Length == 64 ? Prefix + hash : "";
+
+    /// <summary>The video that the guest stays out of, or an empty text. SideRow 1.1 never reads this field here.</summary>
+    public static string Hash(string? action) =>
+        action?.Length == Prefix.Length + 64 && action.StartsWith(Prefix, StringComparison.Ordinal) ? action[Prefix.Length..] : "";
+
+    /// <summary>The host can play. Someone who came later only counts once their video matches.</summary>
+    public static bool CanPlay(IReadOnlyCollection<(bool Admitted, bool Matched, bool StaysOut)> guests)
+    {
+        var watching = guests.Where(g => !g.StaysOut).ToArray();
+        if (watching.Length == 0) return guests.Count > 0;
+        return watching.Any(g => g.Matched) && watching.Where(g => g.Admitted).All(g => g.Matched);
+    }
+}
+
 internal static class TimelineOnlySyncPolicy
 {
     public static bool ShouldRequireHashMatch(bool timelineOnly) => !timelineOnly;

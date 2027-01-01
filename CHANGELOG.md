@@ -5,7 +5,7 @@ All notable changes to SideRow are documented in this file.
 ## [Unreleased]
 
 - SideRow asks before it joins a room from a Discord invite. Before, it joined at once if you weren't in a room. The question says that people in the room can see your IP address, and that you'll leave your current room if you are in one.
-- When someone else in a room opens a web address, SideRow asks you before your computer connects to the site. It asks once per site until you leave the room. If you say no, you stay in the room without the video.
+- When someone else in a room opens a web address, SideRow asks you before your computer connects to the site. It asks once per site until you leave the room. If you say no, you stay in the room without the video and the others can play without you. A host on 1.1 keeps waiting for you.
 - The default Discord status no longer shows season and episode numbers. **Full** still shows them.
 - Your Discord status stops showing the room as soon as you leave or close it.
 - Problems with the Discord connection are written to `logs/siderow.log` in SideRow's data folder. Before, they were dropped.

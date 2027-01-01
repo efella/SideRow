@@ -536,8 +536,8 @@ public partial class MainWindow
     {
         get
         {
-            var standard = host && guests.Count > 1
-                ? guests.Values.Any(Matched) && guests.Values.Where(g => g.Admitted).All(Matched)
+            var standard = host && (guests.Count > 1 || guests.Values.Any(StaysOut))
+                ? identity.Length == 64 && Duration > 0 && StayOut.CanPlay([.. guests.Values.Select(g => (g.Admitted, Matched(g), StaysOut(g)))])
                 : identity.Length == 64 && remoteHash.Length == 64 && Duration > 0 && remoteDuration > 0 &&
                   (MatchKind is "Exact Match" or "Compatible" || localOverride && remoteOverride);
             if (!timelineOnly) return standard;
@@ -617,9 +617,9 @@ public partial class MainWindow
         if (Reconnecting) RoomStatus.Text = Localization.Loc.Instance["room.reconnecting"];
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? T("room.hostMovedOn") :
-            !loaded && waitingSite is { } waiting ? T("room.siteNotOpen", ("site", waiting.Site.Name)) :
+            !ready && waitingSite is { } waiting ? T("room.siteNotOpen", ("site", waiting.Site.Name)) :
             !loaded ? T("room.openCopyOrTransfer") : hashFailed ? T("errors.fileVerificationFailed") :
-            identity == "" ? T("room.verifyingMovie") : remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? T("player.pausedWaiting") : T("room.waitingForRoomTransfer")) :
+            identity == "" ? T("room.verifyingMovie") : !ready && remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? T("player.pausedWaiting") : T("room.waitingForRoomTransfer")) :
             !ready ? (timelineOnly ? Localization.Loc.Instance["room.timelineOnlyWaiting"] : (Inspector.IsVisible?"":T("room.checkMediaMatch"))) :
             holding ? (running ? T("player.bufferingCancelHint") : T("player.pausedBuffering")) :
             preview!=null && !previewComplete ? T("player.earlyBuffer",("seconds",$"{bufferSeconds:0}")) :
