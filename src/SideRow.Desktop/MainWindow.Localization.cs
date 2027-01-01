@@ -68,6 +68,7 @@ public partial class MainWindow
         UpdateReadyCheckUi();
         RefreshDiscordBanner();
         ShowConfirmation(false);
+        RefreshWaitingSite();
         RefreshPlaylistUi();
         PopulateUploadCapCombo();
         RefreshDhtStatusText();

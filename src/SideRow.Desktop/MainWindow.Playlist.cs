@@ -271,6 +271,7 @@ public partial class MainWindow
                         DurationMs = m.DurationMs,
                         Size = m.Size,
                         Url = m.Url,
+                        FromOthers = isUrl,
                         IsMixedMedia = true
                     };
                 })];
@@ -340,6 +341,8 @@ public partial class MainWindow
                 DurationMs = meta.DurationMs,
                 Size = meta.Size,
                 Url = meta.Url,
+                // The id comes from the host, so it only counts together with the same address.
+                FromOthers = isUrl && !(existing is { FromOthers: false } && existing.Url == meta.Url),
                 IsMixedMedia = true,
                 Early = existing?.Early,
                 AdditionId = existing?.AdditionId ?? "",

@@ -16,6 +16,8 @@ public partial class MainWindow
         public long DurationMs { get; set; }
         public long Size { get; set; }
         public string Url { get; set; } = "";
+        /// <summary>Someone else in a room added this web address.</summary>
+        public bool FromOthers { get; set; }
         public bool IsMixedMedia { get; set; }
         public PreviewInfo? Early;
         public string AdditionId = "", AdditionManifest = "";
@@ -284,11 +286,19 @@ public partial class MainWindow
     {
         if (!string.IsNullOrEmpty(item.Url))
         {
-            ReleasePreview();
-            if (!host && peer != null) ForgetRemote();
-            if (play && peer == null) playOnLoad = true;
-            else if (play && host) startAfter = item.Hash;
-            _ = OpenUrlFromSourceAsync(item.Url, item.Name, item.DurationMs, broadcastRoom: peer != null && host);
+            if (!host && peer != null)
+            {
+                ReleasePreview();
+                ForgetRemote();
+            }
+            if (!item.FromOthers && WebSite.From(item.Url) is { } own) roomSites.Remember(own, true);
+            WithSite(item.Url, () =>
+            {
+                ReleasePreview();
+                if (play && peer == null) playOnLoad = true;
+                else if (play && host) startAfter = item.Hash;
+                _ = OpenUrlFromSourceAsync(item.Url, item.Name, item.DurationMs, broadcastRoom: peer != null && host);
+            });
             return;
         }
         try

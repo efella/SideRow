@@ -818,6 +818,7 @@
                     <TextBlock x:Name="BandwidthTip" Classes="caption" IsVisible="False" Text="{loc:T room.bandwidthTip}"/>
                     <StackPanel x:Name="MatchTools" IsVisible="False" Spacing="7">
                         <TextBlock x:Name="Comparison" Classes="caption"/>
+                        <Button x:Name="OpenRoomSite" IsVisible="False" Focusable="False"/>
                         <Button x:Name="LocateButton" Content="{loc:T room.loadMatchingFile}" IsVisible="False"/>
                         <WrapPanel x:Name="MismatchActions">
                             <Button x:Name="RequestMedia" Content="{loc:T room.requestViaP2p}" ToolTip.Tip="{loc:T room.requestViaP2pTip}" Margin="0,0,5,0"/>
