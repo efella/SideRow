@@ -70,7 +70,7 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
         return Err(Refusal::TooShort);
     }
 
-    let mut found = Vec::new();
+    let mut pairs = Vec::with_capacity(RATES.len() * RATES.len());
     for (from, from_name) in RATES {
         for (to, to_name) in RATES {
             let same = from == to;
@@ -79,13 +79,16 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
                 continue;
             }
             let scale = from / to;
-            let Some(peak) = search(&shown, &Shown::new(target, scale)) else {
-                continue;
-            };
             let names = (!same).then_some((from_name, to_name));
-            found.push((peak, scale, names));
+            pairs.push((scale, names));
         }
     }
+    let found: Vec<_> = in_parallel(pairs, |(scale, names)| {
+        search(&shown, &Shown::new(target, scale)).map(|peak| (peak, scale, names))
+    })
+    .into_iter()
+    .flatten()
+    .collect();
     let best = found.iter().map(|(p, ..)| p.agreement).fold(0.0, f64::max);
 
     // Nearby frame rates differ by a second or two over an episode, which blurs the agreement only
@@ -120,6 +123,26 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
         score: peak.agreement * fit.matched,
         confident: fit.matched >= HIGH_MATCHED && !fit.uneven,
         uneven: fit.uneven,
+    })
+}
+
+/// Runs `work` on every item at the same time and keeps the order. A crash in one of them is passed
+/// on, because choosing from the results that are left could give a wrong timing.
+fn in_parallel<T: Send, R: Send>(items: Vec<T>, work: impl Fn(T) -> R + Sync) -> Vec<R> {
+    let work = &work;
+    std::thread::scope(|scope| {
+        let running: Vec<_> = items
+            .into_iter()
+            .map(|item| scope.spawn(move || work(item)))
+            .collect();
+        running
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .join()
+                    .unwrap_or_else(|crash| std::panic::resume_unwind(crash))
+            })
+            .collect()
     })
 }
 
@@ -186,15 +209,14 @@ struct Peak {
 fn search(reference: &Shown, target: &Shown) -> Option<Peak> {
     let shorter = reference.length().min(target.length());
     let together = shared_time(reference, target);
-    let mut scores = Vec::with_capacity(together.len());
-    for (at, &both) in together.iter().enumerate() {
+    let score_at = |at: usize, both: i64| -> Option<(i64, f64)> {
         let shift = at as i64 - RANGE;
         let start = reference.start().max(target.start() + shift);
         let end = reference.end().min(target.end() + shift);
         let window = end - start;
         // With little left to compare, anything can look alike.
         if window * 2 < shorter {
-            continue;
+            return None;
         }
         let n = window as f64;
         let a = (reference.until(end) - reference.until(start)) as f64;
@@ -202,15 +224,30 @@ fn search(reference: &Shown, target: &Shown) -> Option<Peak> {
         let spread = (a * (n - a) * b * (n - b)).sqrt();
         if spread > 0.0 {
             let correlation = (both as f64 * n - a * b) / spread;
-            scores.push((shift, correlation * (n / shorter as f64).sqrt()));
+            Some((shift, correlation * (n / shorter as f64).sqrt()))
+        } else {
+            None
+        }
+    };
+    let mut best: Option<(i64, f64)> = None;
+    for (at, &both) in together.iter().enumerate() {
+        if let Some((shift, score)) = score_at(at, both) {
+            if best.is_none_or(|b| score.total_cmp(&b.1).is_ge()) {
+                best = Some((shift, score));
+            }
         }
     }
-    let &(shift, agreement) = scores.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (shift, agreement) = best?;
     let (mut count, mut sum, mut squares) = (0.0, 0.0, 0.0);
-    for (_, score) in scores.iter().filter(|(s, _)| (s - shift).abs() > PEAK) {
-        count += 1.0;
-        sum += score;
-        squares += score * score;
+    for (at, &both) in together.iter().enumerate() {
+        if (at as i64 - RANGE - shift).abs() <= PEAK {
+            continue;
+        }
+        if let Some((_, score)) = score_at(at, both) {
+            count += 1.0;
+            sum += score;
+            squares += score * score;
+        }
     }
     let mean: f64 = sum / f64::max(count, 1.0);
     let deviation = (squares / f64::max(count, 1.0) - mean * mean)
@@ -631,5 +668,19 @@ mod tests {
         assert_eq!(shared[1], 4);
         assert_eq!(shared[5], 0);
         assert_eq!(shared_time(&b, &a)[(2 * RANGE) as usize], 5);
+    }
+
+    #[test]
+    fn parallel_work_keeps_its_order() {
+        assert_eq!(in_parallel(vec![3, 1, 2], |n| n * 10), [30, 10, 20]);
+    }
+
+    #[test]
+    #[should_panic(expected = "one search crashed")]
+    fn a_crash_in_one_search_is_not_hidden() {
+        in_parallel(vec![1, 2, 3], |n| {
+            assert!(n != 2, "one search crashed");
+            n
+        });
     }
 }
