@@ -34,6 +34,7 @@ Strip room codes, `SR1-` invite codes, tokens, and personal file paths from logs
 - **Early Start loopback preview server:** During partial playback, `preview.rs` in the room engine binds a read-only HTTP server to `127.0.0.1` on an ephemeral port. It accepts only `GET` and `HEAD`, validates an exact `Host` header, requires a per-movie random token in the path, and serves only verified byte ranges.
 - **Direct subtitle sharing:** Accepts only `.srt`, `.ass`, `.ssa`, and `.vtt` files up to 25 MiB. Incoming filenames are stripped of traversal segments, control characters, and bidi overrides, and written inside the app's managed subtitle directory.
 - **IP exposure:** Direct P2P connections reveal your IP address to accepted peers in the room. Avoid posting `SR1-` invites in public servers or channels.
+- **Asking first:** An invite accepted in Discord, and a web address that someone else in the room opens, connect to nothing until you click in SideRow's own window. The keyboard can't accept the question, and the button works only after the question has been on screen for 0.6 seconds. For a web address, the window shows the site's real host name, its `xn--` form if the name has other letters than plain Latin ones, and the full address. SideRow remembers the answer per site until you leave the room. This covers the address itself. A page or a redirect can still lead to other servers.
 
 ## Verify GitHub Release downloads
 
