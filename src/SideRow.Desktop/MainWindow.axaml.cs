@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         SetupReactions();
         SetupPlaylist();
         SetupUrlPlayback();
+        SetupRoomSites();
         SetupMiniPlayer();
         SetupRooms();
         SetupLanguages();
@@ -385,6 +386,8 @@ public partial class MainWindow : Window
             ApplySeriesCropOrReset();
             SavePlayback();
             ResetPrecision(source, early != null || remoteUrl != null);
+            // A guest can watch something else and still open the video of the room later.
+            if (peer == null || host) ForgetWaitingSite();
             if (remoteUrl == null)
                 ClearActiveUrl(broadcastIfHost: peer != null && host && early == null);
             else

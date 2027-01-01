@@ -210,6 +210,7 @@ public partial class MainWindow
         DirectCodeBox.Text = "";
         try { peer = new RoomPeer(host, code, relay, local, prefs, Receive, overrideAutoPort); }
         catch (Exception) { roomLocal = false; RoomHelp.Text = Localization.Loc.Instance["room.engineMissing"]; return; }
+        ForgetRoomSites();
         ClearDiscordRoomState();
         if (!hosting && parsedInvite != null)
             SetDiscordGuestRoom(parsedInvite.RoomId);
@@ -246,6 +247,7 @@ public partial class MainWindow
         ClearDiscordRoomState();
         // Before the rest of the cleanup, so Discord never shows a room that has closed.
         NotifyDiscordPresence(immediate: true);
+        ForgetRoomSites();
         link.Recover(); resync=false; route=""; routes=[];
         guests.Clear(); members=[]; selfId=approvalId="";hostOnly=false;
         Participants.IsVisible=DeclineButton.IsVisible=BandwidthTip.IsVisible=false;
@@ -413,7 +415,7 @@ public partial class MainWindow
                 if (RoomPlaylistManager.FromJsonElement(value) is { } pl) ApplyRemotePlaylist(pl);
                 break;
             case "roomUrl":
-                ApplyRemoteRoomUrl(value);
+                ReceiveRoomUrl(value);
                 break;
             case "kicked": LeaveRoom(T("room.hostRemovedYou"));break;
             case "left": GuestDropped(text);break;
@@ -615,6 +617,7 @@ public partial class MainWindow
         if (Reconnecting) RoomStatus.Text = Localization.Loc.Instance["room.reconnecting"];
         if (now<noticeUntil && !holding) return;
         Banner(finishingEpisode ? T("room.hostMovedOn") :
+            !loaded && waitingSite is { } waiting ? T("room.siteNotOpen", ("site", waiting.Site.Name)) :
             !loaded ? T("room.openCopyOrTransfer") : hashFailed ? T("errors.fileVerificationFailed") :
             identity == "" ? T("room.verifyingMovie") : remoteHash == "" && !timelineOnly ? (IsUrlPlayback ? T("player.pausedWaiting") : T("room.waitingForRoomTransfer")) :
             !ready ? (timelineOnly ? Localization.Loc.Instance["room.timelineOnlyWaiting"] : (Inspector.IsVisible?"":T("room.checkMediaMatch"))) :
@@ -686,7 +689,7 @@ public partial class MainWindow
         if(f.Type=="chat") { HandleChatFrame(f); return; }
         if(f.Type=="reaction") { HandleReactionFrame(f); return; }
         if(f.Type=="playlist_op") { HandlePlaylistOp(f); return; }
-        if(f.Type=="url_load") { HandleUrlLoadFrame(f); return; }
+        if(f.Type=="url_load") { ReceiveUrlLoad(f); return; }
         if(f.Type is "ready_check" or "ready_reply" or "ready_state") { HandleReadyCheckFrame(f); return; }
         if(HandleTools(f)) return;
         if(!ready || !BothReady || (!timelineOnly && f.Hash!=(sender?.Media?.Hash??remoteHash)) || host && !timelineOnly && !Matched(sender!) || f.Position>Math.Max(Duration,remoteDuration)+500) return;

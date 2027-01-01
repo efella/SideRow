@@ -390,9 +390,9 @@ public partial class MainWindow
         Comparison.Text=$"{remoteTitle}  ·  {Clock(remoteDuration,true)}  ·  {remoteFps:0.###} fps";
         Comparison.IsVisible=state!="Exact Match" && !timelineOnly;
         var suppressMatch = TimelineOnlySyncPolicy.ShouldSuppressAutoTransfersAndMatchPrompts(timelineOnly);
-        LocateButton.IsVisible=!suppressMatch && !IsUrlPlayback && (matchingFile!="" || state=="Mismatch" || !loaded);
+        LocateButton.IsVisible=!suppressMatch && !IsUrlPlayback && waitingSite==null && (matchingFile!="" || state=="Mismatch" || !loaded);
         LocateButton.Content=T(matchingFile!=""?"room.loadMatchingFile":"room.switchMatchingLocal");
-        MismatchActions.IsVisible=!suppressMatch && !IsUrlPlayback && (state=="Mismatch" || !loaded);
+        MismatchActions.IsVisible=!suppressMatch && !IsUrlPlayback && waitingSite==null && (state=="Mismatch" || !loaded);
         OverrideMatch.IsVisible=!suppressMatch && state=="Mismatch";
         OverrideMatch.Content=T(!localOverride?"room.playAnyway":ready?"room.stopOverride":remoteOverride?"room.playAnyway":"room.waitingCancel");
         if(remoteOverride && !localOverride && state=="Mismatch") OverrideMatch.Content=T("room.acceptPlayAnyway");
