@@ -499,6 +499,8 @@ public partial class MainWindow
                     Toggle();
                     await Until(()=>player.State==VLCState.Paused,"after loop");
                 }
+                await CheckPartialDownloads();
+                File.AppendAllText(log,"Unfinished downloads listed and deleted OK\n");
                 await CheckConfirmation();
                 File.AppendAllText(log,"Discord invites and web addresses from others wait for a click OK\n");
                 File.AppendAllText(log, "PASS\n");

@@ -26,6 +26,56 @@ public partial class MainWindow
                 }
                 Log($"{step} {transfer.State} {transfer.Done} {player.Time}ms rev {revision}");
             }
+            // A download that is stopped and deleted, or whose source disappears, before the one that is watched.
+            async Task StopFirst()
+            {
+                var fixture=Environment.GetEnvironmentVariable("WT_EARLY_FIXTURE");
+                if(fixture is not ("early-tail.mp4" or "early-mid.mkv")) return;
+                bool vanish=fixture=="early-mid.mkv";
+                var source=FileName(vanish?"vanishing.mkv":"unwanted.mp4");
+                if(owner)
+                {
+                    File.Copy(movie,source);
+                    peer!.Send(new {op="transfer",action="offer",paths=new[]{source},cap=3});
+                    await Wait(()=>transfer.Sender && transfer.State=="moving","first upload",30000);
+                    if(vanish)
+                    {
+                        await Wait(()=>File.Exists(FileName("arriving")),"first chunk there");
+                        File.Delete(source);
+                    }
+                }
+                else
+                {
+                    await Wait(()=>transfer.State=="incoming","first offer",30000);
+                    EarlyStart.IsChecked=false;
+                    SaveMovie(directory);
+                    await Wait(()=>transfer.State=="moving" && transfer.Done>0,"first download",30000);
+                    File.WriteAllText(FileName("arriving"),"");
+                    if(!vanish)
+                    {
+                        void Click(Avalonia.Controls.Button button)=>button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                        Click(DeletePartialButton);
+                        await Wait(()=>OwnedWindows.OfType<ConfirmWindow>().Any(w=>w.ConfirmButton.IsEnabled),"delete question");
+                        Click(OwnedWindows.OfType<ConfirmWindow>().Single().ConfirmButton);
+                    }
+                }
+                await Wait(()=>transfer.State=="idle","first one stopped");
+                bool Left()=>Directory.EnumerateFiles(directory,"*.part",SearchOption.AllDirectories).Any();
+                if(vanish)
+                {
+                    if(transfer.Reason!="missing" || !TransferInfo.Text!.Contains("vanishing.mkv") || !TransferPanel.IsVisible)
+                        throw new Exception($"missing source: {transfer.Reason} {TransferInfo.Text}");
+                    Log(TransferInfo.Text);
+                    if(!owner && (!DeletePartialButton.IsVisible || !Left())) throw new Exception("the part that arrived is gone");
+                }
+                else if(!owner)
+                {
+                    await Wait(()=>!Left() && TransferInfo.Text!.Contains("MiB"),"partial download deleted");
+                    if(DeletePartialButton.IsVisible) throw new Exception("nothing left to delete");
+                }
+                File.WriteAllText(FileName(owner?"host-next":"guest-next"),"");
+                await Wait(()=>File.Exists(FileName(owner?"guest-next":"host-next")),"both stopped");
+            }
             try
             {
                 Volume.Value=0;
@@ -54,6 +104,7 @@ public partial class MainWindow
                     StartRoom(false,true);
                 }
                 await Wait(()=>epoch!="","connected");
+                if (!season) await StopFirst();
                 if(owner)
                 {
                     UploadLimit.Value=3;
@@ -85,10 +136,24 @@ public partial class MainWindow
                     await Wait(()=>preview!=null,"preview");
                     if(preview!.Prefix*4<preview.Size || preview.Prefix>=preview.Size || sidecars.Count!=1)
                         throw new Exception("threshold or subtitles");
+                    // The index arrived out of order. In early-mid.mkv it isn't at the end, and in early.mp4 it comes first.
+                    var end=preview.Ranges[^1][1];
+                    if(Environment.GetEnvironmentVariable("WT_EARLY_FIXTURE") switch
+                    {
+                        "early-mid.mkv" => preview.Ranges.Length<2 || end==preview.Size,
+                        "early-tail.mp4" or "early.mov" or "early.mkv" => preview.Ranges.Length<2 || end!=preview.Size,
+                        _ => preview.Ranges.Length!=1
+                    }) throw new Exception("wrong chunks first: "+string.Join(' ',preview.Ranges.Select(r=>$"{r[0]}-{r[1]}")));
                     Log($"contiguous {preview.Prefix}/{preview.Size}");
                     peer!.Send(new {op="transfer",action="pause",paused=true});
                 }
                 await Wait(()=>transfer.State=="paused" && ready && revision>0,"early ready");
+                if(owner)
+                {
+                    await Wait(()=>Bar.Timeline.SafeRanges is [var first,..] && first.Start==0 && first.End is >.15 and <.9,"safe part on the timeline");
+                    Log("everyone has "+string.Join(' ',Bar.Timeline.SafeRanges!.Select(r=>$"{r.Start:0.00}-{r.End:0.00}")));
+                }
+                else if(Bar.Timeline.SafeRanges!=null) throw new Exception("a guest sees the host's mark");
                 if(MatchKind!="Exact Match") throw new Exception("early manifest identity");
                 var initialTime = player.Time;
                 await Task.Delay(400);
@@ -137,6 +202,7 @@ public partial class MainWindow
                 await Wait(()=>transfer.State is "received" or "sent","complete",45000);
                 await Wait(()=>player.IsPlaying && player.Time>target+1500 && ready,"uninterrupted after verification");
                 if(!owner && !previewComplete) throw new Exception("not finalized");
+                await Wait(()=>Bar.Timeline.SafeRanges==null,"no mark after the download");
                 if(season) await Wait(()=>currentIndex==0 && CanAdvance && player.IsPlaying,"queued next during playback");
                 Log("PASS");
                 await Task.Delay(800);
