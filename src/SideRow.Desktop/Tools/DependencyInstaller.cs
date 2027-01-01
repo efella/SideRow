@@ -76,7 +76,7 @@ internal static partial class DependencyInstaller
         progress.Report((0, T("tools.checkingRelease")));
         byte[]? metadata = null;
         UseTestRelease(ref metadata);
-        using var release = JsonDocument.Parse(metadata ?? await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases/latest", cancel));
+        using var release = JsonDocument.Parse(metadata ?? await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases/tags/latest", cancel));
         var assets = release.RootElement.GetProperty("assets");
         (Uri Url, string Hash) Asset(string name)
         {
