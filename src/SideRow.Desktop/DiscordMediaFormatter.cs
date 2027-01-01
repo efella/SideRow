@@ -443,49 +443,10 @@ internal static class DiscordMediaFormatter
             var smallImg = activelyPlaying ? SmallPlayKey : SmallPauseKey;
             var smallTxt = activelyPlaying ? T("discord.playing") : (snapshot.IsBuffering ? T("discord.buffering") : T("discord.paused"));
 
-            if (isSeries)
-            {
-                string hiddenState;
-                if (hasEpCount)
-                {
-                    var core = T("transfer.episodeOf", ("number", snapshot.EpisodeIndex!.Value), ("total", snapshot.EpisodeCount!.Value));
-                    if (hasMultiSeason)
-                        core = $"{T("discord.seasonOf", ("number", seasonNum!.Value), ("total", snapshot.SeasonCount!.Value))} · {core}";
-                    else if (seasonNum is int sNum && sNum > 0)
-                        core = $"{T("library.seasonNumber", ("number", sNum))} · {core}";
-                    hiddenState = activelyPlaying
-                        ? core
-                        : $"{statusWord} · {core}";
-                }
-                else
-                {
-                    var tag = media.EpisodeTag;
-                    if (activelyPlaying)
-                        hiddenState = tag.Length > 0 ? $"{tag} · {statusWord}" : statusWord;
-                    else
-                        hiddenState = tag.Length > 0 ? $"{statusWord} · {tag}" : statusWord;
-                }
-
-                return new DiscordActivityPayload(
-                    Type: activityType,
-                    Details: T("discord.series"),
-                    State: ClampField(hiddenState, statusWord),
-                    StartUnix: startUnix,
-                    EndUnix: endUnix,
-                    LargeImage: LargeImageKey,
-                    LargeText: LargeImageText,
-                    SmallImage: smallImg,
-                    SmallText: smallTxt,
-                    PartyId: partyId,
-                    PartyCurrent: partyCurrent,
-                    PartyMax: partyMax,
-                    JoinSecret: joinSecret,
-                    Instance: hasInstance);
-            }
-
+            // The title is hidden here, and a season or episode number would say more about it than people expect.
             return new DiscordActivityPayload(
                 Type: activityType,
-                Details: isMovie ? T("discord.movie") : T("discord.video"),
+                Details: isSeries ? T("discord.series") : isMovie ? T("discord.movie") : T("discord.video"),
                 State: statusWord,
                 StartUnix: startUnix,
                 EndUnix: endUnix,

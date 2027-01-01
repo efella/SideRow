@@ -18,6 +18,7 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
 
     private readonly string applicationId;
     private readonly Func<CancellationToken, Task<Stream?>> connectTransport;
+    private readonly Action<string>? log;
     private readonly object stateLock = new();
 
     private CancellationTokenSource? runCts;
@@ -30,6 +31,7 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
     private bool appliedSubscriptions;
     private string? desiredActivityJson;
     private long nonceCounter;
+    private readonly HashSet<string> reported = new(StringComparer.Ordinal);
 
     public event Action<string>? ActivityJoinReceived;
     public event Action<string, string>? ActivityJoinRequestReceived;
@@ -43,11 +45,23 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
 
     public DiscordIpcClient(
         string applicationId,
-        Func<CancellationToken, Task<Stream?>>? connectTransport = null)
+        Func<CancellationToken, Task<Stream?>>? connectTransport = null,
+        Action<string>? log = null)
     {
+        this.log = log;
         this.applicationId = applicationId;
         this.connectTransport = connectTransport ?? ConnectLocalIpcAsync;
     }
+
+    /// <summary>SideRow tries again every 30 seconds, so each problem is written once until a connection works.</summary>
+    private void Report(string problem)
+    {
+        lock (reported)
+            if (!reported.Add(problem)) return;
+        log?.Invoke(problem);
+    }
+
+    private static string Describe(Exception error) => $"{error.GetType().Name}: {error.Message}";
 
     public void Start()
     {
@@ -186,9 +200,10 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                 await DiscordIpcFrame.WriteAsync(stream, DiscordIpcOpcode.Close, closeBytes, shutdownCts.Token)
                     .ConfigureAwait(false);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Best-effort clear on exit.
+                // Discord removes the status itself once this process has ended.
+                Report("The status could not be cleared. " + Describe(ex));
             }
         }
 
@@ -231,9 +246,13 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
             {
                 break;
             }
-            catch (Exception)
+            catch (OperationCanceledException)
             {
-                // Swallow transport/protocol errors and retry with backoff.
+                Report("Discord did not answer in time.");
+            }
+            catch (Exception ex)
+            {
+                Report("The connection failed. " + Describe(ex));
             }
             finally
             {
@@ -275,7 +294,10 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
             {
                 var reply = await DiscordIpcFrame.ReadAsync(stream, handshakeCts.Token).ConfigureAwait(false);
                 if (reply == null || reply.Value.Opcode == DiscordIpcOpcode.Close)
+                {
+                    Report("Discord refused the connection." + Reason(reply?.Payload));
                     return false;
+                }
 
                 if (reply.Value.Opcode == DiscordIpcOpcode.Ping)
                 {
@@ -313,6 +335,7 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
             initialActivity = desiredActivityJson;
         }
 
+        lock (reported) reported.Clear();
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var writerTask = Task.Run(() => WriteLoopAsync(stream, channel.Reader, sessionCts.Token), CancellationToken.None);
 
@@ -333,7 +356,10 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
             {
                 var msg = await DiscordIpcFrame.ReadAsync(stream, sessionCts.Token).ConfigureAwait(false);
                 if (msg == null || msg.Value.Opcode == DiscordIpcOpcode.Close)
+                {
+                    Report("Discord closed the connection." + Reason(msg?.Payload));
                     break;
+                }
 
                 switch (msg.Value.Opcode)
                 {
@@ -374,11 +400,11 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
 
         if (shouldRaise)
         {
-            try { Disconnected?.Invoke(); } catch (Exception) { }
+            try { Disconnected?.Invoke(); } catch (Exception ex) { Report(Describe(ex)); }
         }
     }
 
-    private static async Task WriteLoopAsync(Stream stream, ChannelReader<OutboundFrame> reader, CancellationToken ct)
+    private async Task WriteLoopAsync(Stream stream, ChannelReader<OutboundFrame> reader, CancellationToken ct)
     {
         try
         {
@@ -387,9 +413,11 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                 await DiscordIpcFrame.WriteAsync(stream, frame.Opcode, frame.Payload, ct).ConfigureAwait(false);
             }
         }
-        catch (Exception)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            // Reader loop will observe EOF/error and tear down the session.
+            // The reader loop sees the broken connection too and ends the session.
+            Report("Sending to Discord failed. " + Describe(ex));
         }
     }
 
@@ -406,6 +434,11 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                 return;
 
             var evt = evtEl.GetString();
+            if (evt == "ERROR")
+            {
+                Report("Discord refused a request." + Reason(payload));
+                return;
+            }
             if (!root.TryGetProperty("data", out var dataEl) || dataEl.ValueKind != JsonValueKind.Object)
                 return;
 
@@ -441,10 +474,28 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                 }
             }
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            // Ignore malformed inbound frames without dropping valid state.
+            // One unreadable message doesn't end a working connection.
+            Report("Discord sent a message that could not be read. " + Describe(ex));
         }
+    }
+
+    /// <summary>Discord's own code and message, from a close or error message.</summary>
+    private static string Reason(byte[]? payload)
+    {
+        if (payload is not { Length: > 0 }) return "";
+        try
+        {
+            using var doc = JsonDocument.Parse(payload);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data)) root = data;
+            if (root.ValueKind != JsonValueKind.Object) return "";
+            var code = root.TryGetProperty("code", out var codeEl) && codeEl.ValueKind == JsonValueKind.Number ? $" {codeEl.GetRawText()}" : "";
+            var message = root.TryGetProperty("message", out var textEl) && textEl.ValueKind == JsonValueKind.String ? $" {textEl.GetString()}" : "";
+            return code + message;
+        }
+        catch (JsonException) { return ""; }
     }
 
     private static bool IsReadyDispatch(byte[] payload)
@@ -507,7 +558,7 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
     private string NextNonce() =>
         $"{Environment.ProcessId}-{Interlocked.Increment(ref nonceCounter)}";
 
-    private static async Task<Stream?> ConnectLocalIpcAsync(CancellationToken ct)
+    private async Task<Stream?> ConnectLocalIpcAsync(CancellationToken ct)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -526,9 +577,15 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                     pipe?.Dispose();
                     throw;
                 }
-                catch (Exception)
+                catch (TimeoutException)
+                {
+                    // No Discord has this pipe open. That is normal when Discord isn't running.
+                    pipe?.Dispose();
+                }
+                catch (Exception ex)
                 {
                     pipe?.Dispose();
+                    Report($"discord-ipc-{i} could not be opened. " + Describe(ex));
                 }
             }
             return null;
@@ -575,9 +632,10 @@ internal sealed class DiscordIpcClient : IAsyncDisposable
                     socket?.Dispose();
                     throw;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     socket?.Dispose();
+                    Report($"discord-ipc-{i} could not be opened. " + Describe(ex));
                 }
             }
         }

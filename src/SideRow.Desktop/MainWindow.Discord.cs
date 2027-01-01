@@ -9,7 +9,6 @@ public partial class MainWindow
     private enum DiscordPromptKind
     {
         None = 0,
-        ConfirmSwitchRoom,
         JoinRequest
     }
 
@@ -17,6 +16,8 @@ public partial class MainWindow
     private bool discordEnabled;
     private string? discordAppId;
     private DiscordIpcClient? discordClient;
+    /// <summary>Only the packaged test sets this, to stand in for Discord.</summary>
+    private Func<CancellationToken, Task<Stream?>>? discordTransport = null;
     private DispatcherTimer? discordDebounceTimer;
     private DispatcherTimer? discordInviteExpiryTimer;
     private DispatcherTimer? discordInviteRenewTimer;
@@ -29,14 +30,14 @@ public partial class MainWindow
     private DiscordInviteUnavailableReason discordInviteUnavailable;
     private long discordLastKnownDuration;
 
+    private DiscordJoin? discordJoin;
     private DiscordPromptKind discordPromptKind;
-    private string discordPromptSecret = "";
     private string discordPromptUserId = "";
     private string discordPromptMessage = "";
 
     private void SetupDiscordPresence()
     {
-        if (!settingsEnabled || unsupportedVersion || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+        if (discordTransport == null && (!settingsEnabled || unsupportedVersion || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))))
             return;
 
         discordAppId = DiscordPresenceConfig.ResolveApplicationId();
@@ -81,10 +82,10 @@ public partial class MainWindow
                 ResolveDiscordJoinRequest(accept: false);
         };
 
-        DiscordBannerPrimary.Click += (_, _) => { OnDiscordPromptAction(primary: true); RestoreFocus(); };
-        DiscordBannerSecondary.Click += (_, _) => { OnDiscordPromptAction(primary: false); RestoreFocus(); };
-        DiscordToastPrimary.Click += (_, _) => { OnDiscordPromptAction(primary: true); RestoreFocus(); };
-        DiscordToastSecondary.Click += (_, _) => { OnDiscordPromptAction(primary: false); RestoreFocus(); };
+        DiscordBannerPrimary.Click += (_, _) => { ResolveDiscordJoinRequest(accept: true); RestoreFocus(); };
+        DiscordBannerSecondary.Click += (_, _) => { ResolveDiscordJoinRequest(accept: false); RestoreFocus(); };
+        DiscordToastPrimary.Click += (_, _) => { ResolveDiscordJoinRequest(accept: true); RestoreFocus(); };
+        DiscordToastSecondary.Click += (_, _) => { ResolveDiscordJoinRequest(accept: false); RestoreFocus(); };
 
         PropertyChanged += (_, e) =>
         {
@@ -104,6 +105,7 @@ public partial class MainWindow
             discordDebounceTimer?.Stop();
             discordInviteRenewTimer?.Stop();
             ClearDiscordPrompt(declineIfRequest: true);
+            confirmations.Withdraw(DiscordJoin.Kind);
             var client = discordClient;
             discordClient = null;
             discordLimiter.Reset();
@@ -115,7 +117,7 @@ public partial class MainWindow
 
         if (discordClient == null)
         {
-            var client = new DiscordIpcClient(discordAppId);
+            var client = new DiscordIpcClient(discordAppId, discordTransport, log: line => AppLog.Write("discord", line));
             client.Connected += () => Dispatcher.UIThread.Post(() =>
             {
                 if (closed || discordClient != client) return;
@@ -370,36 +372,19 @@ public partial class MainWindow
         if (closed || !discordEnabled || prefs.DiscordPresence == DiscordPresenceMode.Off)
             return;
 
-        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (!DiscordInviteCodec.TryValidate(secret, nowMs))
-        {
-            Notice(T("errors.discordInviteExpired"));
-            return;
-        }
+        discordJoin ??= new(confirmations, () => peer != null, () => replacing || operations.Busy, Notice, JoinFromDiscord);
+        ComeForward();
+        discordJoin.Received(secret);
+    }
 
-        if (replacing || operations.Busy)
-        {
-            Notice(T("errors.discordBusy"));
-            return;
-        }
-
-        if (peer == null)
-        {
-            Activate();
-            ShowInspector(0);
-            StartRoom(false, overrideCode: secret);
-            return;
-        }
-
-        if (discordPromptKind == DiscordPromptKind.JoinRequest)
-            ResolveDiscordJoinRequest(accept: false);
-
-        discordPromptKind = DiscordPromptKind.ConfirmSwitchRoom;
-        discordPromptSecret = secret;
-        discordPromptUserId = "";
-        discordPromptMessage = T("room.discordSwitchConfirm");
-        discordJoinRequestTimer?.Stop();
-        RefreshDiscordBanner();
+    /// <summary>Only <see cref="DiscordJoin"/> calls this, after a click on the question.</summary>
+    private void JoinFromDiscord(string secret)
+    {
+        if (peer != null)
+            LeaveRoom(T("room.switchedFromDiscord"));
+        Activate();
+        ShowInspector(0);
+        StartRoom(false, overrideCode: secret);
     }
 
     private void HandleDiscordActivityJoinRequest(string userId, string displayName)
@@ -419,43 +404,11 @@ public partial class MainWindow
         if (safeName.Length > 32) safeName = safeName[..32] + "…";
 
         discordPromptKind = DiscordPromptKind.JoinRequest;
-        discordPromptSecret = "";
         discordPromptUserId = userId;
         discordPromptMessage = T("room.discordWantsToJoin", ("name", safeName));
         discordJoinRequestTimer?.Stop();
         discordJoinRequestTimer?.Start();
         RefreshDiscordBanner();
-    }
-
-    private void OnDiscordPromptAction(bool primary)
-    {
-        switch (discordPromptKind)
-        {
-            case DiscordPromptKind.ConfirmSwitchRoom:
-                var secret = discordPromptSecret;
-                ClearDiscordPrompt(declineIfRequest: false);
-                if (!primary) return;
-                if (replacing || operations.Busy)
-                {
-                    Notice(T("errors.discordBusy"));
-                    return;
-                }
-                if (!DiscordInviteCodec.TryValidate(secret, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
-                {
-                    Notice(T("errors.discordInviteExpired"));
-                    return;
-                }
-                if (peer != null)
-                    LeaveRoom(T("room.switchedFromDiscord"));
-                Activate();
-                ShowInspector(0);
-                StartRoom(false, overrideCode: secret);
-                break;
-
-            case DiscordPromptKind.JoinRequest:
-                ResolveDiscordJoinRequest(accept: primary);
-                break;
-        }
     }
 
     private void ResolveDiscordJoinRequest(bool accept)
@@ -478,7 +431,6 @@ public partial class MainWindow
             discordClient?.CloseActivityRequest(discordPromptUserId);
 
         discordPromptKind = DiscordPromptKind.None;
-        discordPromptSecret = "";
         discordPromptUserId = "";
         discordPromptMessage = "";
         RefreshDiscordBanner();
@@ -494,8 +446,8 @@ public partial class MainWindow
             return;
         }
 
-        var primaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? T("room.leaveAndJoin") : T("room.accept");
-        var secondaryLabel = discordPromptKind == DiscordPromptKind.ConfirmSwitchRoom ? T("app.dismiss") : T("room.decline");
+        var primaryLabel = T("room.accept");
+        var secondaryLabel = T("room.decline");
 
         DiscordBannerMessage.Text = discordPromptMessage;
         DiscordBannerPrimary.Content = primaryLabel;
