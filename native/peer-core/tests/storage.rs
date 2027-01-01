@@ -77,10 +77,10 @@ fn relative(root: &Path, path: &Path) -> String {
 }
 
 #[test]
-fn subtitles_and_the_ends_of_the_movie_come_first() {
+fn subtitles_come_before_the_movie() {
     let f = fixture();
     validate(&f.manifest, false).unwrap();
-    assert_eq!(order(&f.manifest), [(1, 0), (0, 0), (0, 3), (0, 1), (0, 2)]);
+    assert_eq!(order(&f.manifest), [(1, 0), (0, 0), (0, 1), (0, 2), (0, 3)]);
 }
 
 #[test]

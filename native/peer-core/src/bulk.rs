@@ -38,6 +38,7 @@ use crate::{
     code::is_hex,
     disk::sha_hex,
     error::{valid, Fail, Res, BAD_METADATA},
+    index::Index,
     limits::{Limiter, Scheduler, SpeedMeter},
     names::{self, PlanOptions},
     offer::{NextFile, SharedFuture, SharedOffer},
@@ -1304,21 +1305,26 @@ impl Bulk {
         }
         self.report_progress(&j);
         let mut attached = false;
+        let mut ahead = Ahead::new(&m.files[0]);
+        ahead.look(&store).await?;
         while !todo.is_empty() {
             self.wait_paused(&j, &a).await?;
             let threshold = j.s.borrow().threshold;
             if !attached && threshold > 0 && todo[0].0 == 0 {
                 attached = true;
-                self.start_early(&j, &a, &m, &store.0, threshold).await?;
+                self.start_early(&j, &a, &m, &store.0, threshold, ahead.is_done()).await?;
             }
             let preview = j.s.borrow().preview.clone();
-            let wanted = preview.as_ref().and_then(|p| p.priority());
+            let index = ahead.chunk.filter(|_| todo[0].0 == 0);
+            let wanted = index.or_else(|| preview.as_ref().and_then(|p| p.priority()));
             let next = wanted.and_then(|i| todo.iter().position(|t| *t == (0, i)));
             let (f, i) = todo.remove(next.unwrap_or(0));
             let data = link.fetch(f, i, &m.files[f]).await?;
             let length = data.len() as u64;
             store.put(f, i, data).await?;
+            ahead.look(&store).await?;
             if let Some(preview) = &preview {
+                ahead.tell(preview);
                 preview.refresh();
             }
             j.s.borrow_mut().done += length;
@@ -1347,6 +1353,7 @@ impl Bulk {
         m: &Manifest,
         store: &Arc<Store>,
         threshold: u64,
+        indexed: bool,
     ) -> Res<()> {
         let subs = {
             let (store, stop) = (store.clone(), a.stop.clone());
@@ -1366,6 +1373,9 @@ impl Bulk {
                 preview
             }
         };
+        if indexed {
+            preview.set_indexed();
+        }
         preview.attach(store.clone());
         Ok(())
     }
@@ -1560,21 +1570,25 @@ impl Bulk {
         let mut have = file.size - todo.iter().map(|i| file.chunk_size(*i)).sum::<u64>();
         j.s.borrow_mut().done += have;
         let mut reader: Option<Rc<Preview>> = None;
+        let mut ahead = Ahead::new(file);
+        ahead.look(store).await?;
         while !todo.is_empty() {
             self.wait_paused(&j, &a).await?;
             let threshold = j.s.borrow().threshold;
             if threshold > 0 && reader.is_none() {
                 reader = Some(self.season_reader(&j, &a, file, n, threshold, subs).await?);
                 if let Some(reader) = &reader {
+                    ahead.tell(reader);
                     reader.attach(store.0.clone());
                 }
             }
-            let wanted = reader.as_ref().and_then(|r| r.priority());
+            let wanted = ahead.chunk.or_else(|| reader.as_ref().and_then(|r| r.priority()));
             let next = wanted.and_then(|w| todo.iter().position(|i| *i == w));
             let i = todo.remove(next.unwrap_or(0));
             let data = link.fetch(offset, i, file).await?;
             let length = data.len() as u64;
             store.put(0, i, data).await?;
+            ahead.look(store).await?;
             have += length;
             {
                 let mut s = j.s.borrow_mut();
@@ -1583,6 +1597,7 @@ impl Bulk {
             }
             self.report_progress(&j);
             if let Some(reader) = &reader {
+                ahead.tell(reader);
                 reader.refresh();
             }
         }
@@ -1994,6 +2009,42 @@ impl Link {
         }
         self.a.alive()?;
         Ok(data)
+    }
+}
+
+/// What to fetch ahead of the rest, so that a player can open the video.
+struct Ahead {
+    index: Option<Index>,
+    chunk: Option<usize>,
+}
+
+impl Ahead {
+    fn new(video: &FileEntry) -> Self {
+        Self { index: Some(Index::new(video)), chunk: None }
+    }
+
+    fn is_done(&self) -> bool {
+        self.index.as_ref().is_some_and(Index::is_done)
+    }
+
+    async fn look(&mut self, store: &OpenStore) -> Res<()> {
+        let Some(mut index) = self.index.take() else { return Ok(()) };
+        if !index.is_done() {
+            let store = store.0.clone();
+            (index, self.chunk) = on_disk(move || {
+                let chunk = index.next(&store);
+                Ok((index, chunk))
+            })
+            .await?;
+        }
+        self.index = Some(index);
+        Ok(())
+    }
+
+    fn tell(&self, preview: &Preview) {
+        if self.is_done() {
+            preview.set_indexed();
+        }
     }
 }
 

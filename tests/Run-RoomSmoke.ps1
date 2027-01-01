@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('sample','early.mov','early.mp4','early.mkv','early-tail.mp4')] [string]$Fixture='sample',
+    [ValidateSet('sample','early.mov','early.mp4','early.mkv','early-tail.mp4','early-mid.mkv')] [string]$Fixture='sample',
     [switch]$Embed,
     [switch]$Season,
     [switch]$EarlySeason

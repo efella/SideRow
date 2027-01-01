@@ -112,7 +112,7 @@ jobs:
           ./tests/Run-GroupSmoke.ps1 -Sites
           ./tests/Run-RoomSmoke.ps1 -Season
           ./tests/Run-RoomSmoke.ps1 -Embed
-          foreach ($fixture in 'early.mp4','early.mov','early-tail.mp4','early.mkv') {
+          foreach ($fixture in 'early.mp4','early.mov','early-tail.mp4','early.mkv','early-mid.mkv') {
             ./tests/Run-RoomSmoke.ps1 -Fixture $fixture
           }
           ./tests/Run-RoomSmoke.ps1 -Fixture early.mp4 -EarlySeason

@@ -67,6 +67,8 @@ pub struct Preview {
     mime: &'static str,
     store: RefCell<Option<Arc<Store>>>,
     cache: RefCell<ChunkCache>,
+    /// The parts that a player reads before it starts are here.
+    indexed: Cell<bool>,
     unlocked: Cell<bool>,
     closed: Cell<bool>,
     hint: Cell<Option<usize>>,
@@ -133,6 +135,7 @@ impl Preview {
             file,
             store: RefCell::default(),
             cache: RefCell::default(),
+            indexed: Cell::default(),
             unlocked: Cell::default(),
             closed: Cell::default(),
             hint: Cell::default(),
@@ -181,6 +184,11 @@ impl Preview {
         self.refresh();
     }
 
+    /// Call before `attach` or `refresh`, which tell the player.
+    pub fn set_indexed(&self) {
+        self.indexed.set(true);
+    }
+
     /// Tells the player what it can use now, and wakes requests waiting for a chunk.
     pub fn refresh(&self) {
         if self.store.borrow().is_none() || self.closed.get() {
@@ -198,8 +206,8 @@ impl Preview {
             }
         }
         let prefix = ranges.first().filter(|r| r.0 == 0).map_or(0, |r| r.1);
-        // Players read the index at the end of the file before they start.
-        if prefix as u128 * 100 >= size as u128 * self.threshold as u128 && self.has(self.last()) {
+        let enough = prefix as u128 * 100 >= size as u128 * self.threshold as u128;
+        if enough && (self.indexed.get() || prefix == size) {
             self.unlocked.set(true);
         }
         if self.unlocked.get() {
@@ -274,10 +282,7 @@ impl Preview {
                     return Err("400 Bad Request");
                 }
                 let max_read = remaining.min(buf.len());
-                let n = stream
-                    .read(&mut buf[..max_read])
-                    .await
-                    .map_err(|_| "400 Bad Request")?;
+                let n = stream.read(&mut buf[..max_read]).await.map_err(|_| "400 Bad Request")?;
                 if n == 0 {
                     return Err("400 Bad Request");
                 }
