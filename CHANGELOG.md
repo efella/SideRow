@@ -8,6 +8,12 @@ All notable changes to SideRow are documented in this file.
 - When someone else in a room opens a web address, SideRow asks you before your computer connects to the site. It asks once per site until you leave the room. If you say no, you stay in the room without the video and the others can play without you. A host on 1.1 keeps waiting for you.
 - The default Discord status no longer shows season and episode numbers. **Full** still shows them.
 - Your Discord status stops showing the room as soon as you leave or close it.
+- Early Start finds the video's index in MP4, MOV, MKV and WebM files and downloads it right after the first part. Before, it downloaded the last part of the file, which doesn't always have the index.
+- While guests download with Early Start, the host's timeline shows which parts everyone already has. Guests on 1.1 don't report this, so there is no mark while one of them is downloading.
+- **Delete partial download** removes a download that is running, paused or cancelled. **Preferences → Storage** lists unfinished downloads that haven't been used for a week.
+- When the file being sent is moved, deleted or changed, or its drive is disconnected, both people see the file name and the reason. SideRow tries to open the file once more before it stops.
+- SideRow tells you before a download starts if the file is too large for a FAT32 drive.
+- On Windows, a large download no longer stalls while Windows fills the file with zeros.
 - Problems with the Discord connection are written to `logs/siderow.log` in SideRow's data folder. Before, they were dropped.
 
 ## [1.1.0] - 2026-12-29
