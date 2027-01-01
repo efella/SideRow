@@ -48,17 +48,17 @@ function Write-Manifest {
 }
 
 $versionManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
 
 PackageIdentifier: efella.SideRow
 PackageVersion: $Version
 DefaultLocale: en-US
 ManifestType: version
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
 "@
 
 $installerManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: efella.SideRow
 PackageVersion: $Version
@@ -82,11 +82,11 @@ Installers:
   InstallerUrl: $installerUrl
   InstallerSha256: $Sha256
 ManifestType: installer
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
 "@
 
 $localeManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: efella.SideRow
 PackageVersion: $Version
@@ -124,7 +124,7 @@ Tags:
 - open-source
 ReleaseNotesUrl: $releaseNotesUrl
 ManifestType: defaultLocale
-ManifestVersion: 1.9.0
+ManifestVersion: 1.28.0
 "@
 
 Write-Manifest -FileName 'efella.SideRow.yaml' -Content $versionManifest
