@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Membuat salinan lebih kecil dengan FFmpeg yang lebih cepat diunggah. File asli Anda tidak berubah.",
     "player.levelTip": "Seret untuk ubah. Klik ganda untuk reset.",
     "player.seek": "Lompat waktu",
+    "player.seekSafe": "Semua orang sudah punya bagian ini",
+    "player.seekWaits": "Masih ada yang mengunduh bagian ini",
     "player.audioEarlierTip": "Putar suara 50 ms lebih awal",
     "player.audioLaterTip": "Putar suara 50 ms lebih lambat",
     "player.subtitleEarlierTip": "Tampilkan subtitle 50 ms lebih awal",

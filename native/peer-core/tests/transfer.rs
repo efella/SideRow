@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{bytes, first_file, pair, same, write, Peer};
+use common::{bytes, first_file, mkv_with_index_at, pair, same, write, Peer};
 use serde_json::{json, Value};
 use siderow_peer::{disk::sha_hex, storage::CHUNK};
 
@@ -545,6 +545,33 @@ fn the_original_can_be_replaced_while_its_transfer_is_paused() {
     fs::rename(&other, folder).unwrap();
     host.transfer("pause", json!({"paused": false}));
     both_name_the_file(&host, &guest, "changed");
+}
+
+#[test]
+fn early_start_opens_with_the_index_and_the_sender_hears_what_has_arrived() {
+    let dir = tempfile::tempdir().unwrap();
+    let (data, at) = mkv_with_index_at(CHUNK_LEN * 8 + 5, CHUNK_LEN * 3);
+    assert_eq!((at / CHUNK_LEN, (data.len() - 1) / CHUNK_LEN), (8, 11));
+    let video = write(dir.path().join("src/movie.mkv"), &data);
+    let into = dir.path().join("in");
+    fs::create_dir(&into).unwrap();
+    let (host, guest) = pair(json!({}));
+    host.transfer("offer", json!({"paths": [video], "cap": 10}));
+    let offer = guest.state("incoming");
+    guest.transfer("save", json!({"id": offer["id"], "directory": into, "threshold": 25}));
+    let ready = guest.wait("preview");
+    let index = json!([8 * CHUNK, 9 * CHUNK]);
+    assert_eq!(ready["ranges"], json!([[0, 3 * CHUNK], index]));
+    let heard = host.wait("ranges");
+    assert_eq!(heard["peerId"], guest.id().as_str());
+    assert_eq!(heard["hash"], sha_hex(&data).to_uppercase());
+    assert_eq!((&heard["size"], &heard["ranges"]), (&json!(data.len()), &ready["ranges"]));
+    host.wait_for("ranges", |r| r["ranges"][0][1].as_u64() >= Some(5 * CHUNK));
+    assert!(same(&first_file(&guest.state("received")), &data));
+    // Nothing is left to show once the guest has it all.
+    host.wait_for("ranges", |r| r["ranges"].is_null());
+    let heard = host.count("ranges", |_| true);
+    assert!(heard <= 9, "{heard} messages for a five second download");
 }
 
 #[test]

@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "FFmpeg ile daha hızlı yüklenen, daha küçük bir kopya oluşturur. Orijinal dosyanız olduğu gibi kalır.",
     "player.levelTip": "Değiştirmek için sürükleyin. Sıfırlamak için çift tıklayın.",
     "player.seek": "Sarma",
+    "player.seekSafe": "Bu kısım herkeste var",
+    "player.seekWaits": "Bu kısmı hâlâ indiren biri var",
     "player.audioEarlierTip": "Sesi 50 ms erken oynat",
     "player.audioLaterTip": "Sesi 50 ms geç oynat",
     "player.subtitleEarlierTip": "Altyazıyı 50 ms erken göster",

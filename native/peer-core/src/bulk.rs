@@ -58,6 +58,10 @@ const CONNECT: Duration = Duration::from_secs(12);
 const DIRECT_GRACE: Duration = Duration::from_millis(2750);
 /// A source file that can't be read gets one more try after this.
 const READ_AGAIN: Duration = Duration::from_millis(500);
+/// How often a receiver says what it has, and in how many pieces at most. That keeps the message
+/// under 1 KiB.
+const HAVE_EVERY: Duration = Duration::from_secs(1);
+const MAX_RANGES: usize = 24;
 
 /// Settings and limits shared by every transfer in the room.
 pub struct Shared {
@@ -112,7 +116,16 @@ struct Job {
     meter: SpeedMeter,
     reported: Cell<Option<Instant>>,
     pending: RefCell<Option<(usize, oneshot::Sender<PathBuf>)>>,
+    have: Have,
     s: RefCell<JobState>,
+}
+
+/// What a receiver with Early Start has told the sender about the parts it has.
+#[derive(Default)]
+struct Have {
+    next: RefCell<Option<Value>>,
+    last: RefCell<Value>,
+    timer: Cell<bool>,
 }
 
 #[derive(Default)]
@@ -144,6 +157,8 @@ struct JobState {
     directory: Option<PathBuf>,
     /// Unfinished files on the receiver's disk. Stopping leaves them there.
     parts: Vec<PathBuf>,
+    /// The receiver has said what it has, so the app shows that.
+    shown_ranges: bool,
     observed: String,
     paused: bool,
     /// Resume was pressed here since the last drop. A "paused" the partner sent before hearing of it
@@ -316,6 +331,16 @@ fn observed_ipv4(text: &str) -> Option<std::net::SocketAddrV4> {
         .find_map(|part| part.parse().ok())
 }
 
+/// Keeps at most `MAX_RANGES`: the first, then the longest. The ranges are already joined.
+fn shorten(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
+    if ranges.len() > MAX_RANGES {
+        ranges[1..].sort_by_key(|(start, end)| std::cmp::Reverse(end - start));
+        ranges.truncate(MAX_RANGES);
+        ranges.sort_unstable();
+    }
+    ranges
+}
+
 fn cancel_reason(error: &Fail) -> Value {
     match error {
         Fail::Source { problem, file } => json!({"reason": problem.as_str(), "file": file}),
@@ -446,6 +471,7 @@ impl Bulk {
         if let Some(attempt) = attempt {
             attempt.stop();
         }
+        self.forget_ranges(j);
         let parts = std::mem::take(&mut j.s.borrow_mut().parts);
         if !parts.is_empty() && !j.sub_only {
             if extra.is_null() {
@@ -462,6 +488,89 @@ impl Bulk {
             let reason = cancel_reason(error);
             self.signal_job(j, "cancel", reason.clone());
             self.clear_with(j, &error.user_text(), reason);
+        }
+    }
+
+    // --- What the receiver has ------------------------------------------------------------
+
+    /// Tells the sender which parts of the video are here, at most once a second. 1.1 ignores it.
+    fn share_ranges(self: &Rc<Self>, j: &Rc<Job>, index: Option<usize>, info: &Value) {
+        let Ok(ranges) = serde_json::from_value::<Vec<(u64, u64)>>(info["ranges"].clone()) else {
+            return;
+        };
+        let mut packet = json!({"size": info["size"], "ranges": shorten(ranges)});
+        if let Some(index) = index {
+            packet["index"] = json!(index);
+        }
+        let other = |v: &Value| v["index"] != packet["index"];
+        // The last word on an episode must not be lost when the next one starts.
+        let waiting = j.have.next.borrow().as_ref().is_some_and(other);
+        if waiting {
+            self.send_ranges(j);
+        }
+        if *j.have.last.borrow() == packet {
+            return;
+        }
+        j.have.next.replace(Some(packet));
+        if j.have.timer.replace(true) {
+            return;
+        }
+        self.send_ranges(j);
+        let (this, job) = (Rc::downgrade(self), Rc::downgrade(j));
+        spawn_local(async move {
+            loop {
+                sleep(HAVE_EVERY).await;
+                let (Some(this), Some(job)) = (this.upgrade(), job.upgrade()) else { return };
+                if !this.is_current(&job) || !this.send_ranges(&job) {
+                    job.have.timer.set(false);
+                    return;
+                }
+            }
+        });
+    }
+
+    fn send_ranges(&self, j: &Job) -> bool {
+        let Some(packet) = j.have.next.take().filter(|_| self.online.get()) else {
+            return false;
+        };
+        self.signal_job(j, "have", packet.clone());
+        j.have.last.replace(packet);
+        true
+    }
+
+    /// Checks what the receiver says it has, and passes it on to the app.
+    fn show_ranges(&self, j: &Job, msg: &Value) {
+        let event = {
+            let mut s = j.s.borrow_mut();
+            let offset = match msg.get("index") {
+                None if s.count == 0 => Some(0),
+                Some(n) => n.as_u64().and_then(|n| s.episodes.get(n as usize)).map(|e| e.offset),
+                None => None,
+            };
+            let Some(file) = offset.and_then(|f| s.files.get(f)).cloned() else { return };
+            let ranges = serde_json::from_value::<Vec<(u64, u64)>>(msg["ranges"].clone());
+            let Ok(ranges) = ranges else { return };
+            let mut from = 0;
+            let sound = ranges.len() <= MAX_RANGES
+                && msg["size"] == file.size
+                && ranges.iter().all(|(start, end)| {
+                    let ok = *start >= from && start < end && *end <= file.size;
+                    from = *end;
+                    ok
+                });
+            if !sound || file.hash.is_none() {
+                return;
+            }
+            s.shown_ranges = true;
+            json!({"peerId": self.peer, "hash": file.hash().to_uppercase(), "size": file.size,
+                "ranges": ranges})
+        };
+        (self.emit)("ranges", event);
+    }
+
+    fn forget_ranges(&self, j: &Job) {
+        if std::mem::take(&mut j.s.borrow_mut().shown_ranges) {
+            (self.emit)("ranges", json!({"peerId": self.peer}));
         }
     }
 
@@ -685,6 +794,7 @@ impl Bulk {
             return;
         }
         self.shared.scheduler.leave(&self.peer);
+        j.have.last.take();
         let attempt = {
             let mut s = j.s.borrow_mut();
             cancel_timer(&mut s.retry);
@@ -1086,6 +1196,7 @@ impl Bulk {
                 }
                 self.shared.scheduler.leave(&self.peer);
                 self.signal_job(j, "complete", Value::Null);
+                self.forget_ranges(j);
                 self.report(j, "sent", "Partner verified the download.");
                 if self.is_current(j) {
                     self.job.take();
@@ -1432,6 +1543,7 @@ impl Bulk {
                 return;
             };
             if this.is_current(&job) {
+                this.share_ranges(&job, index, &info);
                 info["id"] = json!(id);
                 info["subs"] = json!(subs);
                 if let Some(index) = index {
@@ -1712,6 +1824,7 @@ impl Bulk {
                     self.clear(&j, "Partner stopped the transfer. Partial files kept.");
                 }
             }
+            "have" if j.sender => self.show_ranges(&j, msg),
             "accept" if j.sender => {
                 let paused = {
                     let mut s = j.s.borrow_mut();
@@ -2121,5 +2234,28 @@ impl OpenStore {
 impl Drop for OpenStore {
     fn drop(&mut self) {
         self.0.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_list_of_ranges_keeps_the_start_and_the_longest() {
+        let mut ranges: Vec<(u64, u64)> =
+            (0..300).map(|n| (n * 100, n * 100 + 1 + n % 50)).collect();
+        assert_eq!(shorten(ranges[..MAX_RANGES].to_vec()), ranges[..MAX_RANGES]);
+        ranges[0] = (0, 1);
+        let short = shorten(ranges.clone());
+        assert_eq!((short.len(), short[0]), (MAX_RANGES, (0, 1)));
+        assert!(short.windows(2).all(|w| w[0].1 < w[1].0));
+        assert!(short[1..]
+            .iter()
+            .all(|(start, end)| end - start > 40 && ranges.contains(&(*start, *end))));
+        let most = vec![(64 * GIB - 2, 64 * GIB - 1); MAX_RANGES];
+        let packet =
+            json!({"kind": "have", "id": "0".repeat(64), "size": 64 * GIB, "ranges": most});
+        assert!(packet.to_string().len() < 1024);
     }
 }

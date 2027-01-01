@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "FFmpeg ने लहान प्रत तयार करते, जी लवकर अपलोड होते. तुमची मूळ फाइल आहे तशीच राहते.",
     "player.levelTip": "बदलण्यासाठी ड्रॅग करा. रीसेटसाठी डबल-क्लिक करा.",
     "player.seek": "सीक",
+    "player.seekSafe": "हा भाग सर्वांकडे आहे",
+    "player.seekWaits": "कोणीतरी अजून हा भाग डाउनलोड करत आहे",
     "player.audioEarlierTip": "आवाज 50 ms आधी ऐकवा",
     "player.audioLaterTip": "आवाज 50 ms नंतर ऐकवा",
     "player.subtitleEarlierTip": "सबटायटल्स 50 ms आधी दाखवा",

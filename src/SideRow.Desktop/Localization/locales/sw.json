@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Hutumia FFmpeg kutengeneza nakala ndogo inayopakiwa haraka zaidi. Faili yako ya asili hubaki ilivyo.",
     "player.levelTip": "Buruta kubadilisha. Bofya mara mbili kuweka upya.",
     "player.seek": "Ruka hadi",
+    "player.seekSafe": "Kila mtu ana sehemu hii",
+    "player.seekWaits": "Kuna mtu bado anapakua sehemu hii",
     "player.audioEarlierTip": "Cheza sauti 50 ms mapema",
     "player.audioLaterTip": "Cheza sauti 50 ms baadaye",
     "player.subtitleEarlierTip": "Onyesha manukuu 50 ms mapema",

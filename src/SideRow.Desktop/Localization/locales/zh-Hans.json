@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "用 FFmpeg 生成更小的副本，上传更快。原文件保持不变。",
     "player.levelTip": "拖动调整，双击重置。",
     "player.seek": "播放进度",
+    "player.seekSafe": "所有人都有这一部分",
+    "player.seekWaits": "还有人正在下载这一部分",
     "player.audioEarlierTip": "声音提前 50 ms 播放",
     "player.audioLaterTip": "声音延后 50 ms 播放",
     "player.subtitleEarlierTip": "字幕提前 50 ms 显示",

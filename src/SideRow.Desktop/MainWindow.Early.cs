@@ -97,6 +97,34 @@ public partial class MainWindow
         peer?.Send(new {op="transfer",action="seek",id=preview.Id,index=preview.Index,fraction=(double)position/Duration});
     }
 
+    private sealed record GuestRanges(string PeerId,string Hash="",long Size=0,long[][]? Ranges=null);
+
+    /// <summary>A guest's engine said what it has downloaded. Without ranges, the download is over.</summary>
+    private void ShowGuestRanges(GuestRanges data)
+    {
+        if (!host || !guests.TryGetValue(data.PeerId,out var guest)) return;
+        if (data.Ranges==null) guest.Has.Clear();
+        else if (new SafeSeek.Have(data.Size,data.Ranges) is {IsValid:true} has) guest.Has[data.Hash]=has;
+    }
+
+    /// <summary>For the host's timeline. Null when nobody is downloading, or when someone is and can't say how far.</summary>
+    private (double Start,double End)[]? EveryoneHas()
+    {
+        if (!host || epoch=="" || Duration<=0) return null;
+        var people=new List<SafeSeek.Have>();
+        if (preview!=null && !previewComplete) people.Add(new(preview.Size,preview.Ranges));
+        var hash=Manifest;
+        foreach (var (id,guest) in guests)
+        {
+            if (guest.Gone || StaysOut(guest)) continue;
+            if (hash!="" && guest.Has.TryGetValue(hash,out var has)) people.Add(has);
+            // SideRow 1.1 doesn't send this. A mark that leaves someone out would be wrong.
+            else if (Matched(guest) && members.Any(m=>m.PeerId==id && m.TransferProgress is >0 and <100)) return null;
+        }
+        if (people.All(p=>p.Ranges is [[0,var end]] && end==p.Size)) return null;
+        return SafeSeek.Everyone(people,Duration);
+    }
+
     private void CheckBuffer(long now)
     {
         if (preview==null || epoch=="" || closed) return;

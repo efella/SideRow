@@ -484,6 +484,9 @@ public partial class MainWindow
             case "preview":
                 PreviewChanged(value.Deserialize<PreviewInfo>(JsonSerializerOptions.Web)!);
                 break;
+            case "ranges":
+                ShowGuestRanges(value.Deserialize<GuestRanges>(JsonSerializerOptions.Web)!);
+                break;
             case "transfer":
                 ShowTransfer(value.Deserialize<TransferStatus>(JsonSerializerOptions.Web)!);
                 break;
