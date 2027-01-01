@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Alguien te está enviando un subtítulo",
     "transfer.stoppedResume": "Transferencia detenida. Elige la misma carpeta la próxima vez para continuar.",
     "transfer.stopped": "Detenida",
+    "transfer.noSpace": "No hay suficiente espacio libre en esta unidad. Libera espacio o elige otra carpeta.",
+    "transfer.fat32": "Esta unidad usa FAT32, que no admite archivos de 4 GiB o más. Elige una carpeta en otra unidad.",
     "transfer.noRecipients": "Nadie en la sala puede recibir este archivo ahora.",
     "transfer.finishFirst": "Únete a una sala y espera a que termine la transferencia actual.",
     "transfer.connectFirst": "Únete a una sala y abre el video que quieres enviar.",

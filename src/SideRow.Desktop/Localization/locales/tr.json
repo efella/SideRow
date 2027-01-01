@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Biri size altyazı gönderiyor",
     "transfer.stoppedResume": "Durduruldu. Devam etmek için bir dahaki sefere aynı klasörü seçin.",
     "transfer.stopped": "Durduruldu",
+    "transfer.noSpace": "Bu sürücüde yeterli boş alan yok. Yer açın veya başka bir klasör seçin.",
+    "transfer.fat32": "Bu sürücü FAT32 kullanıyor ve 4 GiB veya daha büyük dosyaları saklayamaz. Başka bir sürücüde klasör seçin.",
     "transfer.noRecipients": "Odada şu anda bu dosyayı alabilecek kimse yok.",
     "transfer.finishFirst": "Önce bir odaya katılın ve süren aktarımın bitmesini bekleyin.",
     "transfer.connectFirst": "Bir odaya katılın ve göndermek istediğiniz videoyu açın.",

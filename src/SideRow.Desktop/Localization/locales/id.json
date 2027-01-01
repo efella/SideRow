@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Ada yang mengirimi Anda subtitle",
     "transfer.stoppedResume": "Dihentikan. Pilih folder yang sama lain kali untuk melanjutkan.",
     "transfer.stopped": "Dihentikan",
+    "transfer.noSpace": "Ruang kosong di drive ini tidak cukup. Kosongkan sebagian ruang atau pilih folder lain.",
+    "transfer.fat32": "Drive ini memakai FAT32, yang tidak bisa menyimpan file 4 GiB atau lebih. Pilih folder di drive lain.",
     "transfer.noRecipients": "Saat ini tidak ada orang di ruang yang bisa menerima file ini.",
     "transfer.finishFirst": "Gabung ke ruang dan tunggu transfer saat ini selesai dulu.",
     "transfer.connectFirst": "Gabung ke ruang dan buka video yang ingin Anda kirim.",

@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "누군가 자막을 보내고 있어요",
     "transfer.stoppedResume": "중지됐어요. 다음에 같은 폴더를 선택하면 이어서 받을 수 있어요.",
     "transfer.stopped": "중지됨",
+    "transfer.noSpace": "이 드라이브에 남은 공간이 부족해요. 공간을 비우거나 다른 폴더를 선택하세요.",
+    "transfer.fat32": "이 드라이브는 FAT32 형식이라 4 GiB 이상의 파일을 저장할 수 없어요. 다른 드라이브의 폴더를 선택하세요.",
     "transfer.noRecipients": "지금 방에 이 파일을 받을 수 있는 사람이 없어요.",
     "transfer.finishFirst": "먼저 방에 참가하고 현재 전송이 끝날 때까지 기다리세요.",
     "transfer.connectFirst": "방에 참가한 뒤 전송할 영상을 여세요.",

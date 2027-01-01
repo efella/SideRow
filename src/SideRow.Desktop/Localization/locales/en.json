@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Someone is sending you a subtitle",
     "transfer.stoppedResume": "Stopped. Choose the same folder next time to continue.",
     "transfer.stopped": "Stopped",
+    "transfer.noSpace": "There isn't enough free space on this drive. Free some space or choose another folder.",
+    "transfer.fat32": "This drive uses FAT32, which can't hold a file of 4 GiB or more. Choose a folder on another drive.",
     "transfer.noRecipients": "Nobody in the room can receive this file right now.",
     "transfer.finishFirst": "Join a room and let the current transfer finish first.",
     "transfer.connectFirst": "Join a room and open the video you want to send.",

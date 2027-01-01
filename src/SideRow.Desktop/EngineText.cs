@@ -36,6 +36,8 @@ internal static class EngineText
         ["Stopped. Choose the same folder next time to resume."] = "transfer.stoppedResume",
         ["Stopped."] = "transfer.stopped",
         ["Stopped for replacement."] = "transfer.stopped",
+        ["Insufficient disk space"] = "transfer.noSpace",
+        ["This drive is formatted as FAT32, which can't hold files of 4 GiB or more"] = "transfer.fat32",
         ["No available recipients."] = "transfer.noRecipients",
         ["Room unavailable. Check invite, connection and HTTPS relay."] = "errors.roomUnavailable",
         ["Invite expired. Create a fresh room."] = "errors.inviteExpiredHost",

@@ -189,6 +189,107 @@ pub fn publish(part: &Path, dest: &Path) -> Res<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn wide(path: &Path) -> Vec<u16> {
+    std::os::windows::ffi::OsStrExt::encode_wide(path.as_os_str()).chain([0]).collect()
+}
+
+/// Lets a file have gaps that take no space. Without this, Windows fills everything before a
+/// chunk near the end of a new file with zeros, which can take minutes on a hard disk.
+///
+/// Only Windows needs it. FAT32 and exFAT drives and some network shares can't do it, and the
+/// download works there without it, so a failure is not an error.
+pub fn set_sparse(file: &File, sparse: bool) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::{Ioctl::FSCTL_SET_SPARSE, IO::DeviceIoControl};
+        let (flag, mut returned) = (sparse as u8, 0);
+        // SAFETY: the handle is open for the whole call, and both pointers are to live locals.
+        unsafe {
+            DeviceIoControl(
+                file.as_raw_handle(),
+                FSCTL_SET_SPARSE,
+                std::ptr::from_ref(&flag).cast(),
+                1,
+                std::ptr::null_mut(),
+                0,
+                &mut returned,
+                std::ptr::null_mut(),
+            );
+        }
+    }
+    #[cfg(unix)]
+    let _ = (file, sparse);
+}
+
+/// The space a file takes on its drive, which is less than its size when it has gaps.
+pub fn used_space(path: &Path) -> u64 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Storage::FileSystem::{GetCompressedFileSizeW, INVALID_FILE_SIZE};
+        let mut high = 0;
+        // SAFETY: the path ends with a zero and outlives the call, like `high`.
+        let low = unsafe { GetCompressedFileSizeW(wide(path).as_ptr(), &mut high) };
+        if low != INVALID_FILE_SIZE {
+            return u64::from(high) << 32 | u64::from(low);
+        }
+        fs::metadata(path).map_or(0, |m| m.len())
+    }
+    #[cfg(unix)]
+    fs::metadata(path).map_or(0, |m| std::os::unix::fs::MetadataExt::blocks(&m) * 512)
+}
+
+/// Whether a folder is on a FAT drive, which can't hold files of 4 GiB. `None` if unknown.
+#[cfg(windows)]
+pub fn is_fat(folder: &Path) -> Option<bool> {
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+    let mut volume = vec![0u16; 32_768];
+    let mut name = [0u16; 64];
+    // SAFETY: each buffer is passed with its own length, and Windows allows null for the rest.
+    let known = unsafe {
+        GetVolumePathNameW(wide(folder).as_ptr(), volume.as_mut_ptr(), volume.len() as u32) != 0
+            && GetVolumeInformationW(
+                volume.as_ptr(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                name.as_mut_ptr(),
+                name.len() as u32,
+            ) != 0
+    };
+    let end = name.iter().position(|c| *c == 0)?;
+    let name = String::from_utf16_lossy(&name[..end]).to_uppercase();
+    (known && !name.is_empty())
+        .then(|| matches!(name.as_str(), "FAT" | "FAT12" | "FAT16" | "FAT32"))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn is_fat(folder: &Path) -> Option<bool> {
+    let path = std::ffi::CString::new(folder.as_os_str().as_encoded_bytes()).ok()?;
+    // SAFETY: all zeros is a valid `statfs`.
+    let mut found: libc::statfs = unsafe { std::mem::zeroed() };
+    // SAFETY: the path ends with a zero, and both pointers outlive the call.
+    if unsafe { libc::statfs(path.as_ptr(), &mut found) } != 0 {
+        return None;
+    }
+    #[cfg(target_os = "linux")]
+    return Some(found.f_type as u64 == 0x4d44);
+    #[cfg(target_os = "macos")]
+    {
+        let name: Vec<u8> =
+            found.f_fstypename.iter().take_while(|c| **c != 0).map(|c| *c as u8).collect();
+        Some(name == b"msdos")
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+pub fn is_fat(_: &Path) -> Option<bool> {
+    None
+}
+
 static OPEN_FOLDERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
 
 fn open_folders() -> std::sync::MutexGuard<'static, HashSet<PathBuf>> {

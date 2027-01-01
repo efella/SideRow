@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Quelqu’un vous envoie un sous-titre",
     "transfer.stoppedResume": "Arrêté. Choisissez le même dossier la prochaine fois pour continuer.",
     "transfer.stopped": "Arrêté",
+    "transfer.noSpace": "Il n’y a pas assez d’espace libre sur ce lecteur. Libérez de l’espace ou choisissez un autre dossier.",
+    "transfer.fat32": "Ce lecteur utilise FAT32, qui ne peut pas contenir de fichier de 4 GiB ou plus. Choisissez un dossier sur un autre lecteur.",
     "transfer.noRecipients": "Personne dans le salon ne peut recevoir ce fichier pour le moment.",
     "transfer.finishFirst": "Rejoignez un salon et attendez la fin du transfert en cours.",
     "transfer.connectFirst": "Rejoignez un salon et ouvrez la vidéo que vous voulez envoyer.",

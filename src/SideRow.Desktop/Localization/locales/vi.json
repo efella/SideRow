@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Có người đang gửi phụ đề cho bạn",
     "transfer.stoppedResume": "Đã dừng. Lần sau hãy chọn đúng thư mục này để tiếp tục.",
     "transfer.stopped": "Đã dừng",
+    "transfer.noSpace": "Ổ đĩa này không còn đủ dung lượng trống. Hãy giải phóng dung lượng hoặc chọn thư mục khác.",
+    "transfer.fat32": "Ổ đĩa này dùng FAT32, không thể chứa tệp từ 4 GiB trở lên. Hãy chọn thư mục trên ổ đĩa khác.",
     "transfer.noRecipients": "Hiện không có ai trong phòng nhận được tệp này.",
     "transfer.finishFirst": "Hãy vào phòng và chờ lượt truyền hiện tại hoàn tất.",
     "transfer.connectFirst": "Hãy vào phòng và mở video bạn muốn gửi.",

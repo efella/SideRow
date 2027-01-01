@@ -956,6 +956,8 @@
     "transfer.incomingSubtitle": "Jemand sendet dir einen Untertitel",
     "transfer.stoppedResume": "Gestoppt. Wähle beim nächsten Mal denselben Ordner, um fortzufahren.",
     "transfer.stopped": "Gestoppt",
+    "transfer.noSpace": "Auf diesem Laufwerk ist nicht genug Platz frei. Schaffe Platz oder wähle einen anderen Ordner.",
+    "transfer.fat32": "Dieses Laufwerk verwendet FAT32 und kann keine Datei ab 4 GiB aufnehmen. Wähle einen Ordner auf einem anderen Laufwerk.",
     "transfer.noRecipients": "Niemand im Raum kann diese Datei gerade empfangen.",
     "transfer.finishFirst": "Tritt einem Raum bei und warte, bis der laufende Transfer fertig ist.",
     "transfer.connectFirst": "Tritt einem Raum bei und öffne das Video, das du senden möchtest.",
