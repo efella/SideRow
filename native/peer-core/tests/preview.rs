@@ -86,6 +86,10 @@ impl Fixture {
     fn add(&self, i: usize) {
         let end = self.movie.len().min((i + 1) * LEN);
         self.store.put(0, i, &self.movie[i * LEN..end]).unwrap();
+        // The download loop does this once it has the index. Here that is the last chunk.
+        if i == 4 {
+            self.preview.set_indexed();
+        }
         self.preview.refresh();
     }
 
@@ -106,12 +110,12 @@ fn run<F: std::future::Future<Output = ()>>(test: F) {
 }
 
 #[test]
-fn it_opens_with_the_start_the_end_and_a_quarter_then_serves_ranges() {
+fn it_opens_with_the_index_and_a_quarter_then_serves_ranges() {
     run(async {
         let f = Fixture::new("movie.mp4").await;
         f.add(0);
         f.add(1);
-        assert!(f.events.borrow().is_empty(), "the end of the file is still missing");
+        assert!(f.events.borrow().is_empty(), "the index is still missing");
         f.add(4);
         {
             let events = f.events.borrow();
@@ -177,7 +181,7 @@ fn every_video_type_is_served_as_what_it_is() {
             ("mp4", "video/mp4"),
         ] {
             let f = Fixture::new(&format!("Episode.{}", ext.to_uppercase())).await;
-            assert_eq!(storage::order(&f.manifest), [(0, 0), (0, 4), (0, 1), (0, 2), (0, 3)]);
+            assert_eq!(storage::order(&f.manifest), [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4)]);
             assert!(f.preview.url().ends_with(&format!(".{ext}")));
             for i in [0, 1, 4] {
                 f.add(i);

@@ -50,6 +50,7 @@ dotnet publish src/SideRow.Desktop -c Release -r win-x64 --self-contained true -
 ./tests/Run-RoomSmoke.ps1 -Fixture early.mov
 ./tests/Run-RoomSmoke.ps1 -Fixture early-tail.mp4
 ./tests/Run-RoomSmoke.ps1 -Fixture early.mkv
+./tests/Run-RoomSmoke.ps1 -Fixture early-mid.mkv
 ```
 
 The room test uses two muted local processes with public discovery and relays disabled; logs go to a unique folder under `artifacts/`.

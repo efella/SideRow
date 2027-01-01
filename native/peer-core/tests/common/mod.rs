@@ -251,3 +251,36 @@ impl Relay {
         }
     }
 }
+
+/// An MP4 with its index, `moov`, behind the video. Returns where the index starts.
+pub fn mp4_with_index_last(video: usize, index: usize) -> (Vec<u8>, usize) {
+    let atom = |kind: &[u8; 4], content: &[u8]| {
+        [&(content.len() as u32 + 8).to_be_bytes()[..], kind, content].concat()
+    };
+    let start = [atom(b"ftyp", &[1; 24]), atom(b"mdat", &bytes(video))].concat();
+    let at = start.len();
+    (([start, atom(b"moov", &bytes(index))].concat()), at)
+}
+
+/// An MKV with its index, `Cues`, behind `video` bytes and in front of `rest` bytes. Returns
+/// where the index starts.
+pub fn mkv_with_index_at(video: usize, rest: usize) -> (Vec<u8>, usize) {
+    let part = |id: &[u8], content: &[u8]| {
+        [id, &(content.len() as u64 | 1 << 56).to_be_bytes(), content].concat()
+    };
+    let seek_head = |position: u64| {
+        let id = part(&[0x53, 0xAB], &[0x1C, 0x53, 0xBB, 0x6B]);
+        let position = part(&[0x53, 0xAC], &position.to_be_bytes());
+        part(&[0x11, 0x4D, 0x9B, 0x74], &part(&[0x4D, 0xBB], &[id, position].concat()))
+    };
+    let cluster = part(&[0x1F, 0x43, 0xB6, 0x75], &bytes(video));
+    let at = seek_head(0).len() + cluster.len();
+    let mut segment = [seek_head(at as u64), cluster].concat();
+    segment.extend(part(&[0x1C, 0x53, 0xBB, 0x6B], &bytes(2000)));
+    if rest > 0 {
+        segment.extend(part(&[0xEC], &vec![0; rest]));
+    }
+    let header = part(&[0x1A, 0x45, 0xDF, 0xA3], &[0; 20]);
+    let start = header.len() + 12;
+    ([header, part(&[0x18, 0x53, 0x80, 0x67], &segment)].concat(), start + at)
+}

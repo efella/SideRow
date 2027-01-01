@@ -20,6 +20,7 @@ use crate::{
     code::is_hex,
     disk::{self, FolderLock, Info},
     error::{check, valid, Fail, Res, BAD_METADATA},
+    index::Gap,
     names::{self, Kind, PlanOptions},
 };
 
@@ -128,18 +129,13 @@ pub fn validate(m: &Manifest, listing: bool) -> Res<()> {
     Ok(())
 }
 
-/// Subtitles first, then the ends of the video that a player needs to open it, then the rest.
+/// Subtitles first, then the video from start to end. `index.rs` picks what has to come earlier.
 pub fn order(m: &Manifest) -> Vec<(usize, usize)> {
     let mut result = Vec::new();
     for (f, file) in m.files.iter().enumerate().skip(1) {
         result.extend((0..file.chunks().len()).map(|i| (f, i)));
     }
-    let last = m.files[0].chunks().len().saturating_sub(1);
-    result.push((0, 0));
-    if last > 0 {
-        result.push((0, last));
-    }
-    result.extend((1..last).map(|i| (0, i)));
+    result.extend((0..m.files[0].chunks().len()).map(|i| (0, i)));
     result
 }
 
@@ -655,6 +651,20 @@ impl Store {
 
     pub fn has(&self, f: usize, i: usize) -> bool {
         self.entry(f).is_ok_and(|e| e.has(i))
+    }
+
+    /// Reads bytes of the video whose chunks are here.
+    pub fn peek(&self, at: u64, length: usize) -> Result<Vec<u8>, Gap> {
+        let entry = self.entry(0).map_err(|_| Gap::Unreadable)?;
+        let end = at.checked_add(length as u64).filter(|end| length > 0 && *end <= entry.file.size);
+        let end = end.ok_or(Gap::Unreadable)?;
+        let mut chunks = (at / CHUNK) as usize..=((end - 1) / CHUNK) as usize;
+        if let Some(missing) = chunks.find(|i| !entry.has(*i)) {
+            return Err(Gap::Chunk(missing));
+        }
+        let handles = entry.handles();
+        let file = handles.data.as_ref().ok_or(Gap::Unreadable)?;
+        disk::read_at(file, at, length).map_err(|_| Gap::Unreadable)
     }
 
     pub fn put(&self, f: usize, i: usize, data: &[u8]) -> Res<()> {
