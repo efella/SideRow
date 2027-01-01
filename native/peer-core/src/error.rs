@@ -5,12 +5,53 @@
 
 use std::{fmt, io};
 
+/// Why a file that is being sent can't be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Problem {
+    /// The folder is there and the file isn't.
+    Missing,
+    /// The folder isn't there either, as when a USB drive is pulled out.
+    Disconnected,
+    Changed,
+    Unreadable,
+}
+
+impl Problem {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Problem::Missing => "missing",
+            Problem::Disconnected => "disconnected",
+            Problem::Changed => "changed",
+            Problem::Unreadable => "unreadable",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        use Problem::*;
+        [Missing, Disconnected, Changed, Unreadable].into_iter().find(|p| p.as_str() == text)
+    }
+
+    /// The app shows this in its own language. See `SourceProblem` there.
+    pub fn text(self, file: &str) -> String {
+        match self {
+            Problem::Missing => format!("\"{file}\" was moved, renamed or deleted."),
+            Problem::Disconnected => {
+                format!("The drive or folder with \"{file}\" can't be reached.")
+            }
+            Problem::Changed => format!("\"{file}\" changed after the transfer started."),
+            Problem::Unreadable => format!("\"{file}\" can't be read."),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fail {
     /// A permanent problem with a message that is safe to show.
     Message(&'static str),
     /// A file system error, reduced to its POSIX-style code so paths never leak.
     Io(&'static str),
+    /// A file that is being sent can't be read. Names the file, never its folder.
+    Source { problem: Problem, file: String },
     /// The connection went away or the attempt was replaced. Safe to retry.
     Network,
 }
@@ -28,6 +69,7 @@ impl Fail {
             Fail::Io(code) => {
                 format!("File access failed ({code}). Check disk space and permissions.")
             }
+            Fail::Source { problem, file } => problem.text(file),
             Fail::Network => "Transfer failed. Check the files and try again.".to_owned(),
         }
     }

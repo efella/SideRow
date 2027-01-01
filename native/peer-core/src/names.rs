@@ -103,7 +103,7 @@ fn is_reserved(stem: &str) -> bool {
     })
 }
 
-fn is_plain_name(name: &str) -> bool {
+pub fn is_plain_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 180
         && is_nfc(name)

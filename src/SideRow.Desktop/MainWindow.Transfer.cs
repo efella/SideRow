@@ -519,7 +519,8 @@ public partial class MainWindow
         if(idle) ScopeLabel();
         var eta=next.Speed>0 ? TimeSpan.FromSeconds(Math.Min(31536000,(next.Total-next.Done)/(double)next.Speed)) : TimeSpan.Zero;
         var estimate=next.Speed>0 ? T("transfer.speedLeft",("speed",Bytes(next.Speed)+"/s"),("time",$"{(int)eta.TotalHours:D2}:{eta.Minutes:D2}:{eta.Seconds:D2}")) : T("transfer.estimatingSpeed");
-        TransferInfo.Text=next.CanRelay ?
+        var problem=EngineText.SourceProblem(next.Reason,next.File,next.Sender);
+        TransferInfo.Text=problem!="" ? problem : next.CanRelay ?
             T("transfer.relayPrompt",("size",$"{Math.Max(0,next.RelayBytes ?? (next.Total-next.Done))/1048576d:0.##}")) :
             state=="moving" ? Loc.Instance.Mark($"{Bytes(next.Done)} · {pct:0.0}% · {estimate}") :
             incoming?Bytes(next.Total):state=="sent"?(Group?T("transfer.groupComplete"):T("transfer.complete")):EngineText.Translate(next.Detail);
@@ -555,8 +556,9 @@ public partial class MainWindow
         RefreshTransferSection();
         if (state=="idle" && prevState is not ("idle" or "received"))
         {
-            // The section folds when nothing is running.
-            if (next.Partials is {Length:>0}) OpenTransferSection();
+            // The section folds when nothing is running, which would hide why it stopped.
+            if (problem!="" || next.Partials is {Length:>0}) OpenTransferSection();
+            if (problem!="") Notice(problem);
             if (next.Id==deletePartialOf && next.Partials is {Length:>0} files) _=DeletePartial(files);
             deletePartialOf="";
         }

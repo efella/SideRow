@@ -80,6 +80,21 @@ public partial class LocalizationTests
         Assert.All(EngineText.Keys.Keys, text => Assert.Contains($"\"{text}\"", said));
     }
 
+    [Fact]
+    public void A_source_problem_names_the_file_on_both_sides()
+    {
+        foreach (var reason in new[] { "missing", "disconnected", "changed", "unreadable" })
+        {
+            var (sender, receiver) = (EngineText.SourceProblem(reason, "Film.mkv", true), EngineText.SourceProblem(reason, "Film.mkv", false));
+            Assert.NotEqual(sender, receiver);
+            Assert.All([sender, receiver], text => Assert.Contains("Film.mkv", text));
+        }
+        // A newer engine may know more reasons, and a message can lack the name.
+        Assert.Equal("", EngineText.SourceProblem("melted", "Film.mkv", true));
+        Assert.Equal("", EngineText.SourceProblem("missing", "", false));
+        Assert.Equal("", EngineText.SourceProblem(null, null, false));
+    }
+
     [Theory, MemberData(nameof(Codes))]
     public void No_key_appears_twice(string code)
     {

@@ -46,6 +46,18 @@ internal static class EngineText
         ["Could not join. Check the invite and relay settings."] = "errors.joinFailed"
     };
 
+    /// <summary>Why a transfer stopped when the file that was being sent can't be read.</summary>
+    /// <returns>An empty string for a reason that this version doesn't know.</returns>
+    public static string SourceProblem(string? reason, string? file, bool sender)
+    {
+        if (string.IsNullOrEmpty(file)) return "";
+        var key = reason switch
+        {
+            "missing" => "Missing", "disconnected" => "Disconnected", "changed" => "Changed", "unreadable" => "Unreadable", _ => ""
+        };
+        return key == "" ? "" : T((sender ? "transfer.source" : "transfer.partnerSource") + key, ("file", file));
+    }
+
     public static string Translate(string? text)
     {
         if (string.IsNullOrEmpty(text)) return "";

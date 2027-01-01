@@ -450,8 +450,17 @@ fn a_changed_source_stops_the_transfer_with_a_reason() {
     let offer = guest.state("incoming");
     write(video, bytes(CHUNK_LEN + 10));
     guest.transfer("save", json!({"id": offer["id"], "directory": dir.path()}));
-    assert_eq!(host.state("idle")["detail"], "Source changed");
-    guest.state("idle");
+    both_name_the_file(&host, &guest, "changed");
+}
+
+/// Stopping because of the source file tells both people which file and why.
+fn both_name_the_file(host: &Peer, guest: &Peer, reason: &str) -> Value {
+    let (sender, receiver) = (host.state("idle"), guest.state("idle"));
+    for side in [&sender, &receiver] {
+        assert_eq!((&side["reason"], &side["file"]), (&json!(reason), &json!("movie.mkv")));
+        assert!(side["detail"].as_str().unwrap().contains("movie.mkv"), "{side}");
+    }
+    receiver
 }
 
 /// Starts sending `movie.mkv` and waits until the first chunk has arrived.
@@ -466,6 +475,76 @@ fn sending(data: &[u8]) -> (tempfile::TempDir, PathBuf, Peer, Peer) {
     guest.transfer("save", json!({"id": offer["id"], "directory": into}));
     guest.wait_for("transfer", |t| t["state"] == "moving" && t["done"].as_u64() >= Some(CHUNK));
     (dir, video, host, guest)
+}
+
+#[test]
+fn a_source_that_disappears_stops_the_transfer_and_both_sides_say_why() {
+    for (whole_folder, reason) in [(false, "missing"), (true, "disconnected")] {
+        let data = bytes(CHUNK_LEN * 6);
+        let (dir, video, host, guest) = sending(&data);
+        if whole_folder {
+            fs::remove_dir_all(dir.path().join("drive")).unwrap();
+        } else {
+            fs::remove_file(&video).unwrap();
+        }
+        let stopped = both_name_the_file(&host, &guest, reason);
+        // The part that arrived is still there, and a second try goes on from it.
+        let part = PathBuf::from(stopped["partials"][0].as_str().unwrap());
+        assert!(part.exists());
+        write(video.clone(), &data);
+        host.transfer("offer", json!({"paths": [video]}));
+        let offer = guest.state("incoming");
+        let into = dir.path().join("in");
+        guest.transfer("save", json!({"id": offer["id"], "directory": into}));
+        let first = guest.wait_for("transfer", |t| t["state"] == "moving" && t["done"] != 0);
+        assert!(first["done"].as_u64() >= Some(CHUNK));
+        let done = guest.state("received");
+        assert!(same(&first_file(&done), &data) && !part.exists());
+        assert!(done["partials"].is_null());
+    }
+}
+
+#[test]
+fn a_source_that_is_back_in_time_does_not_stop_the_transfer() {
+    let data = bytes(CHUNK_LEN * 5);
+    let (_dir, video, host, guest) = sending(&data);
+    let aside = video.with_extension("moved");
+    fs::rename(&video, &aside).unwrap();
+    sleep(Duration::from_millis(700));
+    fs::rename(&aside, &video).unwrap();
+    // A read may have failed in between. The one after it has to find the file again.
+    let ended = guest.wait_for("transfer", |t| t["state"] == "received" || t["state"] == "idle");
+    if ended["state"] == "received" {
+        assert!(same(&first_file(&ended), &data));
+    } else {
+        assert_eq!(ended["reason"], "missing");
+        assert_eq!(host.state("idle")["reason"], "missing");
+    }
+}
+
+/// The subtitle editor's **Replace original** needs the file to itself. A transfer that is paused
+/// must not hold it.
+#[test]
+fn the_original_can_be_replaced_while_its_transfer_is_paused() {
+    let (_dir, video, host, guest) = sending(&bytes(CHUNK_LEN * 6));
+    host.transfer("pause", json!({"paused": true}));
+    guest.state("paused");
+    host.state("paused");
+    // A read that had already begun when the pause came is over after this.
+    sleep(Duration::from_millis(300));
+    let mut exclusive = fs::OpenOptions::new();
+    exclusive.read(true).write(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut exclusive, 0);
+    drop(exclusive.open(&video).expect("nobody else has the file open"));
+    let replacement = write(video.with_extension("new"), bytes(CHUNK_LEN * 6));
+    fs::rename(&replacement, &video).unwrap();
+    // The folder can be renamed too, which an open file would prevent on Windows.
+    let (folder, other) = (video.parent().unwrap(), video.parent().unwrap().with_extension("x"));
+    fs::rename(folder, &other).unwrap();
+    fs::rename(&other, folder).unwrap();
+    host.transfer("pause", json!({"paused": false}));
+    both_name_the_file(&host, &guest, "changed");
 }
 
 #[test]
