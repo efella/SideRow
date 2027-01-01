@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Phim lẻ và phim bộ (tải khoảng 230 MiB)",
     "ratings.imdbEpisodes": "Phim lẻ, phim bộ và từng tập (tải khoảng 285 MiB)",
     "ratings.imdbNeedsUpdate": "Chọn Cập nhật để thêm điểm của từng tập.",
+    "confirm.siteAscii": "Tên kỹ thuật: {name}",
     "discord.inRoom": "Trong phòng xem",
     "discord.waitingForMovie": "Đang chờ phim",
     "discord.browsing": "Đang duyệt thư viện",

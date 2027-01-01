@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Filmler ve diziler (yaklaşık 230 MiB indirilir)",
     "ratings.imdbEpisodes": "Filmler, diziler ve bölümler (yaklaşık 285 MiB indirilir)",
     "ratings.imdbNeedsUpdate": "Bölüm puanlarını eklemek için Güncelle'yi seçin.",
+    "confirm.siteAscii": "Teknik ad: {name}",
     "discord.inRoom": "İzleme odasında",
     "discord.waitingForMovie": "Film bekleniyor",
     "discord.browsing": "Kitaplığa göz atıyor",

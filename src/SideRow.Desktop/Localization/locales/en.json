@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Movies and series (downloads about 230 MiB)",
     "ratings.imdbEpisodes": "Movies, series and episodes (downloads about 285 MiB)",
     "ratings.imdbNeedsUpdate": "Select Update to add the episode ratings.",
+    "confirm.siteAscii": "Technical name: {name}",
     "discord.inRoom": "In a watch room",
     "discord.waitingForMovie": "Waiting for a movie",
     "discord.browsing": "Browsing library",

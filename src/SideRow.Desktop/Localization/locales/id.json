@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Film dan serial (mengunduh sekitar 230 MiB)",
     "ratings.imdbEpisodes": "Film, serial, dan episode (mengunduh sekitar 285 MiB)",
     "ratings.imdbNeedsUpdate": "Pilih Perbarui untuk menambahkan rating episode.",
+    "confirm.siteAscii": "Nama teknis: {name}",
     "discord.inRoom": "Di ruang nonton",
     "discord.waitingForMovie": "Menunggu film",
     "discord.browsing": "Melihat pustaka",

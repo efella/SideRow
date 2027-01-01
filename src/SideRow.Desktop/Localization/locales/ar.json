@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "الأفلام والمسلسلات (حجم التنزيل نحو 230 MiB)",
     "ratings.imdbEpisodes": "الأفلام والمسلسلات والحلقات (حجم التنزيل نحو 285 MiB)",
     "ratings.imdbNeedsUpdate": "اختر «تحديث» لإضافة تقييمات الحلقات.",
+    "confirm.siteAscii": "الاسم التقني: {name}",
     "discord.inRoom": "في غرفة مشاهدة",
     "discord.waitingForMovie": "في انتظار فيلم",
     "discord.browsing": "يتصفح المكتبة",

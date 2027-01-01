@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "चित्रपट आणि मालिका (सुमारे 230 MiB डाउनलोड)",
     "ratings.imdbEpisodes": "चित्रपट, मालिका आणि भाग (सुमारे 285 MiB डाउनलोड)",
     "ratings.imdbNeedsUpdate": "भागांचे रेटिंग जोडण्यासाठी 'अपडेट करा' निवडा.",
+    "confirm.siteAscii": "तांत्रिक नाव: {name}",
     "discord.inRoom": "वॉच रूममध्ये",
     "discord.waitingForMovie": "चित्रपटाची वाट पाहत आहे",
     "discord.browsing": "लायब्ररी पाहत आहे",

@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "فلمیں اور سیریز (ڈاؤن لوڈ تقریباً 230 MiB)",
     "ratings.imdbEpisodes": "فلمیں، سیریز اور اقساط (ڈاؤن لوڈ تقریباً 285 MiB)",
     "ratings.imdbNeedsUpdate": "اقساط کی ریٹنگز شامل کرنے کے لیے «اپ ڈیٹ کریں» منتخب کریں۔",
+    "confirm.siteAscii": "تکنیکی نام: {name}",
     "discord.inRoom": "دیکھنے کے کمرے میں",
     "discord.waitingForMovie": "فلم کا انتظار",
     "discord.browsing": "لائبریری دیکھ رہے ہیں",

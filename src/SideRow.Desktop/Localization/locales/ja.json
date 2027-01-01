@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "映画とシリーズ（ダウンロード量 約 230 MiB）",
     "ratings.imdbEpisodes": "映画、シリーズ、エピソード（ダウンロード量 約 285 MiB）",
     "ratings.imdbNeedsUpdate": "エピソードの評価を追加するには「更新」を選択してください。",
+    "confirm.siteAscii": "技術的な名前: {name}",
     "discord.inRoom": "ルームに参加中",
     "discord.waitingForMovie": "映画を待機中",
     "discord.browsing": "ライブラリを閲覧中",

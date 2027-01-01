@@ -17,7 +17,7 @@ public partial class MainWindow
     private Window? OverlayWindow => TopLevel.GetTopLevel(Overlay) as Window;
     private bool PlayerActive => (IsActive || OverlayWindow?.IsActive == true) &&
         IsEffectivelyEnabled && WindowState != WindowState.Minimized &&
-        !OwnedWindows.Any(w => w.IsVisible && w != OverlayWindow);
+        !OwnedWindows.Any(w => w.IsVisible && w != OverlayWindow && w != confirmWindow);
 
     private Point? lastMacPointer;
     private long orderOverlayAt;

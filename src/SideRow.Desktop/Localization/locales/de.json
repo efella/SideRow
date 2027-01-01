@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Filme und Serien (Download etwa 230 MiB)",
     "ratings.imdbEpisodes": "Filme, Serien und Folgen (Download etwa 285 MiB)",
     "ratings.imdbNeedsUpdate": "Wähle Aktualisieren, um die Bewertungen der Folgen hinzuzufügen.",
+    "confirm.siteAscii": "Technischer Name: {name}",
     "discord.inRoom": "In einem Raum",
     "discord.waitingForMovie": "Wartet auf einen Film",
     "discord.browsing": "Stöbert in der Bibliothek",

@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Films et séries (environ 230 MiB à télécharger)",
     "ratings.imdbEpisodes": "Films, séries et épisodes (environ 285 MiB à télécharger)",
     "ratings.imdbNeedsUpdate": "Choisissez Mettre à jour pour ajouter les notes des épisodes.",
+    "confirm.siteAscii": "Nom technique : {name}",
     "discord.inRoom": "Dans un salon",
     "discord.waitingForMovie": "Attend un film",
     "discord.browsing": "Parcourt la bibliothèque",

@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "মুভি ও সিরিজ (প্রায় 230 MiB ডাউনলোড)",
     "ratings.imdbEpisodes": "মুভি, সিরিজ ও পর্ব (প্রায় 285 MiB ডাউনলোড)",
     "ratings.imdbNeedsUpdate": "পর্বের রেটিং যোগ করতে 'আপডেট করুন' বেছে নিন।",
+    "confirm.siteAscii": "প্রযুক্তিগত নাম: {name}",
     "discord.inRoom": "ওয়াচ রুমে",
     "discord.waitingForMovie": "সিনেমার অপেক্ষায়",
     "discord.browsing": "লাইব্রেরি দেখছেন",
