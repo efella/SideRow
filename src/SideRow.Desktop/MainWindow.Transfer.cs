@@ -9,12 +9,14 @@ public partial class MainWindow
     private sealed record TransferStatus(string State = "idle", string Detail = "", string Id = "",
         string Title = "", bool Sender = false, int Subs = 0, long Total = 0, long Done = 0,
         long Speed = 0, string Route = "", bool CanRelay = false, string[]? Files = null, int Threshold = 0,int Count=0,int Current=-1,int EpisodePercent=0,int Downloads=0,long? RelayBytes=null,string VideoHash="",
-        bool SubOnly = false, string FromPeerId = "");
+        bool SubOnly = false, string FromPeerId = "", string Reason = "", string File = "", string[]? Partials = null);
 
     private TransferStatus transfer = new();
     private bool enablingEarly;
     private bool subtitleTransferActive;
     private double? savedTransferScrollY;
+    // The download to delete as soon as the engine has stopped it.
+    private string deletePartialOf = "";
 
     private bool CanShareSubtitle =>
         epoch != "" && !subtitleTransferActive && !operations.Busy && !replacing &&
@@ -243,6 +245,7 @@ public partial class MainWindow
             else if (transfer.State == "received") ShowTransfer(new());
             else peer?.Send(new { op="transfer", action="cancel" });
         };
+        DeletePartialButton.Click += async (_, _) => await AskToDeletePartial();
         PauseTransferButton.Click += (_, _) => peer?.Send(new
             {op="transfer",action="pause",paused=transfer.State!="paused"});
         UploadLimit.ValueChanged += (_, _) =>
@@ -271,6 +274,41 @@ public partial class MainWindow
         {
             if (CanStartMovie) Intent("play");
         };
+    }
+
+    private bool CanDeletePartial => !transfer.Sender &&
+        (transfer.State is "moving" or "paused" or "checking" or "waiting" || transfer is { State: "idle", Partials.Length: > 0 });
+
+    private async Task AskToDeletePartial()
+    {
+        var id = transfer.Id;
+        if (!CanDeletePartial || !await ConfirmWindow.AskAsync(this, new(T("transfer.deletePartialQuestion"),
+            T("transfer.deletePartialBody"), T("transfer.deletePartial")))) return;
+        // The download may have finished or changed while the question was open.
+        if (closed || transfer.Id != id || !CanDeletePartial) return;
+        if (transfer.State == "idle") await DeletePartial(transfer.Partials!);
+        else
+        {
+            deletePartialOf = id;
+            peer?.Send(new { op = "transfer", action = "cancel", peerId = transfer.FromPeerId });
+        }
+    }
+
+    private async Task DeletePartial(string[] files)
+    {
+        var shown = transfer;
+        DeletePartialButton.IsEnabled = false;
+        var result = await PartialDownloads.DeleteAsync(files);
+        if (closed) return;
+        DeletePartialButton.IsEnabled = true;
+        if (transfer == shown)
+        {
+            transfer = transfer with { Partials = files.Where(File.Exists).ToArray() };
+            DeletePartialButton.IsVisible = CanDeletePartial;
+            TransferInfo.Text = result;
+            TransferInfo.IsVisible = true;
+        }
+        else Notice(result);
     }
 
     private bool CanStartMovie => transfer.State is "moving" or "paused" &&
@@ -461,6 +499,7 @@ public partial class MainWindow
         PauseTransferButton.IsVisible=state is "moving" or "paused";
         PauseTransferButton.Content=T(state=="paused"?"transfer.resume":"player.pause");
         CancelTransferButton.IsVisible=!idle;
+        DeletePartialButton.IsVisible=CanDeletePartial;
         CancelTransferButton.Content=T(state switch {"received"=>"app.done","incoming"=>"room.decline",_=>"app.cancel"});
         RelayButton.IsVisible=AlwaysRelayButton.IsVisible=next.CanRelay && !prefs.AutoAllowRelayTransfers;
         RouteBadge.IsVisible=!idle && state!="received" && next.Route is "Direct" or "Relay" or "Direct + Relay";
@@ -514,5 +553,12 @@ public partial class MainWindow
         UpdateEarlyNotice();
         UpdateShareSubtitleUi();
         RefreshTransferSection();
+        if (state=="idle" && prevState is not ("idle" or "received"))
+        {
+            // The section folds when nothing is running.
+            if (next.Partials is {Length:>0}) OpenTransferSection();
+            if (next.Id==deletePartialOf && next.Partials is {Length:>0} files) _=DeletePartial(files);
+            deletePartialOf="";
+        }
     }
 }

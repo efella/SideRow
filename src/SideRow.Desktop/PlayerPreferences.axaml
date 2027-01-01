@@ -338,6 +338,14 @@
                     </Border>
                     <Border Classes="card">
                         <StackPanel Spacing="12">
+                            <TextBlock Classes="cardtitle" Text="{loc:T prefs.sectionPartials}"/>
+                            <TextBlock Classes="hint" Text="{loc:T prefs.partialsHint}"/>
+                            <StackPanel x:Name="PartialRows" Spacing="12"/>
+                            <TextBlock x:Name="PartialStatus" TextWrapping="Wrap" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="cardtitle" Text="{loc:T help.lighterCopies}"/><local:HelpLink Grid.Column="1" Topic="lighter-copies"/></Grid>
                             <TextBlock x:Name="ProxyCacheSummary" TextWrapping="Wrap"/>
                             <Button x:Name="ClearProxyCacheButton" Content="{loc:T prefs.deleteAll}"/>

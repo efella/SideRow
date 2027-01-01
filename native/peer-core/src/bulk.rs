@@ -140,6 +140,8 @@ struct JobState {
     include: bool,
     threshold: u64,
     directory: Option<PathBuf>,
+    /// Unfinished files on the receiver's disk. Stopping leaves them there.
+    parts: Vec<PathBuf>,
     observed: String,
     paused: bool,
     /// Resume was pressed here since the last drop. A "paused" the partner sent before hearing of it
@@ -410,6 +412,10 @@ impl Bulk {
     }
 
     fn clear(&self, j: &Rc<Job>, message: &str) {
+        self.clear_with(j, message, Value::Null);
+    }
+
+    fn clear_with(&self, j: &Rc<Job>, message: &str, mut extra: Value) {
         if !self.is_current(j) {
             return;
         }
@@ -431,7 +437,14 @@ impl Bulk {
         if let Some(attempt) = attempt {
             attempt.stop();
         }
-        self.report(j, "idle", message);
+        let parts = std::mem::take(&mut j.s.borrow_mut().parts);
+        if !parts.is_empty() && !j.sub_only {
+            if extra.is_null() {
+                extra = json!({});
+            }
+            extra["partials"] = json!(texts(&parts));
+        }
+        self.report_with(j, "idle", message, extra);
         self.job.take();
     }
 
@@ -1296,6 +1309,7 @@ impl Bulk {
             .await?
         };
         let store = OpenStore(Arc::new(store));
+        j.s.borrow_mut().parts = store.0.parts();
         let mut todo = storage::order(&m);
         todo.retain(|(f, i)| !store.0.has(*f, *i));
         let left: u64 = todo.iter().map(|(f, i)| m.files[*f].chunk_size(*i)).sum();
@@ -1335,6 +1349,7 @@ impl Bulk {
             self.report(&j, "checking", "Verifying complete files…");
         }
         let files = texts(&store.finish(false, &a).await?);
+        j.s.borrow_mut().parts.clear();
         a.alive()?;
         Ok(if j.sub_only {
             json!({"files": files})
@@ -1491,6 +1506,7 @@ impl Bulk {
                 continue;
             }
             let store = open(n, group.clone(), reuse.clone(), true).await?;
+            j.s.borrow_mut().parts = store.0.parts();
             for (f, file) in group.files.iter().enumerate().skip(1) {
                 for i in 0..file.chunks().len() {
                     self.wait_paused(&j, &a).await?;
@@ -1502,6 +1518,7 @@ impl Bulk {
                 }
             }
             subs[n] = store.finish(true, &a).await?;
+            j.s.borrow_mut().parts.clear();
             created[n] = store.0.created();
         }
 
@@ -1540,8 +1557,10 @@ impl Bulk {
                 on_disk(move || season::index_local(&directory, &[file], &stop)).await?
             };
             let store = open(n, manifest.clone(), Arc::new(local), false).await?;
+            j.s.borrow_mut().parts = store.0.parts();
             self.receive_episode(link, &store, &file, n, info.episodes[n].offset, &subs[n]).await?;
             let mut files = store.finish(false, &a).await?;
+            j.s.borrow_mut().parts.clear();
             files.extend(subs[n].iter().cloned());
             a.alive()?;
             let mut made = store.0.created();

@@ -173,6 +173,7 @@ public partial class MainWindow
         try
         {
             var dialog=new PlayerPreferences(prefs,storage.Summary,Cleanup,IsSeries,OnManualUpdateFound,StartUpdateFromPreferences);
+            dialog.ConfigurePartials(EffectiveDownloadRoots());
             dialog.ConfigureTools(toolDiscovery,page=="tools");
             dialog.ConfigureLibrary(Ratings,page=="library");
             if(page=="subtitles") dialog.SelectSubtitlesTab();

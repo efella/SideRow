@@ -303,7 +303,27 @@ pub struct FolderLock {
     folder: PathBuf,
 }
 
-const BUSY: &str = "Download already open";
+pub const BUSY: &str = "Download already open";
+
+/// The process that says it is using a download folder.
+fn owner(folder: &Path) -> Res<Option<u32>> {
+    const INVALID: &str = "Invalid download lock";
+    let path = folder.join(".owner");
+    let Some(found) = info(&path)? else {
+        return Ok(None);
+    };
+    check(found.is_file && found.size <= 12 && found.links == 1, INVALID)?;
+    let pid = fs::read_to_string(&path)?.trim().parse().ok().filter(|p| *p > 0);
+    pid.map(Some).ok_or(Fail::Message(INVALID))
+}
+
+/// True while a download writes to this folder, or when that can't be ruled out.
+pub fn is_owned(folder: &Path) -> bool {
+    open_folders().contains(folder)
+        || owner(folder).map_or(true, |pid| {
+            pid.is_some_and(|pid| pid != std::process::id() && process_alive(pid))
+        })
+}
 
 impl FolderLock {
     pub fn acquire(folder: &Path) -> Res<Self> {
@@ -320,17 +340,7 @@ impl FolderLock {
 
     fn write_owner(&self) -> Res<()> {
         let path = self.folder.join(".owner");
-        if let Some(previous) = info(&path)? {
-            check(
-                previous.is_file && previous.size <= 12 && previous.links == 1,
-                "Invalid download lock",
-            )?;
-            let pid = fs::read_to_string(&path)?
-                .trim()
-                .parse::<u32>()
-                .ok()
-                .filter(|p| *p > 0)
-                .ok_or(Fail::Message("Invalid download lock"))?;
+        if let Some(pid) = owner(&self.folder)? {
             // Our own ID here means an earlier room in this process did not clean up.
             check(pid == std::process::id() || !process_alive(pid), BUSY)?;
             fs::remove_file(&path)?;

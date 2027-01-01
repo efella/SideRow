@@ -331,7 +331,7 @@ public sealed class ReceivedStorage
         }
     }
 
-    private static string FormatSize(long bytes) =>
+    internal static string FormatSize(long bytes) =>
         bytes >= 1024L * 1024 * 1024 ? $"{bytes / (1024d * 1024 * 1024):0.##} GiB" :
         bytes >= 1024L * 1024 ? $"{bytes / (1024d * 1024):0.##} MiB" :
         bytes >= 1024 ? $"{bytes / 1024d:0.##} KiB" : $"{bytes} B";
