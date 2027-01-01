@@ -37,7 +37,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     code::is_hex,
     disk::sha_hex,
-    error::{valid, Fail, Res, BAD_METADATA},
+    error::{valid, Fail, Problem, Res, BAD_METADATA},
     index::Index,
     limits::{Limiter, Scheduler, SpeedMeter},
     names::{self, PlanOptions},
@@ -56,6 +56,8 @@ const REPLY: Duration = Duration::from_secs(20);
 const CONNECT: Duration = Duration::from_secs(12);
 /// How long a direct connection may take before asking about the relay.
 const DIRECT_GRACE: Duration = Duration::from_millis(2750);
+/// A source file that can't be read gets one more try after this.
+const READ_AGAIN: Duration = Duration::from_millis(500);
 
 /// Settings and limits shared by every transfer in the room.
 pub struct Shared {
@@ -314,6 +316,13 @@ fn observed_ipv4(text: &str) -> Option<std::net::SocketAddrV4> {
         .find_map(|part| part.parse().ok())
 }
 
+fn cancel_reason(error: &Fail) -> Value {
+    match error {
+        Fail::Source { problem, file } => json!({"reason": problem.as_str(), "file": file}),
+        _ => Value::Null,
+    }
+}
+
 pub struct Bulk {
     peer: String,
     shared: Rc<Shared>,
@@ -450,8 +459,9 @@ impl Bulk {
 
     fn fail(&self, j: &Rc<Job>, error: &Fail) {
         if self.is_current(j) {
-            self.signal_job(j, "cancel", Value::Null);
-            self.clear(j, &error.user_text());
+            let reason = cancel_reason(error);
+            self.signal_job(j, "cancel", reason.clone());
+            self.clear_with(j, &error.user_text(), reason);
         }
     }
 
@@ -1119,7 +1129,19 @@ impl Bulk {
                 (s.paths.get(f).cloned().ok_or(BAD_METADATA)?, file)
             };
             self.wait_paused(j, a).await?;
-            let data = on_disk(move || storage::read_source_chunk(&path, &file, i)).await?;
+            let source = Arc::new((path, file));
+            let read = || {
+                let source = source.clone();
+                on_disk(move || storage::read_source_chunk(&source.0, &source.1, i))
+            };
+            let data = match read().await {
+                Err(Fail::Source { .. }) => {
+                    sleep(READ_AGAIN).await;
+                    a.alive()?;
+                    read().await?
+                }
+                result => result?,
+            };
             let mut offset = 0;
             for block in data.chunks(SLICE) {
                 self.wait_paused(j, a).await?;
@@ -1678,7 +1700,18 @@ impl Bulk {
         };
         match kind {
             "busy" => self.clear(&j, "Partner is busy. Offer the movie again."),
-            "cancel" => self.clear(&j, "Partner stopped the transfer. Partial files kept."),
+            "cancel" => {
+                let problem = msg["reason"].as_str().and_then(Problem::parse);
+                // The name comes from the other person, so it has to look like one we'd accept.
+                let file = msg["file"].as_str().filter(|f| names::is_plain_name(f));
+                if let (Some(problem), Some(file)) = (problem.filter(|_| !j.sender), file) {
+                    let error = Fail::Source { problem, file: file.to_owned() };
+                    let text = format!("{} Partial files kept.", error.user_text());
+                    self.clear_with(&j, &text, cancel_reason(&error));
+                } else {
+                    self.clear(&j, "Partner stopped the transfer. Partial files kept.");
+                }
+            }
             "accept" if j.sender => {
                 let paused = {
                     let mut s = j.s.borrow_mut();

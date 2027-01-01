@@ -19,7 +19,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::{
     code::is_hex,
     disk::{self, FolderLock, Info},
-    error::{check, valid, Fail, Res, BAD_METADATA},
+    error::{check, valid, Fail, Problem, Res, BAD_METADATA},
     index::Gap,
     names::{self, Kind, PlanOptions},
 };
@@ -141,12 +141,31 @@ pub fn order(m: &Manifest) -> Vec<(usize, usize)> {
     result
 }
 
+const CHANGED: &str = "Source changed";
+
+/// Says which file could not be read and why. Other errors stay as they are.
+fn name_source(path: &Path, name: &str, error: Fail) -> Fail {
+    let folder_there = || path.parent().is_some_and(Path::is_dir);
+    let problem = match error {
+        Fail::Message(CHANGED | disk::TRUNCATED) => Problem::Changed,
+        Fail::Io(_) if !folder_there() => Problem::Disconnected,
+        Fail::Io("ENOENT") => Problem::Missing,
+        Fail::Io(_) => Problem::Unreadable,
+        other => return other,
+    };
+    Fail::Source { problem, file: name.to_owned() }
+}
+
 pub type Progress<'a> = &'a dyn Fn(u64, u64) -> Res<()>;
 
 /// Hashes a source file and fails if it changes meanwhile.
 fn hash_source(path: &Path, name: String, max: u64, progress: Progress) -> Res<FileEntry> {
+    hash_whole(path, &name, max, progress).map_err(|e| name_source(path, &name, e))
+}
+
+fn hash_whole(path: &Path, name: &str, max: u64, progress: Progress) -> Res<FileEntry> {
     let same_ext = names::split_ext(&path.to_string_lossy()).1.to_lowercase()
-        == names::split_ext(&name).1.to_lowercase();
+        == names::split_ext(name).1.to_lowercase();
     check(same_ext, "Unsupported file extension")?;
     let file = File::open(path)?;
     let before = file.metadata()?;
@@ -164,9 +183,9 @@ fn hash_source(path: &Path, name: String, max: u64, progress: Progress) -> Res<F
     }
     let after = file.metadata()?;
     let unchanged = after.len() == size && after.modified().ok() == before.modified().ok();
-    check(unchanged, "Source changed")?;
+    check(unchanged, CHANGED)?;
     Ok(FileEntry {
-        name,
+        name: name.to_owned(),
         size,
         hash: Some(hex::encode(whole.finalize())),
         chunks: Some(chunks),
@@ -193,7 +212,7 @@ pub fn prepare(
         let name = share_name(path, names.get(i));
         names::check_name(&name, i > 0)?;
         if listing && i == 0 {
-            let meta = fs::metadata(path)?;
+            let meta = fs::metadata(path).map_err(|e| name_source(path, &name, e.into()))?;
             valid(meta.is_file() && names::video_type(&path.to_string_lossy()).is_some())?;
             let modified = meta
                 .modified()
@@ -224,12 +243,14 @@ pub fn prepare_subtitle(path: &Path, name: Option<&String>, progress: Progress) 
 
 /// Reads one chunk of a file being uploaded, refusing it if the source no longer matches.
 pub fn read_source_chunk(path: &Path, file: &FileEntry, i: usize) -> Res<Vec<u8>> {
-    const CHANGED: &str = "Source changed";
-    let handle = File::open(path)?;
-    check(handle.metadata()?.len() == file.size, CHANGED)?;
-    let data = disk::read_at(&handle, i as u64 * CHUNK, file.chunk_size(i) as usize)?;
-    check(disk::sha_hex(&data) == file.chunks()[i], CHANGED)?;
-    Ok(data)
+    let read = || {
+        let handle = File::open(path)?;
+        check(handle.metadata()?.len() == file.size, CHANGED)?;
+        let data = disk::read_at(&handle, i as u64 * CHUNK, file.chunk_size(i) as usize)?;
+        check(disk::sha_hex(&data) == file.chunks()[i], CHANGED)?;
+        Ok(data)
+    };
+    read().map_err(|e| name_source(path, &file.name, e))
 }
 
 pub fn hash_file(file: &File, size: u64, stop: &Stop) -> Res<String> {

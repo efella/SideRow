@@ -100,6 +100,8 @@ pub fn is_real(path: &Path) -> Res<bool> {
             && real.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase()))
 }
 
+pub const TRUNCATED: &str = "File changed or truncated";
+
 pub fn read_at(file: &File, position: u64, size: usize) -> Res<Vec<u8>> {
     let mut buf = vec![0u8; size];
     let mut done = 0;
@@ -109,7 +111,7 @@ pub fn read_at(file: &File, position: u64, size: usize) -> Res<Vec<u8>> {
         let read = std::os::windows::fs::FileExt::seek_read(file, &mut buf[done..], at)?;
         #[cfg(unix)]
         let read = std::os::unix::fs::FileExt::read_at(file, &mut buf[done..], at)?;
-        check(read > 0, "File changed or truncated")?;
+        check(read > 0, TRUNCATED)?;
         done += read;
     }
     Ok(buf)
