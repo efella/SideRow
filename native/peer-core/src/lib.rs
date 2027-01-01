@@ -15,6 +15,7 @@ pub mod invite;
 pub mod limits;
 pub mod names;
 pub mod offer;
+pub mod partials;
 pub mod paths;
 pub mod preview;
 pub mod room;

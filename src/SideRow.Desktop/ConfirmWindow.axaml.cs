@@ -24,6 +24,16 @@ public partial class ConfirmWindow : Window
         Closed += (_, _) => settle.Stop();
     }
 
+    /// <summary>Asks about something the person just clicked in <paramref name="owner"/>, which waits for the answer.</summary>
+    internal static Task<bool> AskAsync(Window owner, ConfirmText text)
+    {
+        var window = new ConfirmWindow { ShowActivated = true };
+        window.Answered += accept => window.Close(accept);
+        window.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) window.Close(false); };
+        window.Show(text, true);
+        return window.ShowDialog<bool>(owner);
+    }
+
     internal void Show(ConfirmText text, bool different)
     {
         Root.FlowDirection = Loc.Instance.FlowDirection;

@@ -66,6 +66,7 @@ public partial class PlayerPreferences : Window
                 LocalizeChoices();
                 UpdateFolderPreview();
                 RefreshStorageSummary();
+                _ = RefreshPartials();
                 RefreshProxyCacheSummary();
                 if (StorePackage.IsPackaged)
                     UpdateStatus.Text = Localization.Loc.Instance["updater.storeManaged"];
@@ -419,6 +420,58 @@ public partial class PlayerPreferences : Window
         {
             CleanupActions.IsEnabled = true;
         }
+    }
+
+    private string[] _downloadRoots = [];
+
+    /// <param name="roots">The folders SideRow downloads to.</param>
+    internal void ConfigurePartials(string[] roots)
+    {
+        _downloadRoots = roots;
+        _ = RefreshPartials();
+    }
+
+    private async Task RefreshPartials(string status = "")
+    {
+        try
+        {
+            var found = await PartialDownloads.FindUnusedAsync(_downloadRoots);
+            PartialRows.Children.Clear();
+            foreach (var item in found.OrderBy(i => i.Modified)) PartialRows.Children.Add(PartialRow(item));
+            PartialStatus.Text = status != "" ? status : found.Length == 0 ? T("prefs.partialsNone") : "";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Downloads", $"Could not list partial downloads. {ex.Message}");
+            PartialStatus.Text = T("prefs.storageUnavailable");
+        }
+    }
+
+    private Control PartialRow(PartialDownloads.Item item)
+    {
+        var date = DateTimeOffset.FromUnixTimeMilliseconds(item.Modified).LocalDateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+        var text = new StackPanel
+        {
+            Spacing = 2,
+            Children =
+            {
+                new TextBlock { Text = Path.GetFileName(item.Folder), TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Classes = { "hint" }, Text = T("prefs.partialDetails", ("size", ReceivedStorage.FormatSize(item.Size)), ("date", date)) },
+                new TextBlock { Classes = { "hint" }, Text = item.Folder, FlowDirection = FlowDirection.LeftToRight, TextWrapping = TextWrapping.NoWrap,
+                    TextTrimming = TextTrimming.LeadingCharacterEllipsis, [ToolTip.TipProperty] = item.Folder }
+            }
+        };
+        var delete = new Button { Content = T("transfer.deletePartial"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        delete.Click += async (_, _) =>
+        {
+            if (!await ConfirmWindow.AskAsync(this, new(T("transfer.deletePartialQuestion"), T("transfer.deletePartialBody"),
+                T("transfer.deletePartial"), Code: Path.GetFileName(item.Folder)))) return;
+            PartialRows.IsEnabled = false;
+            await RefreshPartials(await PartialDownloads.DeleteAsync(item.Files));
+            PartialRows.IsEnabled = true;
+        };
+        Grid.SetColumn(delete, 1);
+        return new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12, Children = { text, delete } };
     }
 
     private void Reset(object? sender, RoutedEventArgs e) => LoadStyle(Defaults);

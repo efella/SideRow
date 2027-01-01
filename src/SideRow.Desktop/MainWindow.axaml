@@ -933,6 +933,7 @@
                                 <Button x:Name="RelayButton" Classes="primary" Content="{loc:T transfer.useRelay}" ToolTip.Tip="{loc:T transfer.useRelayTip}" IsVisible="False" Margin="0,0,5,5"/>
                                 <Button x:Name="AlwaysRelayButton" Content="{loc:T transfer.alwaysAllow}" ToolTip.Tip="{loc:T transfer.alwaysAllowTip}" IsVisible="False" Margin="0,0,5,5"/>
                                 <Button x:Name="CancelTransferButton" Content="{loc:T app.cancel}" IsVisible="False" Margin="0,0,5,5"/>
+                                <Button x:Name="DeletePartialButton" Content="{loc:T transfer.deletePartial}" IsVisible="False" Margin="0,0,5,5"/>
                             </WrapPanel>
                         </StackPanel>
                       </StackPanel>

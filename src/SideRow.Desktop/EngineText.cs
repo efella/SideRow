@@ -38,6 +38,7 @@ internal static class EngineText
         ["Stopped for replacement."] = "transfer.stopped",
         ["Insufficient disk space"] = "transfer.noSpace",
         ["This drive is formatted as FAT32, which can't hold files of 4 GiB or more"] = "transfer.fat32",
+        ["Download already open"] = "transfer.partialBusy",
         ["No available recipients."] = "transfer.noRecipients",
         ["Room unavailable. Check invite, connection and HTTPS relay."] = "errors.roomUnavailable",
         ["Invite expired. Create a fresh room."] = "errors.inviteExpiredHost",

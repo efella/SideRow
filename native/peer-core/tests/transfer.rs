@@ -453,3 +453,30 @@ fn a_changed_source_stops_the_transfer_with_a_reason() {
     assert_eq!(host.state("idle")["detail"], "Source changed");
     guest.state("idle");
 }
+
+/// Starts sending `movie.mkv` and waits until the first chunk has arrived.
+fn sending(data: &[u8]) -> (tempfile::TempDir, PathBuf, Peer, Peer) {
+    let dir = tempfile::tempdir().unwrap();
+    let video = write(dir.path().join("drive/films/movie.mkv"), data);
+    let into = dir.path().join("in");
+    fs::create_dir(&into).unwrap();
+    let (host, guest) = pair(json!({}));
+    host.transfer("offer", json!({"paths": [video], "cap": 8}));
+    let offer = guest.state("incoming");
+    guest.transfer("save", json!({"id": offer["id"], "directory": into}));
+    guest.wait_for("transfer", |t| t["state"] == "moving" && t["done"].as_u64() >= Some(CHUNK));
+    (dir, video, host, guest)
+}
+
+#[test]
+fn a_cancelled_download_can_be_deleted_while_the_room_is_open() {
+    let (_dir, _, host, guest) = sending(&bytes(CHUNK_LEN * 6));
+    guest.transfer("cancel", json!({}));
+    let parts = guest.state("idle")["partials"].clone();
+    let part = PathBuf::from(parts[0].as_str().unwrap());
+    assert!(part.exists());
+    assert!(host.state("idle")["partials"].is_null(), "the sender has nothing to delete");
+    let answer = siderow_peer::partials::answer(&json!({"action": "delete", "files": parts}));
+    assert!(answer["freed"].as_u64() >= Some(CHUNK), "{answer}");
+    assert!(!part.exists());
+}

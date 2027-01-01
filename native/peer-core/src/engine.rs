@@ -13,7 +13,10 @@ use tokio::{
     task::{spawn_local, LocalSet},
 };
 
-use crate::room::{Room, StartCommand};
+use crate::{
+    partials,
+    room::{Room, StartCommand},
+};
 
 /// Receives each event as one JSON object, `{"event": ..., "value": ...}`.
 pub type Sink = Arc<dyn Fn(&str) + Send + Sync>;
@@ -90,7 +93,7 @@ fn run(mut commands: mpsc::UnboundedReceiver<String>, sink: Sink) {
         let emit = Rc::new(move |event: &str, value: Value| {
             sink(&json!({"event": event, "value": value}).to_string());
         });
-        // Nothing means anything before `start`.
+        // Before `start` only the partial downloads on this computer can be asked for.
         let options = loop {
             let Some(line) = commands.recv().await else {
                 return;
@@ -98,6 +101,10 @@ fn run(mut commands: mpsc::UnboundedReceiver<String>, sink: Sink) {
             let command: Value = serde_json::from_str(&line).unwrap_or_default();
             if command["op"] == "start" {
                 break serde_json::from_value::<StartCommand>(command);
+            }
+            if command["op"] == "partials" {
+                let work = tokio::task::spawn_blocking(move || partials::answer(&command));
+                emit("partials", work.await.unwrap_or_else(|_| json!({"error": "EIO"})));
             }
         };
         let Ok(options) = options else {

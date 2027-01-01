@@ -258,7 +258,7 @@ fn has_content(path: &Path, file: &FileEntry, stop: &Stop) -> Res<bool> {
     }
 }
 
-fn is_marked(dir: &Path) -> bool {
+pub fn is_marked(dir: &Path) -> bool {
     let path = dir.join(MARKER_FILE);
     matches!(disk::info(&path), Ok(Some(found)) if found.is_file && found.size <= 4096)
         && fs::read(&path)
@@ -673,6 +673,12 @@ impl Store {
 
     pub fn has(&self, f: usize, i: usize) -> bool {
         self.entry(f).is_ok_and(|e| e.has(i))
+    }
+
+    /// The unfinished files of this download.
+    pub fn parts(&self) -> Vec<PathBuf> {
+        let open = self.entries.iter().flatten().filter(|e| !e.done.load(SeqCst));
+        open.map(|e| e.part.clone()).collect()
     }
 
     /// Reads bytes of the video whose chunks are here.
