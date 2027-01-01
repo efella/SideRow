@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "FFmpeg দিয়ে একটি ছোট কপি তৈরি করে, যা দ্রুত আপলোড হয়। আপনার মূল ফাইল যেমন আছে তেমনই থাকে।",
     "player.levelTip": "বদলাতে টেনে আনুন। রিসেট করতে ডাবল-ক্লিক করুন।",
     "player.seek": "প্লেব্যাকের অবস্থান",
+    "player.seekSafe": "এই অংশ সবার কাছে আছে",
+    "player.seekWaits": "কেউ এখনও এই অংশ ডাউনলোড করছেন",
     "player.audioEarlierTip": "শব্দ 50 ms আগে চালান",
     "player.audioLaterTip": "শব্দ 50 ms পরে চালান",
     "player.subtitleEarlierTip": "সাবটাইটেল 50 ms আগে দেখান",

@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Gumagawa gamit ang FFmpeg ng mas maliit na kopyang mas mabilis i-upload. Hindi nababago ang orihinal mong file.",
     "player.levelTip": "I-drag para baguhin. I-double-click para i-reset.",
     "player.seek": "Mag-seek",
+    "player.seekSafe": "Nasa lahat na ang bahaging ito",
+    "player.seekWaits": "May nagda-download pa ng bahaging ito",
     "player.audioEarlierTip": "I-play ang tunog nang 50 ms mas maaga",
     "player.audioLaterTip": "I-play ang tunog nang 50 ms mas huli",
     "player.subtitleEarlierTip": "Ipakita ang subtitle nang 50 ms mas maaga",

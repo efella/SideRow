@@ -11,11 +11,13 @@ public sealed class SeekTrack : RangeBase
     private static readonly IBrush Track = Brush.Parse("#383838");
     private static readonly IBrush Accent = Brush.Parse("#E59A38");
     private static readonly IBrush Downloaded = Brush.Parse("#79736D");
+    private static readonly IBrush Safe = Brush.Parse("#5FB98A");
     private static readonly Pen Notch = new(Brush.Parse("#ADA59B"), 1);
     private const double Inset = 4;
     private IPointer? _drag;
     private long _durationMs;
     private double _downloadFraction;
+    private (double Start, double End)[]? _safeRanges;
     private (long Time, string Name)[] _chapters = [];
 
     static SeekTrack() => AffectsRender<SeekTrack>(ValueProperty, MinimumProperty, MaximumProperty, IsPointerOverProperty);
@@ -50,6 +52,18 @@ public sealed class SeekTrack : RangeBase
         }
     }
 
+    /// <summary>The parts everyone in the room has, as fractions. Null when that is unknown or doesn't matter.</summary>
+    public (double Start, double End)[]? SafeRanges
+    {
+        get => _safeRanges;
+        set
+        {
+            if (value is null ? _safeRanges is null : _safeRanges is not null && value.SequenceEqual(_safeRanges)) return;
+            _safeRanges = value;
+            InvalidateVisual();
+        }
+    }
+
     public (long Time, string Name)[] Chapters
     {
         get => _chapters;
@@ -69,7 +83,12 @@ public sealed class SeekTrack : RangeBase
         var height = IsPointerOver || _drag is not null ? 5 : 3;
         var y = (Bounds.Height - height) / 2;
         context.DrawRectangle(Track, null, new Rect(Inset, y, width, height), 1, 1);
-        if (DownloadFraction > 0)
+        if (SafeRanges is { } safe)
+        {
+            foreach (var (start, end) in safe)
+                context.DrawRectangle(Safe, null, new Rect(Inset + width * start, y + height + 2, Math.Max(1, width * (end - start)), 2));
+        }
+        else if (DownloadFraction > 0)
             context.DrawRectangle(Downloaded, null, new Rect(Inset, y + height + 2, width * DownloadFraction, 1));
 
         var position = Maximum > Minimum ? (Value - Minimum) / (Maximum - Minimum) : 0;
@@ -147,6 +166,8 @@ public sealed class SeekTrack : RangeBase
         }
 
         if (!string.IsNullOrWhiteSpace(chapterName)) tooltip += $"  ·  {chapterName}";
+        if (SafeRanges is { } safe)
+            tooltip += "\n" + T(safe.Any(r => r.Start <= fraction && fraction < r.End) ? "player.seekSafe" : "player.seekWaits");
         if (ToolTip.GetTip(this) is TextBlock label) label.Text=tooltip;
         else ToolTip.SetTip(this,new TextBlock {Text=tooltip,FontFamily=new FontFamily("Consolas, Menlo, monospace")});
     }

@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "FFmpeg سے ایک چھوٹی کاپی بناتا ہے جو جلدی اپ لوڈ ہوتی ہے۔ آپ کی اصل فائل ویسی ہی رہتی ہے۔",
     "player.levelTip": "بدلنے کے لیے کھینچیں۔ ری سیٹ کے لیے ڈبل کلک کریں۔",
     "player.seek": "پلے بیک کا مقام",
+    "player.seekSafe": "یہ حصہ سب کے پاس ہے",
+    "player.seekWaits": "کوئی ابھی یہ حصہ ڈاؤن لوڈ کر رہا ہے",
     "player.audioEarlierTip": "آواز 50 ms پہلے چلائیں",
     "player.audioLaterTip": "آواز 50 ms بعد چلائیں",
     "player.subtitleEarlierTip": "سب ٹائٹلز 50 ms پہلے دکھائیں",

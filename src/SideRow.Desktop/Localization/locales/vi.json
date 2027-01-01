@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Dùng FFmpeg tạo bản sao nhỏ hơn để tải lên nhanh hơn. Tệp gốc vẫn giữ nguyên.",
     "player.levelTip": "Kéo để thay đổi. Nhấp đúp để đặt lại.",
     "player.seek": "Tua",
+    "player.seekSafe": "Mọi người đều có phần này",
+    "player.seekWaits": "Vẫn có người đang tải phần này",
     "player.audioEarlierTip": "Phát âm thanh sớm hơn 50 ms",
     "player.audioLaterTip": "Phát âm thanh trễ hơn 50 ms",
     "player.subtitleEarlierTip": "Hiện phụ đề sớm hơn 50 ms",

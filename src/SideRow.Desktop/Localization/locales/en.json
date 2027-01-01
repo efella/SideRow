@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Makes a smaller copy with FFmpeg that uploads faster. Your original file stays as it is.",
     "player.levelTip": "Drag to change. Double-click to reset.",
     "player.seek": "Seek",
+    "player.seekSafe": "Everyone has this part",
+    "player.seekWaits": "Someone is still downloading this part",
     "player.audioEarlierTip": "Play the sound 50 ms earlier",
     "player.audioLaterTip": "Play the sound 50 ms later",
     "player.subtitleEarlierTip": "Show subtitles 50 ms earlier",

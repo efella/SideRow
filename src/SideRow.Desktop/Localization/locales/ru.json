@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Создаёт с помощью FFmpeg копию меньшего размера, которая отправляется быстрее. Исходный файл не меняется.",
     "player.levelTip": "Потяните, чтобы изменить. Двойной клик сбросит значение.",
     "player.seek": "Перемотка",
+    "player.seekSafe": "Эта часть есть у всех",
+    "player.seekWaits": "Кто-то ещё загружает эту часть",
     "player.audioEarlierTip": "Звук на 50 ms раньше",
     "player.audioLaterTip": "Звук на 50 ms позже",
     "player.subtitleEarlierTip": "Субтитры на 50 ms раньше",

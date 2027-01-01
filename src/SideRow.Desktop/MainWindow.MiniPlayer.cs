@@ -213,6 +213,7 @@ public partial class MainWindow
         MiniPlayGlyph.Data = PlayerIcon((peer == null ? player.IsPlaying : running) ? "PauseIcon" : "PlayIcon");
         MiniTimeline.DurationMs = Duration;
         MiniTimeline.DownloadFraction = DownloadProgress;
+        MiniTimeline.SafeRanges = EveryoneHas();
         if (activeDrag != MiniTimeline)
             MiniTimeline.Value = Duration > 0 ? Math.Max(0, player.Time) * 1000d / Duration : 0;
     }

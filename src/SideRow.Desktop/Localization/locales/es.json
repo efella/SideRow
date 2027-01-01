@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "Crea con FFmpeg una copia más pequeña que se sube más rápido. Tu archivo original no cambia.",
     "player.levelTip": "Arrastra para cambiar. Doble clic para restablecer.",
     "player.seek": "Línea de tiempo",
+    "player.seekSafe": "Todos tienen esta parte",
+    "player.seekWaits": "Alguien todavía está descargando esta parte",
     "player.audioEarlierTip": "Adelantar el sonido 50 ms",
     "player.audioLaterTip": "Retrasar el sonido 50 ms",
     "player.subtitleEarlierTip": "Mostrar los subtítulos 50 ms antes",

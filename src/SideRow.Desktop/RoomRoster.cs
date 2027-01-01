@@ -23,6 +23,8 @@ public partial class MainWindow
         // The video this guest chose not to open.
         public string Declined="";
         public int Offset;
+        // What this guest has of each video it is still downloading, by the video's hash.
+        public readonly Dictionary<string,SafeSeek.Have> Has=[];
     }
     readonly Dictionary<string,Guest> guests=[];
     Member[] members=[];

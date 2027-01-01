@@ -220,6 +220,7 @@ public partial class MainWindow
         bar.PlayGlyph.Data=PlayerIcon((peer==null?player.IsPlaying:running)?"PauseIcon":"PlayIcon");
         bar.Timeline.DurationMs=Duration;
         bar.Timeline.DownloadFraction=DownloadProgress;
+        bar.Timeline.SafeRanges=EveryoneHas();
         if(rateDue==0) bar.RateText.Text=$"{baseRate:0.00}×";
         var time=activeDrag==bar.Timeline?(long)(bar.Timeline.Value*Duration/1000):Math.Max(0,player.Time);
         if (activeDrag!=bar.Timeline) bar.Timeline.Value=Duration>0?time*1000d/Duration:0;

@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "FFmpeg で、より速くアップロードできる小さなコピーを作成します。元のファイルはそのまま残ります。",
     "player.levelTip": "ドラッグで変更、ダブルクリックでリセットします。",
     "player.seek": "シーク",
+    "player.seekSafe": "この部分は全員が持っています",
+    "player.seekWaits": "この部分をまだダウンロード中の人がいます",
     "player.audioEarlierTip": "音声を 50 ms 早める",
     "player.audioLaterTip": "音声を 50 ms 遅らせる",
     "player.subtitleEarlierTip": "字幕を 50 ms 早める",

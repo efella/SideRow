@@ -860,6 +860,8 @@
     "proxy.makeLighterCopyTip": "ينشئ نسخة أصغر باستخدام FFmpeg يكون رفعها أسرع. يبقى ملفك الأصلي كما هو.",
     "player.levelTip": "اسحب للتغيير. انقر نقرًا مزدوجًا لإعادة التعيين.",
     "player.seek": "موضع التشغيل",
+    "player.seekSafe": "هذا الجزء موجود لدى الجميع",
+    "player.seekWaits": "لا يزال أحدهم ينزّل هذا الجزء",
     "player.audioEarlierTip": "تقديم الصوت بمقدار 50 ms",
     "player.audioLaterTip": "تأخير الصوت بمقدار 50 ms",
     "player.subtitleEarlierTip": "تقديم الترجمة بمقدار 50 ms",
