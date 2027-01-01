@@ -83,21 +83,12 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
             pairs.push((scale, names));
         }
     }
-    let found: Vec<(Peak, f64, Option<(&'static str, &'static str)>)> = std::thread::scope(|s| {
-        let handles: Vec<_> = pairs
-            .into_iter()
-            .map(|(scale, names)| {
-                let shown_ref = &shown;
-                s.spawn(move || {
-                    search(shown_ref, &Shown::new(target, scale)).map(|peak| (peak, scale, names))
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .filter_map(|h| h.join().ok().flatten())
-            .collect()
-    });
+    let found: Vec<_> = in_parallel(pairs, |(scale, names)| {
+        search(&shown, &Shown::new(target, scale)).map(|peak| (peak, scale, names))
+    })
+    .into_iter()
+    .flatten()
+    .collect();
     let best = found.iter().map(|(p, ..)| p.agreement).fold(0.0, f64::max);
 
     // Nearby frame rates differ by a second or two over an episode, which blurs the agreement only
@@ -132,6 +123,26 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
         score: peak.agreement * fit.matched,
         confident: fit.matched >= HIGH_MATCHED && !fit.uneven,
         uneven: fit.uneven,
+    })
+}
+
+/// Runs `work` on every item at the same time and keeps the order. A crash in one of them is passed
+/// on, because choosing from the results that are left could give a wrong timing.
+fn in_parallel<T: Send, R: Send>(items: Vec<T>, work: impl Fn(T) -> R + Sync) -> Vec<R> {
+    let work = &work;
+    std::thread::scope(|scope| {
+        let running: Vec<_> = items
+            .into_iter()
+            .map(|item| scope.spawn(move || work(item)))
+            .collect();
+        running
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .join()
+                    .unwrap_or_else(|crash| std::panic::resume_unwind(crash))
+            })
+            .collect()
     })
 }
 
@@ -221,7 +232,7 @@ fn search(reference: &Shown, target: &Shown) -> Option<Peak> {
     let mut best: Option<(i64, f64)> = None;
     for (at, &both) in together.iter().enumerate() {
         if let Some((shift, score)) = score_at(at, both) {
-            if best.is_none_or(|b| score.total_cmp(&b.1).is_gt()) {
+            if best.is_none_or(|b| score.total_cmp(&b.1).is_ge()) {
                 best = Some((shift, score));
             }
         }
@@ -657,5 +668,19 @@ mod tests {
         assert_eq!(shared[1], 4);
         assert_eq!(shared[5], 0);
         assert_eq!(shared_time(&b, &a)[(2 * RANGE) as usize], 5);
+    }
+
+    #[test]
+    fn parallel_work_keeps_its_order() {
+        assert_eq!(in_parallel(vec![3, 1, 2], |n| n * 10), [30, 10, 20]);
+    }
+
+    #[test]
+    #[should_panic(expected = "one search crashed")]
+    fn a_crash_in_one_search_is_not_hidden() {
+        in_parallel(vec![1, 2, 3], |n| {
+            assert!(n != 2, "one search crashed");
+            n
+        });
     }
 }
