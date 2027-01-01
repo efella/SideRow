@@ -4,7 +4,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     rc::{Rc, Weak},
     sync::Arc,
     time::Duration,
@@ -29,6 +29,35 @@ use crate::{
 const MAX_HEADER: usize = 16 * 1024;
 const MAX_CONNECTIONS: usize = 8;
 const CHUNK_WAIT: Duration = Duration::from_secs(120);
+const CHUNK_CACHE_LIMIT: usize = 4;
+
+#[derive(Default)]
+struct ChunkCache {
+    entries: VecDeque<(usize, Arc<[u8]>)>,
+}
+
+impl ChunkCache {
+    fn get(&mut self, index: usize) -> Option<Arc<[u8]>> {
+        let pos = self.entries.iter().position(|(i, _)| *i == index)?;
+        let entry = self.entries.remove(pos)?;
+        let data = Arc::clone(&entry.1);
+        self.entries.push_back(entry);
+        Some(data)
+    }
+
+    fn insert(&mut self, index: usize, data: Arc<[u8]>) {
+        if let Some(pos) = self.entries.iter().position(|(i, _)| *i == index) {
+            self.entries.remove(pos);
+        } else if self.entries.len() >= CHUNK_CACHE_LIMIT {
+            self.entries.pop_front();
+        }
+        self.entries.push_back((index, data));
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+    }
+}
 
 pub struct Preview {
     file: FileEntry,
@@ -37,6 +66,7 @@ pub struct Preview {
     path: String,
     mime: &'static str,
     store: RefCell<Option<Arc<Store>>>,
+    cache: RefCell<ChunkCache>,
     unlocked: Cell<bool>,
     closed: Cell<bool>,
     hint: Cell<Option<usize>>,
@@ -102,6 +132,7 @@ impl Preview {
             mime,
             file,
             store: RefCell::default(),
+            cache: RefCell::default(),
             unlocked: Cell::default(),
             closed: Cell::default(),
             hint: Cell::default(),
@@ -207,6 +238,7 @@ impl Preview {
 
     pub fn close(&self) {
         self.closed.set(true);
+        self.cache.borrow_mut().clear();
         if let Some(server) = self.server.take() {
             server.abort();
         }
@@ -233,13 +265,35 @@ impl Preview {
 
     async fn read_request(&self, stream: &mut TcpStream) -> Result<Request, &'static str> {
         const NOT_FOUND: &str = "404 Not Found";
-        let mut head = Vec::new();
-        while !head.ends_with(b"\r\n\r\n") {
-            let byte = timeout(Duration::from_secs(10), stream.read_u8()).await;
-            let (Ok(Ok(byte)), true) = (byte, head.len() < MAX_HEADER) else {
-                return Err("400 Bad Request");
-            };
-            head.push(byte);
+        let mut head = Vec::with_capacity(1024);
+        let read_all = timeout(Duration::from_secs(10), async {
+            let mut buf = [0u8; 2048];
+            loop {
+                let remaining = MAX_HEADER.saturating_sub(head.len());
+                if remaining == 0 {
+                    return Err("400 Bad Request");
+                }
+                let max_read = remaining.min(buf.len());
+                let n = stream
+                    .read(&mut buf[..max_read])
+                    .await
+                    .map_err(|_| "400 Bad Request")?;
+                if n == 0 {
+                    return Err("400 Bad Request");
+                }
+                let prev = head.len().saturating_sub(3);
+                head.extend_from_slice(&buf[..n]);
+                if let Some(pos) = head[prev..].windows(4).position(|w| w == b"\r\n\r\n") {
+                    head.truncate(prev + pos + 4);
+                    return Ok(());
+                }
+            }
+        })
+        .await;
+        match read_all {
+            Ok(Ok(())) => {}
+            Ok(Err(status)) => return Err(status),
+            Err(_) => return Err("400 Bad Request"),
         }
         let text = std::str::from_utf8(&head).map_err(|_| "400 Bad Request")?;
         let mut lines = text.split("\r\n");
@@ -321,17 +375,22 @@ impl Preview {
         stream.shutdown().await
     }
 
-    async fn verified_chunk(&self, i: usize) -> Res<Vec<u8>> {
+    async fn verified_chunk(&self, i: usize) -> Res<Arc<[u8]>> {
         self.wait_for(i).await?;
+        if let Some(cached) = self.cache.borrow_mut().get(i) {
+            return Ok(cached);
+        }
         let store = self.store.borrow().clone().ok_or(Fail::Network)?;
         let expected = self.file.chunks()[i].clone();
-        spawn_blocking(move || {
+        let data: Arc<[u8]> = spawn_blocking(move || {
             let data = store.read_video(i)?;
             crate::error::check(disk::sha_hex(&data) == expected, "Changed movie chunk")?;
-            Ok(data)
+            Ok::<_, Fail>(Arc::from(data))
         })
         .await
-        .map_err(|_| Fail::Network)?
+        .map_err(|_| Fail::Network)??;
+        self.cache.borrow_mut().insert(i, Arc::clone(&data));
+        Ok(data)
     }
 }
 
@@ -384,5 +443,21 @@ mod tests {
         for bad in ["bytes=100-", "bytes=9-5", "bytes=-", "bytes=a-b", "items=0-1", "bytes=-0"] {
             assert_eq!(parse_range(Some(bad), 100), Range::Invalid, "{bad}");
         }
+    }
+
+    #[test]
+    fn chunk_cache_evicts_least_recently_used_and_clears() {
+        let mut cache = ChunkCache::default();
+        for i in 0..CHUNK_CACHE_LIMIT {
+            cache.insert(i, Arc::from(vec![i as u8]));
+        }
+        // Touch chunk 0 so chunk 1 becomes the least recently used.
+        assert_eq!(cache.get(0).as_deref(), Some([0u8].as_slice()));
+        cache.insert(CHUNK_CACHE_LIMIT, Arc::from(vec![99u8]));
+        assert!(cache.get(0).is_some());
+        assert!(cache.get(1).is_none());
+        assert_eq!(cache.get(CHUNK_CACHE_LIMIT).as_deref(), Some([99u8].as_slice()));
+        cache.clear();
+        assert!(cache.get(0).is_none());
     }
 }
