@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         SetupPreferences();
         SetupLocalization();
         SetupUpdates();
+        SetupConfirm();
         SetupDiscordPresence();
         SetupTools();
         if(useHistory) EpisodeEmbedQueue.RecoverUploads();
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
             CaptureWindowPlacement();
             FlushSettingsSave(force: true);
             closed = true;
+            ShowConfirmation(false);
             browser.Cancel();
             IsEnabled = false;
             pulse.Stop();
@@ -521,7 +523,7 @@ public partial class MainWindow : Window
         if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter &&
             loaded && Video.IsVisible && !browser.IsVisible && !miniPlayer && InRoom &&
             !InsideInteractiveControl(e.Source) && !InsideInteractiveControl(focus) &&
-            !OwnedWindows.Any(w => w != OverlayWindow && w.IsVisible))
+            !OwnedWindows.Any(w => w != OverlayWindow && w != confirmWindow && w.IsVisible))
         {
             e.Handled = true;
             OpenChatInput();

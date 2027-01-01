@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Mga pelikula at serye (mga 230 MiB ang ida-download)",
     "ratings.imdbEpisodes": "Mga pelikula, serye at episode (mga 285 MiB ang ida-download)",
     "ratings.imdbNeedsUpdate": "Piliin ang I-update para maidagdag ang mga rating ng episode.",
+    "confirm.siteAscii": "Teknikal na pangalan: {name}",
     "discord.inRoom": "Nasa watch room",
     "discord.waitingForMovie": "Naghihintay ng pelikula",
     "discord.browsing": "Tumitingin sa library",

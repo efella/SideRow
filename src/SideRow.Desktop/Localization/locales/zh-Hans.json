@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "电影和剧集（下载约 230 MiB）",
     "ratings.imdbEpisodes": "电影、剧集和单集（下载约 285 MiB）",
     "ratings.imdbNeedsUpdate": "点击“更新”即可添加单集评分。",
+    "confirm.siteAscii": "技术名称：{name}",
     "discord.inRoom": "正在观影房间中",
     "discord.waitingForMovie": "等待影片",
     "discord.browsing": "正在浏览媒体库",

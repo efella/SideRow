@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Filamu na misururu (hupakua takriban 230 MiB)",
     "ratings.imdbEpisodes": "Filamu, misururu na vipindi (hupakua takriban 285 MiB)",
     "ratings.imdbNeedsUpdate": "Chagua Sasisha ili kuongeza ukadiriaji wa vipindi.",
+    "confirm.siteAscii": "Jina la kiufundi: {name}",
     "discord.inRoom": "Kwenye chumba cha kutazama",
     "discord.waitingForMovie": "Anasubiri filamu",
     "discord.browsing": "Anavinjari maktaba",

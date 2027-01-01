@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "Фильмы и сериалы (скачивается около 230 MiB)",
     "ratings.imdbEpisodes": "Фильмы, сериалы и серии (скачивается около 285 MiB)",
     "ratings.imdbNeedsUpdate": "Нажмите «Обновить», чтобы добавить рейтинги серий.",
+    "confirm.siteAscii": "Техническое имя: {name}",
     "discord.inRoom": "В комнате просмотра",
     "discord.waitingForMovie": "Ждёт фильм",
     "discord.browsing": "Просматривает библиотеку",

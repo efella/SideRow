@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "సినిమాలు, సిరీస్‌లు (సుమారు 230 MiB డౌన్‌లోడ్)",
     "ratings.imdbEpisodes": "సినిమాలు, సిరీస్‌లు, ఎపిసోడ్‌లు (సుమారు 285 MiB డౌన్‌లోడ్)",
     "ratings.imdbNeedsUpdate": "ఎపిసోడ్ రేటింగ్‌లను జోడించడానికి 'అప్‌డేట్ చేయండి' ఎంచుకోండి.",
+    "confirm.siteAscii": "సాంకేతిక పేరు: {name}",
     "discord.inRoom": "వాచ్ రూమ్‌లో",
     "discord.waitingForMovie": "సినిమా కోసం వేచి ఉన్నారు",
     "discord.browsing": "లైబ్రరీ చూస్తున్నారు",

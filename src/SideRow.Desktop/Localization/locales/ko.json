@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "영화 및 시리즈 (다운로드 약 230 MiB)",
     "ratings.imdbEpisodes": "영화, 시리즈 및 에피소드 (다운로드 약 285 MiB)",
     "ratings.imdbNeedsUpdate": "에피소드 평점을 추가하려면 업데이트를 누르세요.",
+    "confirm.siteAscii": "기술 이름: {name}",
     "discord.inRoom": "함께 보기 방에 있음",
     "discord.waitingForMovie": "영화를 기다리는 중",
     "discord.browsing": "라이브러리 둘러보는 중",

@@ -1230,6 +1230,7 @@
     "ratings.imdbTitles": "मूवीज़ और सीरीज़ (लगभग 230 MiB डाउनलोड)",
     "ratings.imdbEpisodes": "मूवीज़, सीरीज़ और एपिसोड (लगभग 285 MiB डाउनलोड)",
     "ratings.imdbNeedsUpdate": "एपिसोड की रेटिंग जोड़ने के लिए 'अपडेट करें' चुनें।",
+    "confirm.siteAscii": "तकनीकी नाम: {name}",
     "discord.inRoom": "वॉच रूम में",
     "discord.waitingForMovie": "फ़िल्म का इंतज़ार",
     "discord.browsing": "लाइब्रेरी देख रहे हैं",

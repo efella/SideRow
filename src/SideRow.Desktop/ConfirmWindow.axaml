@@ -1,0 +1,43 @@
+<Window Icon="avares://SideRow.Desktop/Assets/SideRow.ico" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:SideRow.Desktop.Localization"
+        x:Class="SideRow.Desktop.ConfirmWindow"
+        Title="{loc:T app.name}" Width="460" SizeToContent="Height" CanResize="False"
+        ShowActivated="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark"
+        Background="#1E1E1E" Foreground="#ECEEF1" FontSize="13">
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="14,6"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#E59A38"/>
+            <Setter Property="BorderBrush" Value="#E59A38"/>
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F0AA4B"/>
+            <Setter Property="BorderBrush" Value="#F0AA4B"/>
+        </Style>
+        <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#CC872C"/>
+            <Setter Property="BorderBrush" Value="#CC872C"/>
+        </Style>
+    </Window.Styles>
+    <StackPanel x:Name="Root" Margin="20,16" Spacing="12">
+        <TextBlock x:Name="Question" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="SiteAscii" FontSize="12" Foreground="#E5B36B" TextWrapping="Wrap"/>
+        <Border x:Name="DetailBox" Background="#16161A" BorderBrush="#2E2E36" BorderThickness="1" CornerRadius="4" Padding="12,8">
+            <ScrollViewer MaxHeight="96">
+                <TextBlock x:Name="Detail" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Border>
+        <TextBlock x:Name="Body" Foreground="#B4BAC2" TextWrapping="Wrap"/>
+        <!-- No button here takes the keyboard focus. Space pauses the movie, and must not answer the question. -->
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+            <Button x:Name="CancelButton" Content="{loc:T app.cancel}" Focusable="False"/>
+            <Button x:Name="ConfirmButton" Classes="primary" Focusable="False"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
