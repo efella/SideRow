@@ -71,10 +71,54 @@ internal sealed class SubtitleTrack
 
     public string GetActiveText(long playbackMs, long offsetMs = 0)
     {
-        var active = GetActiveCues(playbackMs, offsetMs);
-        if (active.Count == 0) return "";
-        if (active.Count == 1) return active[0].Text;
-        return string.Join("\n", active.Select(c => c.Text));
+        if (_cues.Length == 0) return "";
+        var target = playbackMs + offsetMs;
+        if (target < _cues[0].StartMs) return "";
+
+        var idx = FindRightmostStartIndex(target);
+        if (idx < 0 || _prefixMaxEndMs[idx] <= target)
+            return "";
+
+        string? first = null;
+        List<string>? extra = null;
+        for (var i = idx; i >= 0 && _prefixMaxEndMs[i] > target; i--)
+        {
+            var cue = _cues[i];
+            if (cue.StartMs <= target && target < cue.EndMs)
+            {
+                if (first is null)
+                    first = cue.Text;
+                else
+                {
+                    extra ??= [first];
+                    extra.Add(cue.Text);
+                }
+            }
+        }
+
+        if (extra is null)
+            return first ?? "";
+        extra.Reverse();
+        return string.Join("\n", extra);
+    }
+
+    private int FindRightmostStartIndex(long target)
+    {
+        int lo = 0, hi = _cues.Length - 1, idx = -1;
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) >> 1);
+            if (_cues[mid].StartMs <= target)
+            {
+                idx = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+        return idx;
     }
 }
 
@@ -127,14 +171,41 @@ internal static class SubtitleParser
         {
             var cp = fallbackCodePage != 0
                 ? fallbackCodePage
-                : string.Equals(languageHint, "tr", StringComparison.OrdinalIgnoreCase)
-                    ? 1254
-                    : bytes.IndexOfAny((ReadOnlySpan<byte>)[0xD0, 0xDD, 0xDE, 0xF0, 0xFD, 0xFE]) >= 0
-                        ? 1254
-                        : 1252;
+                : DetectLegacyCodePage(bytes, languageHint);
             var encoding = LegacyEncodings.GetEncoding(cp) ?? Encoding.GetEncoding(1252);
             return encoding.GetString(bytes);
         }
+    }
+
+    private static int DetectLegacyCodePage(ReadOnlySpan<byte> bytes, string? languageHint)
+    {
+        if (!string.IsNullOrWhiteSpace(languageHint))
+        {
+            var lang = languageHint.Trim().ToLowerInvariant();
+            if (lang is "fa" or "fas" or "per" or "persian" or "farsi" or "ar" or "ara" or "arabic" or "ur" or "urd" or "urdu")
+                return 1256;
+            if (lang is "tr" or "tur" or "turkish" or "türkçe" or "turkce")
+                return 1254;
+        }
+
+        // Arabic/Persian Windows-1256 letters (ا ب پ ت ج چ ح خ د ذ ر ز ژ س ش ص ض ط ظ ع غ ف ق ک گ ل م ن و ه ی)
+        // share bytes 0xD0/0xDD/0xDE with Turkish Windows-1254, so check the 1256 letter density first.
+        int high = 0, arabicSpecific = 0, turkishSpecific = 0;
+        foreach (var b in bytes)
+        {
+            if (b < 0x80) continue;
+            high++;
+            if (b is >= 0xC1 and <= 0xDB or >= 0xE0 and <= 0xED or 0x81 or 0x8D or 0x8E or 0x90 or 0x98)
+                arabicSpecific++;
+            if (b is 0xD0 or 0xDD or 0xDE or 0xF0 or 0xFD or 0xFE)
+                turkishSpecific++;
+        }
+
+        if (high >= 8 && arabicSpecific * 2 >= high)
+            return 1256;
+        if (turkishSpecific > 0)
+            return 1254;
+        return 1252;
     }
 
     public static SubtitleTrack Parse(string content, string formatOrExtension)
