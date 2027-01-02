@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "اپ ڈیٹ کریں",
     "ratings.imdbDelete": "حذف کریں",
     "ratings.imdbDownloading": "ڈاؤن لوڈ ہو رہا ہے… {percent}%",
+    "ratings.imdbWaiting": "فلم کے رکنے اور فائلوں کی منتقلی مکمل ہونے کا انتظار ہے۔ اس کے بعد یہ خود جاری ہو جائے گا۔",
     "ratings.imdbCurrent": "آپ کے پاس پہلے سے تازہ ترین ڈیٹا ہے۔",
     "ratings.imdbDamaged": "جو ڈیٹا IMDb سے آیا، SideRow اسے نہیں پڑھ سکا۔ بعد میں دوبارہ کوشش کریں۔",
     "ratings.imdbFailed": "ڈیٹا IMDb سے ڈاؤن لوڈ ہوتے ہوئے رک گیا۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔",

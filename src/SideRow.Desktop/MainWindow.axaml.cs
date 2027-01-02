@@ -853,6 +853,7 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         if (pendingSettingsSave && TimelineSync.Now >= settingsSaveDue) FlushSettingsSave();
+        NotePlayingOrSending();
         if(!operations.Busy && reloadAt!=0 && TimelineSync.Now>=reloadAt) _=ReloadStyle();
         if(operations.Busy) return;
         TickChatOverlay();

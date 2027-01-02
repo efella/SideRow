@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "更新",
     "ratings.imdbDelete": "削除",
     "ratings.imdbDownloading": "ダウンロード中… {percent}%",
+    "ratings.imdbWaiting": "動画の再生とファイル転送が終わるのを待っています。終わると自動的に続行します。",
     "ratings.imdbCurrent": "すでに最新のデータです。",
     "ratings.imdbDamaged": "SideRow は IMDb のデータを読み取れませんでした。しばらくしてからもう一度お試しください。",
     "ratings.imdbFailed": "IMDb からのダウンロードが中断されました。接続を確認して、もう一度お試しください。",

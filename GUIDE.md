@@ -91,7 +91,7 @@ The search box looks through titles and file names. **Filters** narrows the list
 
 ### IMDb ratings and genres
 
-Under **Preferences → Library**, choose **Movies and series** (a download of about 230 MiB) or **Movies, series and episodes** (about 285 MiB) and click **Download**. SideRow builds an index of about 50 MiB from IMDb's public datasets and deletes the downloaded files. It only downloads when you click **Download** or **Update**, and **Delete** removes the index. IMDb allows these files for personal and non-commercial use.
+Under **Preferences → Library**, choose **Movies and series** (a download of about 230 MiB) or **Movies, series and episodes** (about 285 MiB) and click **Download**. SideRow builds an index of about 50 MiB from IMDb's public datasets and deletes the downloaded files. It only downloads when you click **Download** or **Update**, and **Delete** removes the index. While a movie plays or a file is being sent, the download waits. It continues on its own about 10 seconds after both have stopped. IMDb allows these files for personal and non-commercial use.
 
 Titles are matched on your computer by the title and year in the file or folder name. Without a year, SideRow shows a rating only when one title is far better known than the others with the same name. Once a movie is matched, its menu has **Open on IMDb** and **Open on Letterboxd**. Series have the IMDb link only.
 

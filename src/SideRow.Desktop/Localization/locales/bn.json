@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "আপডেট করুন",
     "ratings.imdbDelete": "মুছুন",
     "ratings.imdbDownloading": "ডাউনলোড হচ্ছে… {percent}%",
+    "ratings.imdbWaiting": "মুভি থামা ও ফাইল স্থানান্তর শেষ হওয়ার অপেক্ষা চলছে। এরপর নিজে থেকেই চলবে।",
     "ratings.imdbCurrent": "আপনার কাছে আগে থেকেই সর্বশেষ ডেটা আছে।",
     "ratings.imdbDamaged": "SideRow IMDb-এর ডেটা পড়তে পারেনি। পরে আবার চেষ্টা করুন।",
     "ratings.imdbFailed": "IMDb থেকে ডাউনলোড থেমে গেছে। আপনার সংযোগ দেখে আবার চেষ্টা করুন।",

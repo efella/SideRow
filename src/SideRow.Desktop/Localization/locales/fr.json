@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "Mettre à jour",
     "ratings.imdbDelete": "Supprimer",
     "ratings.imdbDownloading": "Téléchargement… {percent}%",
+    "ratings.imdbWaiting": "En attente de l’arrêt du film et de la fin des transferts. La suite se fera toute seule.",
     "ratings.imdbCurrent": "Vous avez déjà les données les plus récentes.",
     "ratings.imdbDamaged": "SideRow n’a pas pu lire les données d’IMDb. Réessayez plus tard.",
     "ratings.imdbFailed": "Le téléchargement depuis IMDb s’est interrompu. Vérifiez votre connexion et réessayez.",

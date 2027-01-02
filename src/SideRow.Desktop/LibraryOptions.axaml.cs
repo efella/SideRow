@@ -49,7 +49,8 @@ public partial class LibraryOptions : UserControl
         if (ratings == null) return;
         var imdb = ratings.Imdb;
         var busy = ratings.Updating;
-        ImdbStatus.Text = busy ? T("ratings.imdbDownloading", ("percent", (int)(ratings.Progress * 100)))
+        ImdbStatus.Text = ratings.Waiting ? T("ratings.imdbWaiting")
+            : busy ? T("ratings.imdbDownloading", ("percent", (int)(ratings.Progress * 100)))
             : imdb == null ? T("ratings.imdbOff")
             : T("ratings.imdbOn", ("count", imdb.Titles.ToString("N0", CultureInfo.CurrentCulture)), ("date", Date(imdb.Published)), ("size", $"{ratings.ImdbSize / 1048576d:0} MiB"));
         if (!busy && ratings.Problem != "") ImdbStatus.Text = imdb == null ? T(ratings.Problem) : ImdbStatus.Text + "\n" + T(ratings.Problem);

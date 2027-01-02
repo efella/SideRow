@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "Sasisha",
     "ratings.imdbDelete": "Futa",
     "ratings.imdbDownloading": "Inapakua… {percent}%",
+    "ratings.imdbWaiting": "Inasubiri filamu isimame na uhamishaji wa faili umalizike. Kisha itaendelea yenyewe.",
     "ratings.imdbCurrent": "Tayari una data mpya zaidi.",
     "ratings.imdbDamaged": "SideRow imeshindwa kusoma data kutoka IMDb. Jaribu tena baadaye.",
     "ratings.imdbFailed": "Upakuaji kutoka IMDb umesimama. Kagua muunganisho wako na ujaribu tena.",

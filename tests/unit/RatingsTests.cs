@@ -111,11 +111,14 @@ public class RatingsTests
     private sealed class Datasets : HttpMessageHandler
     {
         public List<string> Asked { get; } = [];
+        public int Questions { get; private set; }
+        public Action<string> Downloading { get; set; } = _ => { };
         public string Version { get; set; } = "1";
         private bool dropped;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
             var name = request.RequestUri!.Segments[^1];
+            if (request.Method == HttpMethod.Head) Questions++;
             var text = name switch { "title.ratings.tsv.gz" => Ratings, "title.basics.tsv.gz" => Basics, "title.episode.tsv.gz" => Episodes, _ => throw new InvalidOperationException(name) };
             var buffer = new MemoryStream();
             using (var zip = new GZipStream(buffer, CompressionLevel.Optimal, true)) zip.Write(Encoding.UTF8.GetBytes(text));
@@ -125,6 +128,7 @@ public class RatingsTests
             if (request.Method == HttpMethod.Get)
             {
                 Asked.Add($"{name} {from}");
+                Downloading(name);
                 if (name.Contains("basics") && !dropped) { dropped = true; part = part[..(part.Length / 2)]; }
             }
             var response = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new StreamContent(new MemoryStream(part)), RequestMessage = request };
@@ -136,6 +140,97 @@ public class RatingsTests
     }
 
     private sealed class Quiet : IProgress<double> { public double Last; public void Report(double value) => Last = value; }
+
+    private static readonly Uri Source = new("https://imdb.test/");
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var n = 0; !condition(); n++)
+        {
+            Assert.True(n < 1000, "It never happened.");
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
+    public async Task An_update_waits_while_a_movie_plays_or_a_file_is_sent()
+    {
+        using var folder = new TemporaryFolder();
+        var busy = true;
+        using var ratings = new LibraryRatings(folder.Path) { Busy = () => Volatile.Read(ref busy), Settle = TimeSpan.FromMilliseconds(100) };
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        var update = ratings.Update(false, http, Source);
+        await Until(() => ratings.Waiting);
+        await Task.Delay(300);
+        Assert.True(ratings is { Waiting: true, Updating: true, Imdb: null } && !update.IsCompleted);
+        Assert.Equal((0, 0), (site.Questions, site.Asked.Count));
+
+        Volatile.Write(ref busy, false);
+        await update;
+        Assert.True(ratings is { Waiting: false, Updating: false, Problem: "", Imdb.Titles: 9 });
+    }
+
+    [Fact]
+    public async Task A_short_pause_does_not_start_an_update()
+    {
+        using var folder = new TemporaryFolder();
+        // Busy, then quiet for six checks in a row, then busy again, and then quiet.
+        var asked = 0;
+        using var ratings = new LibraryRatings(folder.Path) { Busy = () => Interlocked.Increment(ref asked) is 1 or 8, Settle = TimeSpan.FromMilliseconds(50) };
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        var first = 0;
+        site.Downloading = _ => Interlocked.CompareExchange(ref first, asked, 0);
+        await ratings.Update(false, http, Source);
+        Assert.Equal(9, ratings.Imdb?.Titles);
+        Assert.True(first >= 18, $"It started after {first} checks.");
+    }
+
+    [Fact]
+    public async Task An_update_that_waits_can_be_cancelled()
+    {
+        using var folder = new TemporaryFolder();
+        using var ratings = new LibraryRatings(folder.Path) { Busy = () => true };
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        var update = ratings.Update(false, http, Source);
+        await Until(() => ratings.Waiting);
+        ratings.CancelUpdate();
+        await update.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(ratings is { Waiting: false, Updating: false, Problem: "", Imdb: null });
+        Assert.Equal(0, site.Questions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_build_that_pauses_halfway_keeps_the_old_index_until_it_is_done(bool finish)
+    {
+        using var folder = new TemporaryFolder();
+        var busy = false;
+        using var ratings = new LibraryRatings(folder.Path) { Busy = () => Volatile.Read(ref busy), Settle = TimeSpan.FromMilliseconds(50) };
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        await ratings.Update(false, http, Source);
+        var old = ratings.Imdb!;
+
+        site.Version = "2";
+        site.Downloading = name => { if (name.Contains("basics")) Volatile.Write(ref busy, true); };
+        var update = ratings.Update(false, http, Source);
+        await Until(() => ratings.Waiting);
+        Assert.Equal(old, ratings.Imdb);
+        Assert.NotNull(Assert.Single(ratings.Attach([Series("Dark")])).Imdb);
+
+        site.Downloading = _ => { };
+        if (finish) Volatile.Write(ref busy, false);
+        else ratings.CancelUpdate();
+        await update.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(finish, ratings.Imdb!.Tags != old.Tags);
+        Assert.NotNull(Assert.Single(ratings.Attach([Series("Dark")])).Imdb);
+        // Nothing unfinished stays behind.
+        Assert.Equal(["imdb.index", "imdb.json"], Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order());
+    }
 
     [Fact]
     public async Task An_update_resumes_and_downloads_only_what_is_new()

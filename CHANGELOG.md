@@ -18,6 +18,7 @@ All notable changes to SideRow are documented in this file.
 - Automatic timing says what went wrong: the subtitle or the video can't be read, FFmpeg is missing or doesn't start, there is nothing to compare with, or nothing matches well enough. The cause is written to `logs/siderow.log`. Before, most problems had the same message, and a comparison that took over three minutes stayed on "Comparing…".
 - Automatic timing has a **Cancel** button. It also stops when the movie changes or you leave the room.
 - A downloaded subtitle is still added when its timing can't be fixed, and SideRow says why.
+- The IMDb download waits while a movie plays or a file is being sent, and continues on its own about 10 seconds later. **Cancel** works while it waits.
 - Problems with the Discord connection are written to `logs/siderow.log` in SideRow's data folder. Before, they were dropped.
 
 ## [1.1.0] - 2026-12-29
