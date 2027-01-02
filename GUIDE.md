@@ -123,7 +123,11 @@ The receiver verifies the authenticated manifest and each downloaded chunk befor
 
 **Subtitles → Fix timing automatically** compares the subtitle with another one for the same video and corrects a constant shift or a different frame rate (23.976, 24 or 25). It compares when lines appear, not the words, so the two can be in different languages. The other subtitle can be a track inside the video or a file you have open. FFmpeg is needed to read tracks inside MP4 files, but not for MKV.
 
-SideRow shows how many lines start together. Below 75% it asks you to check a few lines, and when too few fit it changes nothing. It cannot fix a subtitle made for a different cut. The subtitle file stays as it is: SideRow remembers the correction, **Undo** removes it, and a subtitle you share with the room is sent with the corrected times. To do this after each OpenSubtitles download, turn on **Fix the timing of downloaded subtitles** in **Preferences → Subtitles**.
+When there is no other subtitle, SideRow compares the lines with the speech in the video. You can also choose this yourself with **Compare with → Sound of the video**. It uses the audio track that is playing, and it needs FFmpeg. If FFmpeg is missing, **Set up FFmpeg…** adds it and then starts again. SideRow listens to five parts of the video and looks for a shift of up to 5 minutes. At least three parts have to agree, otherwise the timing stays as it is. The video has to be at least 6 minutes long, and a film with little speech often can't be matched.
+
+**Cancel** stops the comparison. It also stops when you open another movie or leave the room, and after three minutes. A stopped comparison never changes the timing. When something goes wrong, the message says which file or program was the problem, and `logs/siderow.log` in SideRow's data folder has the details. You can always move a subtitle by hand under **Track timing**.
+
+With another subtitle, SideRow shows how many lines start together. Below 75% it asks you to check a few lines, and when too few fit it changes nothing. It cannot fix a subtitle made for a different cut. The subtitle file stays as it is: SideRow remembers the correction, **Undo** removes it, and a subtitle you share with the room is sent with the corrected times. To do this after each OpenSubtitles download, turn on **Fix the timing of downloaded subtitles** in **Preferences → Subtitles**.
 
 ## Local player settings
 
