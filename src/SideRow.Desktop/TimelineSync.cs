@@ -26,7 +26,10 @@ internal sealed class TimelineSync
         !hostInGroup && !isGroup && matchKind == "Exact Match" && offsetMs == 0 && !manualExpanded;
 
     public static long Now => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
-    private readonly Queue<(long rtt, double offset)> samples = new();
+    private const int MaxSamples = 8;
+    private readonly (long rtt, double offset)[] samples = new (long rtt, double offset)[MaxSamples];
+    private int sampleCount;
+    private int sampleCursor;
     public double Offset { get; private set; }
     public long Ping { get; private set; }
     public long HostNow => Now + (long)Offset;
@@ -34,16 +37,34 @@ internal sealed class TimelineSync
     {
         var rtt = (t3-t0)-(t2-t1);
         if (t0 < 0 || t0 > t3 || t1 < 0 || t2 < t1 || rtt is < 0 or > 4000) return;
-        samples.Enqueue((rtt, ((t1-t0)+(double)(t2-t3))/2));
-        if (samples.Count > 8) samples.Dequeue();
-        var best = samples.OrderBy(x => x.rtt).Take(3).ToArray();
-        Offset = best.Average(x => x.offset);
-        Ping = (long)best.Average(x => x.rtt);
+        samples[sampleCursor] = (rtt, ((t1-t0)+(double)(t2-t3))/2);
+        sampleCursor = (sampleCursor + 1) % MaxSamples;
+        if (sampleCount < MaxSamples) sampleCount++;
+
+        // Average the up to 3 lowest-RTT samples without heap allocations.
+        int i0 = -1, i1 = -1, i2 = -1;
+        for (var i = 0; i < sampleCount; i++)
+        {
+            var r = samples[i].rtt;
+            if (i0 < 0 || r < samples[i0].rtt) { i2 = i1; i1 = i0; i0 = i; }
+            else if (i1 < 0 || r < samples[i1].rtt) { i2 = i1; i1 = i; }
+            else if (i2 < 0 || r < samples[i2].rtt) { i2 = i; }
+        }
+        var take = i2 >= 0 ? 3 : i1 >= 0 ? 2 : 1;
+        var sumOffset = samples[i0].offset + (i1 >= 0 ? samples[i1].offset : 0) + (i2 >= 0 ? samples[i2].offset : 0);
+        var sumRtt = samples[i0].rtt + (i1 >= 0 ? samples[i1].rtt : 0) + (i2 >= 0 ? samples[i2].rtt : 0);
+        Offset = sumOffset / take;
+        Ping = sumRtt / take;
     }
 
     public static long Project(Frame frame, long hostNow) =>
         frame.Position + (frame.Playing ? (long)(Math.Max(0, hostNow-frame.At) * frame.Rate) : 0);
 
-    public static double Correction(long error, bool adjusting) =>
-        Math.Abs(error) < (adjusting ? 80 : 200) ? 1 : error > 0 ? 1.03 : 0.97;
+    public static double Correction(long error, bool adjusting)
+    {
+        var abs = Math.Abs(error);
+        if (abs < (adjusting ? 80 : 200)) return 1;
+        var magnitude = abs >= 300 ? 0.03 : 0.01 + (abs - 80) * (0.02 / 220.0);
+        return error > 0 ? 1 + magnitude : 1 - magnitude;
+    }
 }
