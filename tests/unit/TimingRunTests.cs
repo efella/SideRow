@@ -137,6 +137,26 @@ public class TimingRunTests
         Assert.Equal(size, new FileInfo(ticks).Length);
     }
 
+    [HelperFact]
+    public async Task Quitting_ends_the_helper_and_the_tool_it_started()
+    {
+        using var folder = new TemporaryFolder();
+        var ticks = Path.Combine(folder.Path, "ticks");
+        var endless = Script(folder, "endless", ticks);
+        var align = Align(folder.File("Film.srt", Lines(60)), folder.File("film.mp4"), [], new(endless, endless, "", false));
+        for (var n = 0; !File.Exists(ticks); n++)
+        {
+            Assert.True(n < 300 && !align.IsCompleted, "The tool did not start.");
+            await Task.Delay(50);
+        }
+        await Task.Run(SubbsClient.TerminateAllActive).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(SubbsException.Crashed, (await Assert.ThrowsAsync<SubbsException>(() => align)).Code);
+        await Task.Delay(300);
+        var size = new FileInfo(ticks).Length;
+        await Task.Delay(700);
+        Assert.Equal(size, new FileInfo(ticks).Length);
+    }
+
     [Fact]
     public async Task A_program_that_does_not_answer_is_ended_by_force()
     {
