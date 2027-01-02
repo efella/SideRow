@@ -24,8 +24,8 @@ public partial class LibraryOptions : UserControl
         {
             var on = ImdbCheck.IsChecked == true;
             if (ratings == null || ratings.Check.Weekly == on) return;
+            // SideRow asks when it starts, and not right away.
             Try(() => ratings.CheckWeekly(on));
-            _ = ratings.AskForNewer(DateTimeOffset.UtcNow);
         };
         ImdbDelete.Click += (_, _) => Try(() => ratings?.RemoveImdb());
         LetterboxdImport.Click += async (_, _) => await ChooseExport();
