@@ -69,7 +69,7 @@ Show two subtitle files at once. Good for a group that doesn't share a language,
 - **Your shows, in order.** Add a folder and SideRow sorts it into series and seasons, remembers where you stopped, and lines up the next episode.
 - **Find something to watch.** Filter the library by year, genre or what you haven't seen. If you turn it on, SideRow downloads IMDb's public ratings and shows them there. You can also import your own ratings and watchlist from Letterboxd.
 - **Find missing subtitles.** Search OpenSubtitles without leaving the player. You need your own free API key.
-- **Fix subtitle timing.** When lines come too early or too late, SideRow can correct them by comparing the file with another subtitle for the same video.
+- **Fix subtitle timing.** When lines come too early or too late, SideRow can correct them by comparing the file with another subtitle for the same video, or with the speech in the video.
 - **Translate subtitles.** Use your DeepL key, or an AI model running on your own computer through Ollama.
 - **Hear what they're saying.** Dialogue Boost lifts voices, and Night Mode keeps explosions from waking the house.
 - **Play a link.** Open a direct video link or a public video page such as YouTube, which needs the free tool yt-dlp. SideRow offers to download it. In a room, everyone loads the page on their own computer.

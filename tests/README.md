@@ -2,7 +2,7 @@
 
 | What | Command | Needs |
 | --- | --- | --- |
-| Translations, sync rules, episode matching, help links | `dotnet test tests/unit` | |
+| Translations, sync rules, episode matching, help links | `dotnet test tests/unit` | `cargo build` in `subbs-core` for two timing tests, which are skipped without it |
 | Rooms, room codes, transfers, relay | `cargo test --locked --features test-hooks` in `native/peer-core` | |
 | Media helper | `cargo test --locked --manifest-path subbs-core/Cargo.toml` | |
 | Playback and rooms with real windows | The smoke tests below | FFmpeg, a desktop |
@@ -24,6 +24,8 @@ Get-Content artifacts/smoke.log
 ```
 
 Expect `PASS` after all seven containers. The suite checks video output, time progression, track counts, pause, seek, rate, and fullscreen switching, but does not measure speaker output or inspect subtitle pixels.
+
+It also makes a 10 minute film with a buzzing voice, fixes a late subtitle by its sound, and checks Cancel, the failure messages and that no FFmpeg process is left.
 
 The playback smoke suite also runs offline update, selection, and Up Next checks with a fake HTTP handler. To exercise transfers with two players, publish `SeasonTest` the same way as `RoomTest`. Run `./tests/Run-RoomSmoke.ps1 -Season` normally for a whole season, then set `WT_SEASON_SCENARIO` to `subset` for episodes 1 and 3, `next` for a single offer during playback, `next-early` for a partial transfer using the Early Start fixtures, `next-wait` for advancing mid-transfer, `next-needed` for advancing before sending, or `next-eof` for a batch download while the receiver finishes an active episode until EOF. Clear that variable before repeating the whole-season test.
 

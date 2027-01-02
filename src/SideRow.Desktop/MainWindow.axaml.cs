@@ -151,6 +151,7 @@ public partial class MainWindow : Window
             IsEnabled = false;
             pulse.Stop();
             hashing?.Cancel();
+            timingRun?.Stop();
             indexCancel.Cancel();
             if(settingsEnabled) MediaIdentity.Save(IndexPath);
             await DisposeDiscordPresenceAsync();

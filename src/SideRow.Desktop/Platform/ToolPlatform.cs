@@ -86,7 +86,9 @@ internal static partial class ToolPlatform
     internal static string ThumbsRoot => Path.Combine(CacheRoot, "thumbs");
     internal static string Local => Path.Combine(DataRoot, "bin");
     internal static string Bundled => Path.Combine(AppContext.BaseDirectory, "bin");
-    internal static string Core => Path.Combine(Bundled, OperatingSystem.IsWindows() ? "subbs-core.exe" : "subbs-core");
+    internal static string Core => TestCore ?? Path.Combine(Bundled, OperatingSystem.IsWindows() ? "subbs-core.exe" : "subbs-core");
+    /// <summary>Set by tests that run without the packaged app.</summary>
+    internal static string? TestCore { get; set; }
     internal static string Encoder(string folder) => Path.Combine(folder, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg");
     internal static string Probe(string folder) => Path.Combine(folder, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
     internal static IEnumerable<string> SearchPath => (Environment.GetEnvironmentVariable("PATH") ?? "")

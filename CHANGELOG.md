@@ -14,6 +14,10 @@ All notable changes to SideRow are documented in this file.
 - When the file being sent is moved, deleted or changed, or its drive is disconnected, both people see the file name and the reason. SideRow tries to open the file once more before it stops.
 - SideRow tells you before a download starts if the file is too large for a FAT32 drive.
 - On Windows, a large download no longer stalls while Windows fills the file with zeros.
+- **Fix timing automatically** can compare a subtitle with the speech in the video when there is no other subtitle. This needs FFmpeg and a video of at least 6 minutes. SideRow listens to five parts of the video and changes the timing only when at least three of them agree.
+- Automatic timing says what went wrong: the subtitle or the video can't be read, FFmpeg is missing or doesn't start, there is nothing to compare with, or nothing matches well enough. The cause is written to `logs/siderow.log`. Before, most problems had the same message, and a comparison that took over three minutes stayed on "Comparing…".
+- Automatic timing has a **Cancel** button. It also stops when the movie changes or you leave the room.
+- A downloaded subtitle is still added when its timing can't be fixed, and SideRow says why.
 - Problems with the Discord connection are written to `logs/siderow.log` in SideRow's data folder. Before, they were dropped.
 
 ## [1.1.0] - 2026-12-29

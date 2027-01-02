@@ -236,6 +236,7 @@ public partial class MainWindow
         if(preview!=null) EndPreview();
         PauseRoom();
         hashing?.Cancel();
+        timingRun?.Stop();
         peer.Dispose();
         peer = null;
         roomLocal = false;

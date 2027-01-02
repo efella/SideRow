@@ -5,6 +5,14 @@ using System.Text.Json;
 
 namespace SideRow.Desktop;
 
+/// <summary>A request that failed. <paramref name="code"/> says what could not be used, and the message is for the log.</summary>
+internal sealed class SubbsException(string code, string message) : IOException(message)
+{
+    /// <summary>The helper itself crashed.</summary>
+    internal const string Crashed = "crashed";
+    internal string Code => code;
+}
+
 internal sealed class SubbsClient(ToolPair? pair)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -23,7 +31,7 @@ internal sealed class SubbsClient(ToolPair? pair)
                     proc.WaitForExit(1000);
                 }
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
         }
     }
 
@@ -50,7 +58,8 @@ internal sealed class SubbsClient(ToolPair? pair)
                     if (command == "mux") child.StandardInput.WriteLine(JsonSerializer.Serialize(new { version = 1, jobId = id, command = "cancel" }));
                     else if (!child.HasExited) child.Kill(true);
                 }
-                catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                // A program of the helper that could not be stopped ends on its own, because nobody reads from it any more.
+                catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
             });
             while (await child.StandardOutput.ReadLineAsync() is { } line)
             {
@@ -65,12 +74,14 @@ internal sealed class SubbsClient(ToolPair? pair)
                     case "warning": warning?.Invoke(data.GetProperty("message").GetString()!); break;
                     case "completed": return data.Clone();
                     case "cancelled": throw new OperationCanceledException(cancel);
+                    case "error" when data.ValueKind == JsonValueKind.Object:
+                        throw new SubbsException(data.GetProperty("code").GetString()!, data.GetProperty("message").GetString()!);
                     case "error": throw new InvalidOperationException(data.GetString());
                     default: throw new InvalidDataException("Unknown Subbs event.");
                 }
             }
             cancel.ThrowIfCancellationRequested();
-            throw new IOException("Subbs closed unexpectedly. " + await errors);
+            throw new SubbsException(SubbsException.Crashed, "Subbs closed unexpectedly. " + await errors);
         }
         finally
         {
