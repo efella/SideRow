@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using LibVLCSharp.Shared;
 using SideRow.Desktop.Localization;
 
 namespace SideRow.Desktop;
@@ -21,11 +22,18 @@ public partial class MainWindow
             var folder = Path.Combine(OwnFolder(ToolPlatform.DataRoot), "library");
             if (libraryRatings?.Folder == folder) return libraryRatings;
             libraryRatings?.Dispose();
-            libraryRatings = new(folder);
+            libraryRatings = new(folder) { Busy = () => playingOrSending };
             libraryRatings.DataChanged += (_, _) => Dispatcher.UIThread.Post(RefreshLibrary);
             return libraryRatings;
         }
     }
+
+    // Read by the download of the ratings, which has a thread of its own.
+    private volatile bool playingOrSending;
+
+    private void NotePlayingOrSending() =>
+        playingOrSending = loaded && player.State is VLCState.Opening or VLCState.Buffering or VLCState.Playing ||
+            subtitleTransferActive || transfer.State is "preparing" or "moving" or "checking";
 
     private LibraryQuery libraryQuery = new();
     private bool fillingLibraryFilters;

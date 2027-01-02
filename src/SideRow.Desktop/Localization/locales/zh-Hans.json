@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "更新",
     "ratings.imdbDelete": "删除",
     "ratings.imdbDownloading": "正在下载… {percent}%",
+    "ratings.imdbWaiting": "正在等待影片停止且文件传输完成，之后会自动继续。",
     "ratings.imdbCurrent": "已是最新数据。",
     "ratings.imdbDamaged": "SideRow 无法读取来自 IMDb 的数据，请稍后重试。",
     "ratings.imdbFailed": "从 IMDb 下载时中断，请检查网络连接后重试。",

@@ -2,7 +2,7 @@
 
 | What | Command | Needs |
 | --- | --- | --- |
-| Translations, sync rules, episode matching, help links | `dotnet test tests/unit` | `cargo build` in `subbs-core` for two timing tests, which are skipped without it |
+| Translations, sync rules, episode matching, help links, waiting IMDb downloads | `dotnet test tests/unit` | `cargo build` in `subbs-core` for two timing tests, which are skipped without it |
 | Rooms, room codes, transfers, relay | `cargo test --locked --features test-hooks` in `native/peer-core` | |
 | Media helper | `cargo test --locked --manifest-path subbs-core/Cargo.toml` | |
 | Playback and rooms with real windows | The smoke tests below | FFmpeg, a desktop |

@@ -97,11 +97,30 @@ public partial class MainWindow
         toolDiscovery = Task.FromResult<ToolPair?>(tools);
         await Until(() => !Helpers().Except(others).Any(), "no helper left");
 
+        await CheckRatingsWait();
         prefs = before.prefs;
         LoadVideo(Path.GetFullPath("tests/fixtures/sample.mkv"), []);
         await Until(() => player.State == VLCState.Paused && Duration > 1000, "sample again");
         if (!before.IsVisible) ToggleInspector();
         else ShowInspector(before.SelectedIndex);
+    }
+
+    /// <summary>What the IMDb download asks before it starts.</summary>
+    private async Task CheckRatingsWait()
+    {
+        await Until(() => !playingOrSending, "idle");
+        Toggle();
+        await Until(() => playingOrSending, "playing holds the ratings back");
+        Toggle();
+        await Until(() => !playingOrSending, "paused");
+        foreach (var state in new[] { "preparing", "moving", "checking" })
+        {
+            ShowTransfer(new(state, Id: "test", Done: 1, Total: 2, Title: "New film"));
+            await Until(() => playingOrSending, state + " holds the ratings back");
+            ShowTransfer(new());
+            await Until(() => !playingOrSending, state + " is over");
+        }
+        if (!Ratings.Busy().Equals(playingOrSending)) throw new Exception("The ratings ask something else.");
     }
 
     private const int SpokenLate = 2400, SpokenSeconds = 600;

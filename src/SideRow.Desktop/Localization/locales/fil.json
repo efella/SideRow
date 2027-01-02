@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "I-update",
     "ratings.imdbDelete": "Burahin",
     "ratings.imdbDownloading": "Dina-download… {percent}%",
+    "ratings.imdbWaiting": "Hinihintay na huminto ang pelikula at matapos ang mga paglilipat ng file. Pagkatapos, kusa itong magpapatuloy.",
     "ratings.imdbCurrent": "Nasa iyo na ang pinakabagong data.",
     "ratings.imdbDamaged": "Hindi mabasa ng SideRow ang data mula sa IMDb. Subukan ulit mamaya.",
     "ratings.imdbFailed": "Huminto ang download mula sa IMDb. Suriin ang koneksyon mo at subukan ulit.",

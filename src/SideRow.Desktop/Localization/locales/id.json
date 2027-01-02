@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "Perbarui",
     "ratings.imdbDelete": "Hapus",
     "ratings.imdbDownloading": "Mengunduh… {percent}%",
+    "ratings.imdbWaiting": "Menunggu film berhenti dan transfer file selesai. Setelah itu, prosesnya berlanjut sendiri.",
     "ratings.imdbCurrent": "Data Anda sudah yang terbaru.",
     "ratings.imdbDamaged": "SideRow gagal membaca data dari IMDb. Coba lagi nanti.",
     "ratings.imdbFailed": "Unduhan dari IMDb terhenti. Cek koneksi Anda lalu coba lagi.",

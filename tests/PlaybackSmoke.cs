@@ -502,7 +502,7 @@ public partial class MainWindow
                 await CheckPartialDownloads();
                 File.AppendAllText(log,"Unfinished downloads listed and deleted OK\n");
                 await CheckTiming();
-                File.AppendAllText(log,"Automatic timing by sound, its failures and Cancel OK\n");
+                File.AppendAllText(log,"Automatic timing by sound, its failures and Cancel, and waiting ratings OK\n");
                 await CheckConfirmation();
                 File.AppendAllText(log,"Discord invites and web addresses from others wait for a click OK\n");
                 File.AppendAllText(log, "PASS\n");

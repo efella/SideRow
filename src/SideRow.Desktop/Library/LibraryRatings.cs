@@ -59,7 +59,32 @@ internal sealed class LibraryRatings(string folder) : IDisposable
     /// <summary>The key of a message about the last update, or empty.</summary>
     public string Problem { get; private set; } = "";
 
-    public async void StartUpdate(bool episodes)
+    /// <summary>Whether a movie plays or a file is being sent. Downloads and builds wait until it does not. Asked on any thread.</summary>
+    public Func<bool> Busy { get; init; } = () => false;
+    /// <summary>A short pause between two episodes or two files is not the end.</summary>
+    public TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(10);
+    public bool Waiting { get; private set; }
+
+    private async Task UntilIdle(CancellationToken cancel)
+    {
+        if (!Busy()) return;
+        Waiting = true;
+        Changed?.Invoke(this, EventArgs.Empty);
+        try
+        {
+            var step = Settle / 10;
+            for (var quiet = 0; quiet < 10; quiet = Busy() ? 0 : quiet + 1) await Task.Delay(step, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            Waiting = false;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public async void StartUpdate(bool episodes) => await Update(episodes).ConfigureAwait(false);
+
+    internal async Task Update(bool episodes, HttpClient? client = null, Uri? source = null)
     {
         if (update != null) return;
         using var cancel = update = new CancellationTokenSource();
@@ -73,12 +98,15 @@ internal sealed class LibraryRatings(string folder) : IDisposable
             {
                 Progress = part;
                 if ((int)(part * 200) is var step && step != shown) { shown = step; Changed?.Invoke(this, EventArgs.Empty); }
-            }), cancel.Token, episodes).ConfigureAwait(false);
+            }), cancel.Token, episodes, client, source).ConfigureAwait(false);
             if (!fresh) Problem = "ratings.imdbCurrent";
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
-        catch (InvalidDataException) { Problem = "ratings.imdbDamaged"; }
-        catch (Exception) { Problem = "ratings.imdbFailed"; }
+        catch (Exception e)
+        {
+            Problem = e is InvalidDataException ? "ratings.imdbDamaged" : "ratings.imdbFailed";
+            AppLog.Write("IMDb ratings", e.Message);
+        }
         update = null;
         Changed?.Invoke(this, EventArgs.Empty);
         if (fresh) DataChanged?.Invoke(this, EventArgs.Empty);
@@ -189,18 +217,8 @@ internal sealed class LibraryRatings(string folder) : IDisposable
     {
         client ??= Http;
         source ??= Datasets;
-        var files = new List<(Uri Url, long Length, EntityTagHeaderValue? Tag, DateTimeOffset? Published)>();
-        string[] names = ["title.ratings.tsv.gz", "title.basics.tsv.gz", .. episodes ? new[] { "title.episode.tsv.gz" } : []];
-        foreach (var name in names)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            using var request = Request(HttpMethod.Head, new Uri(source, name));
-            using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            files.Add((request.RequestUri!, response.Content.Headers.ContentLength ?? 0, response.Headers.ETag, response.Content.Headers.LastModified));
-        }
-        var tags = string.Join(' ', files.Select(f => f.Tag?.ToString() ?? f.Published?.ToString("O") ?? ""));
+        await UntilIdle(cancel).ConfigureAwait(false);
+        var (files, tags) = await AskImdb(episodes, client, source, cancel).ConfigureAwait(false);
         if (tags.Trim().Length > 0 && Imdb?.Tags == tags) return false;
 
         Directory.CreateDirectory(folder);
@@ -210,7 +228,7 @@ internal sealed class LibraryRatings(string folder) : IDisposable
         {
             TextReader Open(int i)
             {
-                var download = new ResumingDownload(client, files[i].Url, files[i].Length, files[i].Tag, cancel)
+                var download = new ResumingDownload(client, files[i].Url, files[i].Length, files[i].Tag, UntilIdle, cancel)
                 { Progress = read => { if (total > 0) progress.Report((before + read) / (double)total); } };
                 return new StreamReader(new GZipStream(download, CompressionMode.Decompress), Encoding.UTF8, false, 1 << 16);
             }
@@ -233,6 +251,25 @@ internal sealed class LibraryRatings(string folder) : IDisposable
         finally { try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
     }, cancel);
 
+    private sealed record ImdbFile(Uri Url, long Length, EntityTagHeaderValue? Tag, DateTimeOffset? Published);
+
+    /// <summary>Asks for the size and version of each file, without downloading any. The tags change with every new version.</summary>
+    private static async Task<(List<ImdbFile> Files, string Tags)> AskImdb(bool episodes, HttpClient client, Uri source, CancellationToken cancel)
+    {
+        var files = new List<ImdbFile>();
+        string[] names = ["title.ratings.tsv.gz", "title.basics.tsv.gz", .. episodes ? new[] { "title.episode.tsv.gz" } : []];
+        foreach (var name in names)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            using var request = Request(HttpMethod.Head, new Uri(source, name));
+            using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            files.Add(new(request.RequestUri!, response.Content.Headers.ContentLength ?? 0, response.Headers.ETag, response.Content.Headers.LastModified));
+        }
+        return (files, string.Join(' ', files.Select(f => f.Tag?.ToString() ?? f.Published?.ToString("O") ?? "")));
+    }
+
     private static HttpRequestMessage Request(HttpMethod method, Uri url)
     {
         var request = new HttpRequestMessage(method, url);
@@ -240,8 +277,8 @@ internal sealed class LibraryRatings(string folder) : IDisposable
         return request;
     }
 
-    /// <summary>A download that carries on where it stopped when the connection drops.</summary>
-    private sealed class ResumingDownload(HttpClient client, Uri url, long length, EntityTagHeaderValue? tag, CancellationToken cancel) : Stream
+    /// <summary>A download that waits while the computer is busy, and carries on where it stopped when the connection drops.</summary>
+    private sealed class ResumingDownload(HttpClient client, Uri url, long length, EntityTagHeaderValue? tag, Func<CancellationToken, Task> idle, CancellationToken cancel) : Stream
     {
         private const int Attempts = 5;
         private HttpResponseMessage? response;
@@ -265,12 +302,13 @@ internal sealed class LibraryRatings(string folder) : IDisposable
             while (true)
             {
                 cancel.ThrowIfCancellationRequested();
+                await idle(cancel).ConfigureAwait(false);
                 try
                 {
-                    using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-                    idle.CancelAfter(TimeSpan.FromSeconds(30));
-                    if (body == null) await Connect(idle.Token).ConfigureAwait(false);
-                    var count = await body!.ReadAsync(buffer, idle.Token).ConfigureAwait(false);
+                    using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                    silence.CancelAfter(TimeSpan.FromSeconds(30));
+                    if (body == null) await Connect(silence.Token).ConfigureAwait(false);
+                    var count = await body!.ReadAsync(buffer, silence.Token).ConfigureAwait(false);
                     if (count == 0 && position < length) throw new IOException("The connection closed early.");
                     if (count > 0) failures = 0;
                     position += count;
@@ -286,7 +324,7 @@ internal sealed class LibraryRatings(string folder) : IDisposable
             }
         }
 
-        private async Task Connect(CancellationToken idle)
+        private async Task Connect(CancellationToken silence)
         {
             using var request = Request(HttpMethod.Get, url);
             if (position > 0)
@@ -294,12 +332,12 @@ internal sealed class LibraryRatings(string folder) : IDisposable
                 request.Headers.Range = new RangeHeaderValue(position, null);
                 if (tag is { IsWeak: false }) request.Headers.IfRange = new RangeConditionHeaderValue(tag);
             }
-            response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, idle).ConfigureAwait(false);
+            response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, silence).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             // A full answer means that the file changed in the meantime or that the server cannot continue.
             if (position > 0 && (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange?.From != position))
                 throw new InvalidDataException("The IMDb data changed during the download.");
-            body = await response.Content.ReadAsStreamAsync(idle).ConfigureAwait(false);
+            body = await response.Content.ReadAsStreamAsync(silence).ConfigureAwait(false);
         }
 
         private void Drop()

@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "Güncelle",
     "ratings.imdbDelete": "Sil",
     "ratings.imdbDownloading": "İndiriliyor… %{percent}",
+    "ratings.imdbWaiting": "Filmin durması ve dosya aktarımlarının bitmesi bekleniyor. Sonra kendiliğinden devam eder.",
     "ratings.imdbCurrent": "En yeni veriler zaten sizde.",
     "ratings.imdbDamaged": "SideRow, IMDb'den gelen verileri okuyamadı. Daha sonra yeniden deneyin.",
     "ratings.imdbFailed": "IMDb'den indirme yarıda kesildi. Bağlantınızı kontrol edip yeniden deneyin.",

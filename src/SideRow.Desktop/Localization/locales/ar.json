@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "تحديث",
     "ratings.imdbDelete": "حذف",
     "ratings.imdbDownloading": "جارٍ التنزيل… {percent}%",
+    "ratings.imdbWaiting": "في انتظار توقف الفيلم وانتهاء نقل الملفات. بعد ذلك يُستأنف العمل تلقائيًا.",
     "ratings.imdbCurrent": "لديك أحدث البيانات بالفعل.",
     "ratings.imdbDamaged": "تعذر على SideRow قراءة بيانات IMDb. حاول مرة أخرى لاحقًا.",
     "ratings.imdbFailed": "توقف التنزيل من IMDb. تحقق من اتصالك وحاول مرة أخرى.",

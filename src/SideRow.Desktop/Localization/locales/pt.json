@@ -1198,6 +1198,7 @@
     "ratings.imdbUpdate": "Atualizar",
     "ratings.imdbDelete": "Excluir",
     "ratings.imdbDownloading": "Baixando… {percent}%",
+    "ratings.imdbWaiting": "Aguardando o filme parar e as transferências terminarem. Depois disso, continua sozinho.",
     "ratings.imdbCurrent": "Você já tem os dados mais recentes.",
     "ratings.imdbDamaged": "O SideRow não conseguiu ler os dados do IMDb. Tente novamente mais tarde.",
     "ratings.imdbFailed": "O download do IMDb foi interrompido. Verifique sua conexão e tente novamente.",
