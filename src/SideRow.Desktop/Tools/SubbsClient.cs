@@ -27,12 +27,31 @@ internal sealed class SubbsClient(ToolPair? pair)
             {
                 if (!proc.HasExited)
                 {
-                    proc.Kill(entireProcessTree: true);
+                    End(proc);
                     proc.WaitForExit(1000);
                 }
             }
             catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
         }
+    }
+
+    internal static void End(Process helper)
+    {
+        try { helper.Kill(entireProcessTree: true); }
+        // Looking for the programs it started can fail, and the helper itself has to end anyway.
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException or NotSupportedException) { if (!helper.HasExited) helper.Kill(); }
+    }
+
+    private static async Task EndLate(Process helper)
+    {
+        try { await helper.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (TimeoutException)
+        {
+            try { End(helper); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        // It has ended.
+        catch (InvalidOperationException) { }
     }
 
     // One process per operation keeps cancellation and stderr scoped to a single job.
@@ -55,11 +74,13 @@ internal sealed class SubbsClient(ToolPair? pair)
             {
                 try
                 {
-                    if (command == "mux") child.StandardInput.WriteLine(JsonSerializer.Serialize(new { version = 1, jobId = id, command = "cancel" }));
-                    else if (!child.HasExited) child.Kill(true);
+                    // The helper ends the FFmpeg it started before it answers.
+                    if (command is "mux" or "align" or "subtitles") child.StandardInput.WriteLine(JsonSerializer.Serialize(new { version = 1, jobId = id, command = "cancel" }));
+                    else if (!child.HasExited) End(child);
                 }
-                // A program of the helper that could not be stopped ends on its own, because nobody reads from it any more.
-                catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
+                catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                // A mux may take longer to clean up.
+                if (command is "align" or "subtitles") _ = EndLate(child);
             });
             while (await child.StandardOutput.ReadLineAsync() is { } line)
             {
