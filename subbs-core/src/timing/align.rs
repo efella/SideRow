@@ -70,20 +70,7 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
         return Err(Refusal::TooShort);
     }
 
-    let mut pairs = Vec::with_capacity(RATES.len() * RATES.len());
-    for (from, from_name) in RATES {
-        for (to, to_name) in RATES {
-            let same = from == to;
-            // One pair with equal rates stands for all of them.
-            if same && from_name != RATES[0].1 {
-                continue;
-            }
-            let scale = from / to;
-            let names = (!same).then_some((from_name, to_name));
-            pairs.push((scale, names));
-        }
-    }
-    let found: Vec<_> = in_parallel(pairs, |(scale, names)| {
+    let found: Vec<_> = in_parallel(rate_pairs(), |(scale, names)| {
         search(&shown, &Shown::new(target, scale)).map(|peak| (peak, scale, names))
     })
     .into_iter()
@@ -126,9 +113,30 @@ pub fn align(reference: &[Interval], target: &[Interval]) -> Result<Alignment, R
     })
 }
 
+/// The name of a frame rate before and after a change. `None` is no change.
+pub type Rates = Option<(&'static str, &'static str)>;
+
+/// Every change of frame rate that is tried, as what times are multiplied with.
+pub fn rate_pairs() -> Vec<(f64, Rates)> {
+    let mut pairs = Vec::with_capacity(RATES.len() * RATES.len());
+    for (from, from_name) in RATES {
+        for (to, to_name) in RATES {
+            let same = from == to;
+            // One pair with equal rates stands for all of them.
+            if same && from_name != RATES[0].1 {
+                continue;
+            }
+            let scale = from / to;
+            let names = (!same).then_some((from_name, to_name));
+            pairs.push((scale, names));
+        }
+    }
+    pairs
+}
+
 /// Runs `work` on every item at the same time and keeps the order. A crash in one of them is passed
 /// on, because choosing from the results that are left could give a wrong timing.
-fn in_parallel<T: Send, R: Send>(items: Vec<T>, work: impl Fn(T) -> R + Sync) -> Vec<R> {
+pub fn in_parallel<T: Send, R: Send>(items: Vec<T>, work: impl Fn(T) -> R + Sync) -> Vec<R> {
     let work = &work;
     std::thread::scope(|scope| {
         let running: Vec<_> = items
@@ -299,7 +307,7 @@ fn shared_time(reference: &Shown, target: &Shown) -> Vec<i64> {
 }
 
 /// When lines start, in milliseconds.
-fn starts(cues: &[Interval]) -> Vec<i64> {
+pub fn starts(cues: &[Interval]) -> Vec<i64> {
     let mut starts: Vec<i64> = Vec::with_capacity(cues.len());
     let mut previous = i64::MIN / 2;
     for cue in cues {
@@ -405,79 +413,7 @@ fn nearest(among: &[i64], time: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    /// A small repeatable random generator, so that the tests need no crate for it.
-    struct Random(u64);
-
-    impl Random {
-        fn next(&mut self) -> f64 {
-            self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
-        }
-
-        fn between(&mut self, low: f64, high: f64) -> i64 {
-            (low + (high - low) * self.next()) as i64
-        }
-    }
-
-    /// Lines with the rhythm of a film: bursts of talk with short gaps, then longer pauses.
-    fn film(seed: u64, minutes: i64) -> Vec<Interval> {
-        let mut random = Random(seed);
-        let mut cues = Vec::new();
-        let mut time = random.between(5_000.0, 60_000.0);
-        while time < minutes * 60_000 {
-            let length = random.between(900.0, 4500.0);
-            cues.push(Interval::new(time, time + length));
-            let pause = if random.next() < 0.75 {
-                random.between(40.0, 1500.0)
-            } else {
-                random.between(3_000.0, 25_000.0)
-            };
-            time += length + pause;
-        }
-        cues
-    }
-
-    /// The same film by another translator, who splits, joins, drops and times lines differently.
-    fn translation(cues: &[Interval], seed: u64) -> Vec<Interval> {
-        let mut random = Random(seed);
-        let mut result: Vec<Interval> = Vec::new();
-        for cue in cues {
-            let dice = random.next();
-            let mut line = Interval::new(
-                cue.start + random.between(-180.0, 220.0),
-                cue.end + random.between(-350.0, 500.0),
-            );
-            if dice < 0.08 {
-                continue;
-            }
-            if dice < 0.16 && result.last().is_some_and(|p| cue.start - p.end < 800) {
-                result.last_mut().unwrap().end = line.end;
-                continue;
-            }
-            if dice > 0.92 && cue.end - cue.start > 2500 {
-                let middle = (line.start + line.end) / 2;
-                result.push(Interval::new(line.start, middle));
-                line.start = middle + 40;
-            }
-            result.push(line);
-        }
-        result.sort_unstable();
-        result
-    }
-
-    /// Undoes the correction `scale` and `offset`, giving the badly timed file.
-    fn spoil(cues: &[Interval], scale: f64, offset: i64) -> Vec<Interval> {
-        let back = |t: i64| ((t - offset) as f64 / scale).round() as i64;
-        cues.iter()
-            .map(|c| Interval::new(back(c.start), back(c.end)))
-            .filter(|c| c.start >= 0)
-            .collect()
-    }
+    use super::{super::testing::*, *};
 
     /// The largest error left in any line, which is what a viewer would notice.
     fn error(found: &Alignment, scale: f64, offset: i64, minutes: i64) -> i64 {

@@ -19,3 +19,8 @@ tempfile = "3"
 # The subtitle timing tests compare hundreds of films.
 [profile.test]
 opt-level = 2
+
+# It also plays the part of ffmpeg, so it needs its own main function.
+[[test]]
+name = "helper"
+harness = false
