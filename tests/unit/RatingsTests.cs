@@ -113,10 +113,12 @@ public class RatingsTests
         public List<string> Asked { get; } = [];
         public int Questions { get; private set; }
         public Action<string> Downloading { get; set; } = _ => { };
+        public bool Offline { get; set; }
         public string Version { get; set; } = "1";
         private bool dropped;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            if (Offline) throw new HttpRequestException("offline");
             var name = request.RequestUri!.Segments[^1];
             if (request.Method == HttpMethod.Head) Questions++;
             var text = name switch { "title.ratings.tsv.gz" => Ratings, "title.basics.tsv.gz" => Basics, "title.episode.tsv.gz" => Episodes, _ => throw new InvalidOperationException(name) };
@@ -230,6 +232,65 @@ public class RatingsTests
         Assert.NotNull(Assert.Single(ratings.Attach([Series("Dark")])).Imdb);
         // Nothing unfinished stays behind.
         Assert.Equal(["imdb.index", "imdb.json"], Directory.GetFiles(folder.Path).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public async Task The_weekly_check_is_off_until_chosen_and_never_downloads()
+    {
+        using var folder = new TemporaryFolder();
+        using var ratings = new LibraryRatings(folder.Path);
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+        // Nothing was downloaded before, so there is nothing to ask about.
+        ratings.CheckWeekly(true);
+        await ratings.AskForNewer(now, http, Source);
+        Assert.Equal(0, site.Questions);
+        ratings.CheckWeekly(false);
+
+        await ratings.Update(false, http, Source);
+        var questions = site.Questions;
+        site.Asked.Clear();
+        site.Version = "2";
+        await ratings.AskForNewer(now, http, Source);
+        Assert.Equal(questions, site.Questions);
+
+        ratings.CheckWeekly(true);
+        await ratings.AskForNewer(now, http, Source);
+        Assert.Equal(questions + 2, site.Questions);
+        Assert.True(ratings.Check is { Newer: true, Weekly: true });
+        await ratings.AskForNewer(now.AddDays(6.9), http, Source);
+        Assert.Equal(questions + 2, site.Questions);
+        await ratings.AskForNewer(now.AddDays(7), http, Source);
+        Assert.Equal(questions + 4, site.Questions);
+        Assert.Empty(site.Asked);
+
+        // An update answers the question.
+        await ratings.Update(false, http, Source);
+        Assert.True(ratings.Check is { Newer: false, Weekly: true });
+    }
+
+    [Fact]
+    public async Task A_weekly_check_without_an_answer_waits_for_the_next_week()
+    {
+        using var folder = new TemporaryFolder();
+        using var ratings = new LibraryRatings(folder.Path);
+        var site = new Datasets();
+        using var http = new HttpClient(site);
+        await ratings.Update(false, http, Source);
+        ratings.CheckWeekly(true);
+        site.Offline = true;
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        var root = ToolPlatform.TestRoot;
+        ToolPlatform.TestRoot = Path.Combine(folder.Path, "data");
+        try { await ratings.AskForNewer(now, http, Source); }
+        finally { ToolPlatform.TestRoot = root; }
+        Assert.Equal("", ratings.Problem);
+        site.Offline = false;
+        var questions = site.Questions;
+        await ratings.AskForNewer(now.AddDays(1), http, Source);
+        Assert.Equal(questions, site.Questions);
     }
 
     [Fact]

@@ -20,6 +20,13 @@ public partial class LibraryOptions : UserControl
         // Leaving the episodes out takes effect at once. Adding them needs a download.
         ImdbTitles.IsCheckedChanged += (_, _) => { if (ImdbTitles.IsChecked == true && ratings is { Updating: false }) Try(() => ratings.RemoveEpisodes()); else Refresh(); };
         ImdbCancel.Click += (_, _) => ratings?.CancelUpdate();
+        ImdbCheck.IsCheckedChanged += (_, _) =>
+        {
+            var on = ImdbCheck.IsChecked == true;
+            if (ratings == null || ratings.Check.Weekly == on) return;
+            Try(() => ratings.CheckWeekly(on));
+            _ = ratings.AskForNewer(DateTimeOffset.UtcNow);
+        };
         ImdbDelete.Click += (_, _) => Try(() => ratings?.RemoveImdb());
         LetterboxdImport.Click += async (_, _) => await ChooseExport();
         LetterboxdRemove.Click += (_, _) => { letterboxdProblem = ""; Try(() => ratings?.RemoveLetterboxd()); };
@@ -55,6 +62,9 @@ public partial class LibraryOptions : UserControl
             : T("ratings.imdbOn", ("count", imdb.Titles.ToString("N0", CultureInfo.CurrentCulture)), ("date", Date(imdb.Published)), ("size", $"{ratings.ImdbSize / 1048576d:0} MiB"));
         if (!busy && ratings.Problem != "") ImdbStatus.Text = imdb == null ? T(ratings.Problem) : ImdbStatus.Text + "\n" + T(ratings.Problem);
         else if (!busy && imdb is { Episodes: false } && ImdbEpisodes.IsChecked == true) ImdbStatus.Text += "\n" + T("ratings.imdbNeedsUpdate");
+        else if (!busy && imdb != null && ratings.Check.Newer) ImdbStatus.Text += "\n" + T("ratings.imdbNewer");
+        ImdbWeekly.IsVisible = imdb != null;
+        ImdbCheck.IsChecked = ratings.Check.Weekly;
         ImdbChoice.IsEnabled = !busy;
         ImdbProgress.IsVisible = ImdbCancel.IsVisible = busy;
         ImdbProgress.Value = ratings.Progress;

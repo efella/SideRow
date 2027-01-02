@@ -13,6 +13,10 @@
                     <RadioButton x:Name="ImdbEpisodes" GroupName="Imdb" Content="{loc:T ratings.imdbEpisodes}"/>
                 </StackPanel>
                 <TextBlock x:Name="ImdbStatus" TextWrapping="Wrap"/>
+                <StackPanel x:Name="ImdbWeekly" Spacing="2" IsVisible="False">
+                    <CheckBox x:Name="ImdbCheck" Content="{loc:T ratings.imdbCheck}"/>
+                    <TextBlock Classes="hint" Text="{loc:T ratings.imdbCheckHint}"/>
+                </StackPanel>
                 <ProgressBar x:Name="ImdbProgress" Minimum="0" Maximum="1" IsVisible="False" FlowDirection="LeftToRight" AutomationProperties.Name="{loc:T ratings.imdbTitle}"/>
                 <WrapPanel>
                     <Button x:Name="ImdbUpdate" Margin="0,0,8,6"/>

@@ -19,6 +19,7 @@ All notable changes to SideRow are documented in this file.
 - Automatic timing has a **Cancel** button. It also stops when the movie changes or you leave the room.
 - A downloaded subtitle is still added when its timing can't be fixed, and SideRow says why.
 - The IMDb download waits while a movie plays or a file is being sent, and continues on its own about 10 seconds later. **Cancel** works while it waits.
+- **Check for newer data once a week** in **Preferences → Library** asks IMDb whether its data changed. It is off until you turn it on, and it downloads nothing.
 - Problems with the Discord connection are written to `logs/siderow.log` in SideRow's data folder. Before, they were dropped.
 
 ## [1.1.0] - 2026-12-29
