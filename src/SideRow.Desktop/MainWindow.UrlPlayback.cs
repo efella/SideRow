@@ -76,12 +76,46 @@ public partial class MainWindow
 
     private bool IsUrlPlayback => !string.IsNullOrEmpty(activeUrl);
 
+    private DeepLinkRequest? pendingDeepLink;
+
     private void SetupUrlPlayback()
     {
         OpenUrlButton.Click += async (_, _) => await PromptOpenUrlAsync();
         WelcomeUrlButton.Click += async (_, _) => await PromptOpenUrlAsync();
         LibOpenUrlButton.Click += async (_, _) => await PromptOpenUrlAsync();
         PlaylistAddUrlButton.Click += async (_, _) => await PromptOpenUrlAsync(addToPlaylist: true);
+        Opened += (_, _) =>
+        {
+            if (pendingDeepLink is not { } req) return;
+            pendingDeepLink = null;
+            HandleDeepLink(req);
+        };
+    }
+
+    internal void QueueDeepLink(DeepLinkRequest request)
+    {
+        if (IsLoaded)
+            Dispatcher.UIThread.Post(() => HandleDeepLink(request));
+        else
+            pendingDeepLink = request;
+    }
+
+    internal void HandleDeepLink(DeepLinkRequest request)
+    {
+        if (closed) return;
+        ShowInspector(0);
+        if (!string.IsNullOrEmpty(request.RoomCode) && peer == null && !InviteBox.IsReadOnly)
+            InviteBox.Text = request.RoomCode;
+
+        if (request.Kind == DeepLinkKind.Play && !string.IsNullOrEmpty(request.Url))
+        {
+            if (peer != null && !CanControl)
+            {
+                Notice(Loc.Instance["url.errorHostOnly"]);
+                return;
+            }
+            _ = OpenUrlFromSourceAsync(request.Url, request.Title, broadcastRoom: true);
+        }
     }
 
     private void ClearActiveUrl(bool broadcastIfHost = false)

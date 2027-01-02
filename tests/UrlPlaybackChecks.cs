@@ -44,6 +44,7 @@ internal static class UrlPlaybackChecks
         CheckYtDlpArgumentsAndErrors();
         CheckMetadataParsing();
         CheckRoomUrlAndPlaylistSanitization();
+        CheckDeepLinks();
         await CheckYtDlpDownloadAndVerify();
     }
 
@@ -155,6 +156,51 @@ internal static class UrlPlaybackChecks
         Require(item.Url == "https://example.com/v.mp4", "playlist preserves valid url");
         var badItem = RoomPlaylistManager.SanitizeItem(new PlaylistItemMeta("u2", "Bad Item", 0, "", 0, "file:///tmp/x.mp4"));
         Require(badItem.Url == "", "playlist strips invalid url");
+    }
+
+    private static void CheckDeepLinks()
+    {
+        var encodedMovie = Uri.EscapeDataString("https://dl.example.com/movies/Inception.2010.1080p.mkv?sig=a&b=2");
+        var encodedTitle = Uri.EscapeDataString("تلقین (2010)");
+        Require(DeepLink.TryParse($"siderow://play?url={encodedMovie}&title={encodedTitle}&room=ABCD-EFGH-JKLM", out var req) &&
+                req != null &&
+                req.Kind == DeepLinkKind.Play &&
+                req.Url == "https://dl.example.com/movies/Inception.2010.1080p.mkv?sig=a&b=2" &&
+                req.Title == "تلقین (2010)" &&
+                req.RoomCode == "ABCD-EFGH-JKLM",
+            "valid siderow://play with encoded url, title, and room code");
+
+        Require(DeepLink.TryParse("siderow://join?code=SR1-abc123", out var joinReq) &&
+                joinReq != null &&
+                joinReq.Kind == DeepLinkKind.Join &&
+                joinReq.RoomCode == "SR1-abc123",
+            "valid siderow://join with SR1 code");
+
+        Require(DeepLink.TryParse("https://dl.example.com/film.mp4", out var directReq) &&
+                directReq != null &&
+                directReq.Kind == DeepLinkKind.Play &&
+                directReq.Url == "https://dl.example.com/film.mp4",
+            "direct https URL argument");
+
+        var cliReq = DeepLink.FromCommandLine(["--some-flag", $"siderow://play?url={encodedMovie}"]);
+        Require(cliReq != null && cliReq.Kind == DeepLinkKind.Play &&
+                cliReq.Url == "https://dl.example.com/movies/Inception.2010.1080p.mkv?sig=a&b=2",
+            "extracts deep link from CLI args");
+
+        foreach (var bad in new[]
+        {
+            "", "   ", "siderow://unknown?url=https://example.com/a.mp4",
+            "siderow://play?url=" + Uri.EscapeDataString("file:///etc/passwd"),
+            "siderow://play?url=" + Uri.EscapeDataString("javascript:alert(1)"),
+            "siderow://play?url=" + Uri.EscapeDataString("https://user:pass@example.com/a.mp4"),
+            "siderow://play", "siderow://join",
+            "siderow://play?url=https://example.com/a.mp4\r\n",
+            "siderow://play?url=https://example.com/" + new string('x', 4200)
+        })
+        {
+            Require(!DeepLink.TryParse(bad, out _),
+                $"rejected invalid deep link '{bad[..Math.Min(40, bad.Length)]}'");
+        }
     }
 
     private static async Task CheckYtDlpDownloadAndVerify()

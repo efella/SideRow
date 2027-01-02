@@ -49,6 +49,12 @@ Source: "{#PublishDir}\*"; Excludes: "\LICENSE,\THIRD_PARTY_LICENSES.md"; DestDi
 Name: "{userprograms}\SideRow"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{userdesktop}\SideRow"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Registry]
+Root: HKA; Subkey: "Software\Classes\siderow"; ValueType: string; ValueName: ""; ValueData: "URL:SideRow Protocol"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\siderow"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\siderow\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
+Root: HKA; Subkey: "Software\Classes\siderow\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+
 [Run]
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Description: "Launch SideRow"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent runasoriginaluser; Check: ShouldRelaunchAfterSilentUpdate

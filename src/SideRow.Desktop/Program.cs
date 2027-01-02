@@ -11,6 +11,7 @@ namespace SideRow.Desktop;
 public class App : Application
 {
     private static Mutex? _instanceMutex;
+    private static DeepLinkRequest? _pendingDeepLink;
 
     [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "setenv", SetLastError = true)]
     private static extern int SetNativeEnvironment(string name, string value, int overwrite);
@@ -71,6 +72,7 @@ public class App : Application
                 return 1;
             }
         }
+        _pendingDeepLink = DeepLink.FromCommandLine(args);
         AcquireInstanceMutex();
         try
         {
@@ -124,7 +126,27 @@ public class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+        {
+            var window = new MainWindow();
+            desktop.MainWindow = window;
+            if (_pendingDeepLink is { } startupLink)
+            {
+                _pendingDeepLink = null;
+                window.QueueDeepLink(startupLink);
+            }
+        }
+        if (this.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+        {
+            activatable.Activated += (_, e) =>
+            {
+                if (e is ProtocolActivatedEventArgs proto &&
+                    DeepLink.TryParse(proto.Uri.AbsoluteUri, out var req) && req != null &&
+                    ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow win })
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => win.HandleDeepLink(req));
+                }
+            };
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }
