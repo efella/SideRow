@@ -8,6 +8,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
+    time::Duration,
 };
 
 fn emit(id: &str, event: &str, data: Value) {
@@ -38,13 +39,26 @@ async fn execute(id: &str, r: Value, stop: Arc<AtomicBool>) -> Result<Value, Fai
         }
         "subtitles" | "align" => {
             let path = Path::new(r["path"].as_str().ok_or("Missing path")?);
-            // Only needed for containers other than Matroska.
-            let ffprobe = r["binaries"]["ffprobe"].as_str().map(Path::new);
-            if r["command"] == "subtitles" {
-                return Ok(json!(timing::embedded_tracks(path, ffprobe, false)?));
-            }
-            let request: timing::Request = serde_json::from_value(r["align"].clone())?;
-            Ok(json!(timing::align_file(path, &request, ffprobe)?))
+            let binary = |name: &str| r["binaries"][name].as_str().map(Path::new);
+            let tools = timing::tools::Tools {
+                // Only needed for the sound, and for containers other than Matroska.
+                ffmpeg: binary("ffmpeg"),
+                ffprobe: binary("ffprobe"),
+                stop: &stop,
+            };
+            // The work blocks, and cancel is still read meanwhile.
+            tokio::task::block_in_place(|| {
+                if r["command"] == "subtitles" {
+                    return Ok(json!(timing::embedded_tracks(path, &tools, false)?));
+                }
+                let request: timing::Request = serde_json::from_value(r["align"].clone())?;
+                let mut report = |share: f64| {
+                    let data = json!({"percent":share * 100.0,"speed":null});
+                    emit(id, "progress", data);
+                };
+                let outcome = timing::align_file(path, &request, &tools, &mut report)?;
+                Ok(json!(outcome))
+            })
         }
         "plan" | "mux" => {
             let mut job: MuxJobSpec = serde_json::from_value(r["job"].clone())?;
@@ -105,6 +119,7 @@ async fn execute(id: &str, r: Value, stop: Arc<AtomicBool>) -> Result<Value, Fai
 
 pub async fn serve() {
     let mut active: Option<(String, Arc<AtomicBool>, tokio::task::JoinHandle<()>)> = None;
+    let mut stop_at_end = false;
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         let r: Value = serde_json::from_str(&line).unwrap_or_default();
         let id = r["jobId"].as_str().unwrap_or("").to_owned();
@@ -119,13 +134,15 @@ pub async fn serve() {
                     continue;
                 }
             }
-            emit(&id, "error", json!("Unknown mux job"));
+            emit(&id, "error", json!("Unknown job"));
             continue;
         }
         let flag = Arc::new(AtomicBool::new(false));
         let mux = r["command"] == "mux";
-        if mux && active.as_ref().is_some_and(|(_, _, h)| !h.is_finished()) {
-            emit(&id, "error", json!("Mux already running"));
+        // These can take long, so they run beside this loop, which then sees a cancel.
+        let long = mux || matches!(r["command"].as_str(), Some("subtitles" | "align"));
+        if long && active.as_ref().is_some_and(|(_, _, h)| !h.is_finished()) {
+            emit(&id, "error", json!("Already running"));
             continue;
         }
         let key = id.clone();
@@ -133,26 +150,52 @@ pub async fn serve() {
         let work = async move {
             match execute(&key, r, stop).await {
                 Ok(data) => emit(&key, "completed", data),
-                Err(e)
-                    if matches!(
-                        e.downcast_ref::<runner::RunnerError>(),
-                        Some(runner::RunnerError::Cancelled)
-                    ) =>
-                {
-                    emit(&key, "cancelled", Value::Null)
-                }
-                Err(e) => emit(&key, "error", json!(e.to_string())),
+                Err(e) if cancelled(&e) => emit(&key, "cancelled", Value::Null),
+                Err(e) => emit(
+                    &key,
+                    "error",
+                    match e.downcast_ref::<timing::Failure>() {
+                        Some(failure) => json!(failure),
+                        None => json!(e.to_string()),
+                    },
+                ),
             }
         };
-        if mux {
-            active = Some((id, flag, tokio::spawn(work)));
+        if long {
+            let work = tokio::spawn(work);
+            stop_at_end = !mux;
+            active = Some((
+                id,
+                flag,
+                tokio::spawn(async move {
+                    // The crash has been written to stderr. Going on would leave the host waiting.
+                    if work.await.is_err() {
+                        std::process::exit(101);
+                    }
+                }),
+            ));
         } else {
             work.await;
         }
     }
-    if let Some((_, _, handle)) = active {
+    if let Some((_, flag, handle)) = active {
+        // Nobody is left to use the result. A mux still finishes its file.
+        if stop_at_end {
+            flag.store(true, Ordering::SeqCst);
+            let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+            std::process::exit(0);
+        }
         let _ = handle.await;
     }
+}
+
+fn cancelled(e: &Failure) -> bool {
+    matches!(
+        e.downcast_ref::<runner::RunnerError>(),
+        Some(runner::RunnerError::Cancelled)
+    ) || e
+        .downcast_ref::<timing::Failure>()
+        .is_some_and(|f| f.code == timing::Problem::Cancelled)
 }
 
 #[test]
