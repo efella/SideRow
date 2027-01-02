@@ -94,7 +94,7 @@ public class TimingRunTests
     private static async Task<AlignmentResult> Align(string subtitle, string? video, string[] references, ToolPair? tools, CancellationToken cancel = default)
     {
         ToolPlatform.TestCore = Helper;
-        try { return await Aligner.Align(subtitle, video, references, null, video == null ? null : new(video, 0), tools, cancel); }
+        try { return await Aligner.Align(subtitle, video, references, null, video == null ? null : new(video, 0), tools, cancel).WaitAsync(TimeSpan.FromSeconds(30)); }
         finally { ToolPlatform.TestCore = null; }
     }
 
@@ -131,6 +131,25 @@ public class TimingRunTests
         Assert.Equal("timing.cancelled", run.Message(problem, true));
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"It took {clock.Elapsed}.");
         Assert.False(run.CanUse(video, [subtitle]));
+        await Task.Delay(300);
+        var size = new FileInfo(ticks).Length;
+        await Task.Delay(700);
+        Assert.Equal(size, new FileInfo(ticks).Length);
+    }
+
+    [Fact]
+    public async Task A_program_that_does_not_answer_is_ended_by_force()
+    {
+        using var folder = new TemporaryFolder();
+        var ticks = Path.Combine(folder.Path, "ticks");
+        using var program = Process.Start(ToolPlatform.Start(Script(folder, "endless", ticks)))!;
+        for (var n = 0; !File.Exists(ticks); n++)
+        {
+            Assert.True(n < 300, "The program did not start.");
+            await Task.Delay(50);
+        }
+        await Task.Run(() => SubbsClient.End(program)).WaitAsync(TimeSpan.FromSeconds(10));
+        await program.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         await Task.Delay(300);
         var size = new FileInfo(ticks).Length;
         await Task.Delay(700);
