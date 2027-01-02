@@ -45,7 +45,8 @@ jobs:
         working-directory: native/peer-core
         run: cargo test --locked --features test-hooks
       - name: Desktop unit and translation tests
-        run: dotnet test tests/unit -c Release
+        # Names a test that hangs, instead of waiting for the time limit of the job.
+        run: dotnet test tests/unit -c Release --blame-hang-timeout 2m --blame-hang-dump-type none
       - name: Build the room engine
         shell: bash
         run: |
