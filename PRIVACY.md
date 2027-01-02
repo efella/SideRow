@@ -1,6 +1,6 @@
 # SideRow Privacy Policy
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 SideRow is a desktop video player that synchronizes local playback and transfers files directly between peers. There are no user accounts, no developer servers, no ads, no analytics, and no crash-reporting telemetry.
 
@@ -12,7 +12,7 @@ SideRow is a desktop video player that synchronizes local playback and transfers
 - **Optional FFmpeg download:** SideRow only contacts external download hosts for FFmpeg and ffprobe if you explicitly click download in **Preferences → Tools**. Nothing is downloaded at startup.
 - **Videos from a link:** When you open a web address, SideRow connects to that site from your computer, as a browser does, and the site can see your IP address. Pages such as YouTube are read with `yt-dlp`. In a room, SideRow sends the page address and title to the other people. If someone else in the room opens a web address, SideRow shows you the site and the full address, and your computer connects only after you click **Play**. It asks once per site and remembers your answer until you leave the room. YouTube's addresses count as one site. If you say no, you stay in the room without that video, and the others in the room can see that you stay without it. A page can load its video from other servers, which SideRow doesn't list. SideRow does not use your browser's cookies or accounts.
 - **Optional yt-dlp and QuickJS download:** SideRow downloads `yt-dlp` or QuickJS from their GitHub releases only when you click **Download** or **Update**.
-- **Optional IMDb data:** When you click **Download** or **Update** in **Preferences → Library**, SideRow downloads IMDb's public data files from `datasets.imdbws.com`. Titles are matched on your computer. SideRow does not send the names of your files or movies to IMDb. **Open on IMDb** and **Open on Letterboxd** open that movie's page in your browser.
+- **Optional IMDb data:** When you click **Download** or **Update** in **Preferences → Library**, SideRow downloads IMDb's public data files from `datasets.imdbws.com`. Titles are matched on your computer. SideRow does not send the names of your files or movies to IMDb. If you turn on **Check for newer data once a week**, SideRow also asks that server, at most once every seven days when it starts, whether the files have changed. This is off by default. It sends nothing about your library and downloads no data. **Open on IMDb** and **Open on Letterboxd** open that movie's page in your browser.
 - **Help buttons:** A **?** button opens a page on `siderow.efella.dev` in your browser. The address includes the language SideRow is set to, unless that is English.
 - **Optional OpenSubtitles REST API v1 search (user key):** SideRow includes zero developer API keys and never searches in the background. Only when you paste your own OpenSubtitles API key in **Preferences → Subtitles** and click **Search** does SideRow send your query/file `moviehash` (plus optional username/password login if you configured one) to `api.opensubtitles.com`. Downloaded subtitles are fetched without forwarding your API key or token.
 - **Optional BYOK subtitle translation (user key/endpoint):** SideRow includes zero developer keys and never sends subtitle text in the background. Only when you configure DeepL or an OpenAI-compatible endpoint (such as local Ollama at `http://localhost:11434/v1`) in **Preferences → Subtitles** and click **Translate** does SideRow send the subtitle text lines directly to that endpoint.
@@ -33,7 +33,7 @@ Deleting those folders removes SideRow's local state. Files you send or receive 
 
 ## Third-party services
 
-SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), open a video from a link, manually request an FFmpeg, `yt-dlp`, QuickJS or IMDb data download, or explicitly invoke OpenSubtitles search or BYOK subtitle translation with your own API key/endpoint.
+SideRow has no backend service operated by the maintainer. External connections occur only when you use peer-to-peer rooms (Iroh relays and discovery), enable Discord Rich Presence (local Discord client), allow GitHub update checks (GitHub Releases), open a video from a link, manually request an FFmpeg, `yt-dlp`, QuickJS or IMDb data download, turn on the weekly check for newer IMDb data, or explicitly invoke OpenSubtitles search or BYOK subtitle translation with your own API key/endpoint.
 
 ## Contact
 
