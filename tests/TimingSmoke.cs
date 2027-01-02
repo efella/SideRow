@@ -121,6 +121,11 @@ public partial class MainWindow
             await Until(() => !playingOrSending, state + " is over");
         }
         if (!Ratings.Busy().Equals(playingOrSending)) throw new Exception("The ratings ask something else.");
+        var page = new PlayerPreferences(prefs, storage.Summary, Cleanup, false);
+        page.ConfigureLibrary(Ratings, true);
+        page.Show(this);
+        if (page.LibraryPage.ImdbCheck.IsChecked == true) throw new Exception("The weekly check is on by default.");
+        page.Close();
     }
 
     private const int SpokenLate = 2400, SpokenSeconds = 600;

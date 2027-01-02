@@ -9,6 +9,9 @@ namespace SideRow.Desktop;
 /// <summary>When IMDb published the data in the index, and how to tell whether newer data exists.</summary>
 internal sealed record ImdbState(int Titles, DateTimeOffset Published, DateTimeOffset Downloaded, string Tags, bool Episodes = false);
 
+/// <summary>The weekly question whether newer data exists, which only the person can turn on.</summary>
+internal sealed record ImdbCheck(bool Weekly = false, DateTimeOffset Asked = default, bool Newer = false);
+
 /// <summary>The IMDb index and the Letterboxd import, both optional and both only on this computer.</summary>
 internal sealed class LibraryRatings(string folder) : IDisposable
 {
@@ -21,6 +24,7 @@ internal sealed class LibraryRatings(string folder) : IDisposable
 
     private string IndexFile => Path.Combine(folder, "imdb.index");
     private string StateFile => Path.Combine(folder, "imdb.json");
+    private string CheckFile => Path.Combine(folder, "imdb-check.json");
     private string LetterboxdFile => Path.Combine(folder, "letterboxd.json");
 
     public ImdbState? Imdb
@@ -114,6 +118,41 @@ internal sealed class LibraryRatings(string folder) : IDisposable
 
     public void CancelUpdate() => update?.Cancel();
 
+    public ImdbCheck Check
+    {
+        get
+        {
+            try { return File.Exists(CheckFile) ? JsonSerializer.Deserialize<ImdbCheck>(File.ReadAllText(CheckFile)) ?? new() : new(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        }
+        private set
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(CheckFile, JsonSerializer.Serialize(value));
+        }
+    }
+
+    public void CheckWeekly(bool on) => Check = Check with { Weekly = on };
+
+    /// <summary>
+    /// Asks IMDb whether newer data exists, at most once in seven days, also when it does not answer. Does nothing unless the
+    /// person turned it on and has downloaded the ratings before. Nothing is downloaded.
+    /// </summary>
+    internal async Task AskForNewer(DateTimeOffset now, HttpClient? client = null, Uri? source = null)
+    {
+        if (Imdb is not { } state || update != null || Check is not { Weekly: true } check || (now - check.Asked).Duration() < TimeSpan.FromDays(7)) return;
+        try
+        {
+            Check = check = check with { Asked = now };
+            var (_, tags) = await AskImdb(state.Episodes, client ?? Http, source ?? Datasets, CancellationToken.None).ConfigureAwait(false);
+            // An update or a change of the setting may have come in between.
+            if (tags.Trim().Length == 0 || Imdb?.Tags != state.Tags) return;
+            Check = Check with { Newer = tags != state.Tags };
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception e) { AppLog.Write("IMDb ratings", $"The weekly check failed: {e.Message}"); }
+    }
+
     /// <summary>Unlike Progress, it reports at once and in order.</summary>
     private sealed class Report(Action<double> action) : IProgress<double> { void IProgress<double>.Report(double value) => action(value); }
 
@@ -191,6 +230,7 @@ internal sealed class LibraryRatings(string folder) : IDisposable
             CloseIndex();
             File.Delete(IndexFile);
             File.Delete(StateFile);
+            File.Delete(CheckFile);
         }
         Problem = "";
         DataChanged?.Invoke(this, EventArgs.Empty);
@@ -245,6 +285,7 @@ internal sealed class LibraryRatings(string folder) : IDisposable
                 CloseIndex();
                 File.Move(temporary, IndexFile, overwrite: true);
                 File.WriteAllText(StateFile, JsonSerializer.Serialize(state));
+                if (Check is { Newer: true } check) Check = check with { Newer = false };
             }
             return true;
         }

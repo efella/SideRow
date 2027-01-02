@@ -93,6 +93,8 @@ The search box looks through titles and file names. **Filters** narrows the list
 
 Under **Preferences → Library**, choose **Movies and series** (a download of about 230 MiB) or **Movies, series and episodes** (about 285 MiB) and click **Download**. SideRow builds an index of about 50 MiB from IMDb's public datasets and deletes the downloaded files. It only downloads when you click **Download** or **Update**, and **Delete** removes the index. While a movie plays or a file is being sent, the download waits. It continues on its own about 10 seconds after both have stopped. IMDb allows these files for personal and non-commercial use.
 
+After the first download you can turn on **Check for newer data once a week**. When SideRow starts, and at most once in seven days, it asks IMDb's server whether the files have changed and then shows a message on that page. It is off by default and never downloads the data itself.
+
 Titles are matched on your computer by the title and year in the file or folder name. Without a year, SideRow shows a rating only when one title is far better known than the others with the same name. Once a movie is matched, its menu has **Open on IMDb** and **Open on Letterboxd**. Series have the IMDb link only.
 
 ### Letterboxd

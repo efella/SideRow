@@ -42,6 +42,7 @@ public partial class MainWindow
     private void SetupLibraryFilters()
     {
         Closed += (_, _) => libraryRatings?.Dispose();
+        Opened += (_, _) => { if (settingsEnabled) _ = Ratings.AskForNewer(DateTimeOffset.UtcNow); };
         libraryQuery = libraryQuery with { Sort = Enum.TryParse<LibrarySort>(prefs.LibrarySort, out var sort) ? sort : LibrarySort.RecentlyWatched };
         librarySearchDelay.Tick += (_, _) =>
         {
